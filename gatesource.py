@@ -1,0 +1,137 @@
+"""Gate source for drifting Maxwellians in the 2D (extruded) box.
+
+Implements derivation.md, "Gate source in 2D for drifting Maxwellians".
+
+A gate component is a dict {"n": density [m^-3], "T": temperature [K],
+"V": drift velocity (V_x, V_y, V_z) [m/s]}. n is the density of the full Maxwellian
+outside the gate; only its inward half enters. A gate is a list of components.
+
+Directions leaving a gate are given by the in-plane angle alpha [rad] from the gate's
+inward unit normal n_g toward its unit tangent t_g:  e = cos(alpha) n_g + sin(alpha) t_g.
+"""
+import numpy as np
+from scipy.integrate import cumulative_trapezoid
+from scipy.special import erfc
+
+from constants import K_B, M_D2
+
+
+def _beta(comp):
+    """beta = m / (2 k T) [s^2 m^-2]."""
+    return M_D2 / (2 * K_B * comp["T"])
+
+
+def G_alpha(alpha, comp, normal, tangent):
+    """Speed-integrated in-plane distribution G(alpha) [m^-2 s^-1 rad^-1] (item 2).
+
+    G(alpha) = int_0^inf w^2 g(w e) dw for the in-plane Maxwellian g of one component;
+    cos(alpha) G(alpha) dalpha is the rate per gate length and depth into dalpha.
+    V_z drops out (item 1).
+    """
+    beta = _beta(comp)
+    U = np.asarray(comp["V"], dtype=float)[:2]
+    U2 = U @ U
+    a = (U @ normal) * np.cos(alpha) + (U @ tangent) * np.sin(alpha)   # a = U . e
+    sb = np.sqrt(beta)
+    return comp["n"] / np.pi * (
+        0.5 * a * np.exp(-beta * U2)
+        # exponent -beta (U^2 - a^2) <= 0 since |a| <= |U|: never overflows
+        + 0.5 * np.sqrt(np.pi) * sb * (a**2 + 0.5 / beta) * np.exp(-beta * (U2 - a**2)) * erfc(-sb * a)
+    )
+
+
+def inflow_per_length(comp, normal):
+    """Inflow per unit gate length and depth, gamma [m^-2 s^-1] (item 3).
+
+    gamma = n [ exp(-beta U_n^2) / (2 sqrt(pi beta)) + (U_n / 2) erfc(-sqrt(beta) U_n) ],
+    U_n = in-plane drift along the inward normal. Equals n vbar / 4 for zero drift.
+    """
+    beta = _beta(comp)
+    Un = np.asarray(comp["V"], dtype=float)[:2] @ normal
+    return comp["n"] * (np.exp(-beta * Un**2) / (2 * np.sqrt(np.pi * beta))
+                        + 0.5 * Un * erfc(-np.sqrt(beta) * Un))
+
+
+def emission_cdf(components, normal, tangent, n_alpha=4001):
+    """Cumulative angular emission law H(alpha) [-] of a gate (item 4).
+
+    Returns (alpha, H): alpha uniform on [-pi/2, pi/2] [rad]; H(alpha) = fraction of the
+    gate's inflow leaving at angles below alpha. Sum over components. H is normalised by
+    its own numerical total, so H(pi/2) = 1 exactly: the adapted view factors then close
+    exactly and the model conserves the analytic inflow exactly. Zero inflow gives H = 0.
+    """
+    alpha = np.linspace(-np.pi / 2, np.pi / 2, n_alpha)
+    f = np.cos(alpha) * sum(G_alpha(alpha, c, normal, tangent) for c in components)
+    cum = cumulative_trapezoid(f, alpha, initial=0.0)
+    if cum[-1] == 0:
+        return alpha, np.zeros_like(alpha)
+    return alpha, cum / cum[-1]
+
+
+def complete_gates(panels, gates):
+    """Gate input for every gate on the panels: dict label -> list of components.
+
+    The set of gates comes from the panel labels ("gate..."), so both models agree on
+    which panels are open. A gate missing from `gates` is open but has no inflow (empty
+    list). A label in `gates` that is not on the panels raises ValueError.
+    """
+    labels = sorted({str(l) for l in panels["label"] if str(l).startswith("gate")})
+    unknown = sorted(set(gates) - set(labels))
+    if unknown:
+        raise ValueError(f"gate(s) {unknown} not on the panels; the panels have {labels}")
+    return {g: list(gates.get(g, [])) for g in labels}
+
+
+def default_gates():
+    """Default gate input: each gate one Maxwellian at rest, n = 1e19 m^-3, T = 300 K."""
+    rest = lambda: [{"n": 1e19, "T": 300.0, "V": np.zeros(3)}]
+    return {"gate1": rest(), "gate2": rest()}
+
+
+def gate_view_factors(panels, gate_label, alpha, H, n_gauss=16):
+    """Adapted view factors Ftilde (N,) [-] from a gate to every panel (item 4).
+
+    Ftilde_gi = (1 / L_g) int_g |H(alpha_2(s)) - H(alpha_1(s))| ds, where alpha_1,2(s)
+    [rad] are the directions from gate point s to the two end points of panel i and
+    (alpha, H) is the gate's emission law from emission_cdf. The ds integral is
+    Gauss-Legendre with n_gauss points per gate panel. Panels on the gate's line get 0.
+    """
+    g = np.where(panels["label"] == gate_label)[0]
+    n_g, t_g = panels["normal"][g[0]], panels["tangent"][g[0]]
+
+    # Gauss-Legendre points s (M, 2) [m] and weights w (M,) [m] along all gate panels
+    x, wq = np.polynomial.legendre.leggauss(n_gauss)
+    p0, p1, L = panels["p0"][g], panels["p1"][g], panels["length"][g]
+    s = (0.5 * (p0 + p1))[:, None, :] + 0.5 * x[None, :, None] * (p1 - p0)[:, None, :]
+    s = s.reshape(-1, 2)
+    w = (0.5 * L[:, None] * wq[None, :]).ravel()
+
+    def H_towards(p):
+        """H of the direction from every gate point to every point p (N, 2) -> (M, N)."""
+        d = p[None, :, :] - s[:, None, :]
+        return np.interp(np.arctan2(d @ t_g, d @ n_g), alpha, H)
+
+    Ftilde = w @ np.abs(H_towards(panels["p1"]) - H_towards(panels["p0"])) / L.sum()
+
+    # Panels on the gate's own straight line receive nothing
+    on_line = lambda p: np.abs((p - p0[0]) @ n_g) < 1e-12
+    Ftilde[on_line(panels["p0"]) & on_line(panels["p1"])] = 0.0
+    return Ftilde
+
+
+def gate_arrival_rates(panels, gates, n_gauss=16, n_alpha=4001):
+    """Direct arrival rate from the gates on every panel, and the gate inflows.
+
+    gates: dict gate label -> list of components (see module docstring).
+    Returns (Y, Gamma): Y (N,) [s^-1 m^-1], Y_i = sum_g Gamma_g Ftilde_gi;
+    Gamma: dict label -> L_g sum_k gamma_k [s^-1 m^-1] (inflow per metre depth).
+    """
+    Y = np.zeros(len(panels["length"]))
+    Gamma = {}
+    for label, comps in gates.items():
+        g = np.where(panels["label"] == label)[0]
+        n_g, t_g = panels["normal"][g[0]], panels["tangent"][g[0]]
+        Gamma[label] = panels["length"][g].sum() * sum(inflow_per_length(c, n_g) for c in comps)
+        alpha, H = emission_cdf(comps, n_g, t_g, n_alpha)
+        Y += Gamma[label] * gate_view_factors(panels, label, alpha, H, n_gauss)
+    return Y, Gamma

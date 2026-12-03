@@ -1,0 +1,77 @@
+import numpy as np
+import pytest
+
+from mesh import build_box_panels, panels_from_segments
+
+
+@pytest.fixture(scope="module")
+def box():
+    return build_box_panels(0.01)
+
+
+def _total(panels, label):
+    return panels["length"][panels["label"] == label].sum()
+
+
+def test_label_lengths(box):
+    assert _total(box, "pump") == pytest.approx(0.5, rel=1e-12)
+    assert _total(box, "gate1") == pytest.approx(0.15, rel=1e-12)
+    assert _total(box, "gate2") == pytest.approx(0.15, rel=1e-12)
+    assert _total(box, "wall") == pytest.approx(1.2, rel=1e-12)
+    assert box["length"].sum() == pytest.approx(2.0, rel=1e-12)
+
+
+def test_labels_in_right_place(box):
+    p0, p1, lab = box["p0"], box["p1"], box["label"]
+    ends = lambda m: np.concatenate([p0[m], p1[m]])
+    pump = ends(lab == "pump")
+    assert np.allclose(pump[:, 1], 0.0, atol=1e-12)
+    g1 = ends(lab == "gate1")
+    assert np.allclose(g1[:, 1], 0.5, atol=1e-12)
+    assert g1[:, 0].min() >= -1e-12 and g1[:, 0].max() <= 0.15 + 1e-12
+    g2 = ends(lab == "gate2")
+    assert np.allclose(g2[:, 1], 0.5, atol=1e-12)
+    assert g2[:, 0].min() >= 0.35 - 1e-12 and g2[:, 0].max() <= 0.5 + 1e-12
+
+
+def test_normals_inward_and_ccw(box):
+    mid = 0.5 * (box["p0"] + box["p1"])
+    to_centre = np.array([0.25, 0.25]) - mid
+    assert np.all(np.sum(box["normal"] * to_centre, axis=1) > 0)
+    t = box["tangent"]
+    assert np.allclose(box["normal"], np.column_stack([-t[:, 1], t[:, 0]]), atol=1e-14)
+
+
+def test_arc_length_ordering(box):
+    assert box["s0"][0] == pytest.approx(0.0, abs=1e-12)
+    assert box["s1"][-1] == pytest.approx(2.0, abs=1e-12)
+    assert np.allclose(box["s1"][:-1], box["s0"][1:], atol=1e-12)
+
+
+def test_mesh_size_controls_panels():
+    coarse = build_box_panels(0.05)
+    fine = build_box_panels(0.01)
+    assert coarse["length"].max() <= 1.05 * 0.05
+    assert fine["length"].max() <= 1.05 * 0.01
+    assert len(fine["length"]) > len(coarse["length"])
+
+
+def test_uneven_mesh_size_keeps_gate_edges():
+    p = build_box_panels(0.035)
+    assert _total(p, "gate1") == pytest.approx(0.15, rel=1e-12)
+    assert _total(p, "gate2") == pytest.approx(0.15, rel=1e-12)
+    # no top-wall panel has x=0.15 or x=0.35 strictly inside it
+    top = (p["p0"][:, 1] > 0.5 - 1e-12) & (p["p1"][:, 1] > 0.5 - 1e-12)
+    xmin = np.minimum(p["p0"][top, 0], p["p1"][top, 0])
+    xmax = np.maximum(p["p0"][top, 0], p["p1"][top, 0])
+    for xe in (0.15, 0.35):
+        assert not np.any((xmin < xe - 1e-12) & (xmax > xe + 1e-12))
+
+
+def test_panels_from_segments_single():
+    p = panels_from_segments(np.array([[0.0, 0.0]]), np.array([[0.3, 0.0]]),
+                             np.array(["wall"]))
+    assert p["length"][0] == pytest.approx(0.3)
+    assert np.allclose(p["tangent"][0], [1.0, 0.0])
+    assert np.allclose(p["normal"][0], [0.0, 1.0])
+    assert p["s0"][0] == 0.0 and p["s1"][0] == pytest.approx(0.3)

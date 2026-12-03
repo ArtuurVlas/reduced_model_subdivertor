@@ -1,0 +1,36 @@
+import numpy as np
+import pytest
+
+from compare import compare_case
+
+DRIFT_V = (600.0, -600.0, 300.0)
+
+
+def _gates(V):
+    c = {"n": 1e19, "T": 300.0, "V": np.asarray(V, dtype=float)}
+    return {"gate1": [c], "gate2": [dict(c)]}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("V", [(0.0, 0.0, 0.0), DRIFT_V], ids=["rest", "drift"])
+def test_deterministic_matches_tpmc(V):
+    det, mc = compare_case(mesh_size=0.01, zeta_pump=0.3, gates=_gates(V),
+                           n_particles=200_000, seed=12345)
+    assert abs(det["pumped_fraction"] - mc["pumped_fraction"]) < 3 * mc["pumped_fraction_err"]
+    for g in ("gate1", "gate2"):
+        assert abs(det["leaving_fraction"][g] - mc["leaving_fraction"][g]) < 3 * mc["leaving_fraction_err"][g]
+    # Per panel: z = (det - MC) / sigma. With sigma from 20 batch means z follows a
+    # Student-t (19 dof), so over 200 panels a single |z| > 4 happens ~8% of the time by
+    # chance. A real model error shows up as a systematic shift over many panels, which
+    # raises the rms of z (expected ~1.06 for pure noise).
+    z = (det["arriving"] - mc["arriving"]) / mc["arriving_err"]
+    assert np.sqrt(np.mean(z**2)) < 1.3, f"rms z = {np.sqrt(np.mean(z**2)):.2f}"
+    assert np.all(np.abs(z) < 5), f"max |z| = {np.abs(z).max():.2f}"
+
+
+def test_compare_case_uses_same_panels():
+    det, mc = compare_case(mesh_size=0.05, zeta_pump=0.3, gates=_gates((0, 0, 0)),
+                           n_particles=2_000, seed=1)
+    assert mc["arriving"].shape == det["arriving"].shape
+    for g in ("gate1", "gate2"):
+        assert mc["inflow"][g] == pytest.approx(det["inflow"][g], rel=1e-12)

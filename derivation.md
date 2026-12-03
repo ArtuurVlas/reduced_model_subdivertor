@@ -174,7 +174,9 @@ inward half (v . n > 0) enters.
 
    Cosine law: H = (1 + sin alpha)/2; integrating it along the gate gives exactly the
    crossed-string rule. For drift H is tabulated once (depends on the Maxwellians, not on
-   the geometry). With alpha_1(s), alpha_2(s) the directions from gate point s to the two
+   the geometry). Numerically, H is normalised by its own numerical total so that
+   H(pi/2) = 1 exactly; then sum_i Ftilde_gi = 1 and the model conserves Gamma_g exactly
+   (user decision 2026-12-03). With alpha_1(s), alpha_2(s) the directions from gate point s to the two
    end points of panel i (0 for panels on the gate's own line):
 
        Ftilde_gi = (1 / L_g) int_g |H(alpha_2(s)) - H(alpha_1(s))| ds

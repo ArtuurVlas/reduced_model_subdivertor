@@ -2,6 +2,8 @@
 
 Date: 2026-12-03. Physics reference: `derivation.md` (step numbers below refer to it).
 Items marked **[builder call]** were not decided by the user and may be changed.
+Status: implemented on branch radiosity-v1 and merged (2026-12-03). Updated after
+implementation and the final review to match the code; changes are marked *(as built)*.
 
 ## 1. Intent
 
@@ -24,7 +26,10 @@ a time with tests first; after each module: tests pass, short summary, stop for 
 
 ### Non-goals (version 1)
 - Density, pressure, temperature at interior points (open item in `derivation.md`;
-  derive and show the user before implementing).
+  derive and show the user before implementing). Decided for that step: the same gmsh
+  call also makes a 2D triangle mesh of the interior, conforming to the boundary panels
+  (its boundary edges are the panels); moments are evaluated at its nodes and plotted
+  on it. The interior mesh only sets where moments are evaluated, not their accuracy.
 - Collisions, transients, D/D2 mixtures, SOLPS geometry, EIRENE comparison.
 - Clausing channel benchmark (in `derivation.md` checks, not requested for v1).
 
@@ -122,7 +127,9 @@ Cumulative emission law of a gate (sum over its Maxwellian components k):
     H(alpha) = sum_k int_{-pi/2}^{alpha} cos(a') G_k(a') da' / sum_k gamma_k
 
 tabulated once on a fine uniform alpha grid (cumulative trapezoid, linear
-interpolation; grid size a parameter) **[builder call]**. Cosine law: H = (1 + sin alpha)/2.
+interpolation; grid size a parameter) **[builder call]**, and normalised by its own
+numerical total so H(pi/2) = 1 exactly (user decision: exact conservation of the analytic
+inflow Gamma). Cosine law: H = (1 + sin alpha)/2.
 
 Adapted view factor from gate g to panel i (alpha_1, alpha_2 = directions from gate
 point s to the two end points of panel i; 0 for panels on the gate's line):
@@ -147,12 +154,20 @@ Outputs:
 A `run_model(...)` function wires mesh -> view factors -> gate source -> solve and
 returns a dict.
 
+*(as built)* Gate input is completed from the panel labels (`complete_gates`): every
+"gate..." panel group is an open boundary; a gate missing from the input is open with no
+inflow; a gate name that is not on the panels raises ValueError. The TPMC uses the same
+rule, so both models always agree on which panels are open.
+
 ### 5.5 TPMC (`tpmc.py`)  (independent check)
 Shares only the panel arrays (for tallying hits). Own sampling, own ray tracing.
 - Start: choose gate with probability Gamma_g / sum Gamma (Gamma from the analytic
   gamma formula), then a Maxwellian component with probability gamma_k / sum gamma, a
   position uniform along the gate, and a velocity: normal component from
-  p(v_n) ∝ v_n exp(-beta (v_n - U_n)^2), v_n > 0 (rejection sampling); in-plane
+  p(v_n) ∝ v_n exp(-beta (v_n - U_n)^2), v_n > 0 (exact rejection sampling;
+  *(as built)* own scheme with a case split on the sign of U_n, derived in the
+  docstring of `tpmc._flux_normal_component`, checked by KS tests against the exact
+  CDF); in-plane
   tangential component Normal(U_t, 1/(2 beta)); v_z Normal(V_z, 1/(2 beta)).
 - Diffuse re-emission (walls, non-captured pump hits): v_n = sqrt(-ln(u) / beta)
   (flux-weighted normal component), v_t, v_z ~ Normal(0, 1/(2 beta)). This is exactly
@@ -164,20 +179,30 @@ Shares only the panel arrays (for tallying hits). Own sampling, own ray tracing.
 - Move in a straight line in the plane to the first box side; find the panel hit.
   Gate: leave (tally return). Pump: absorb with probability zeta, else re-emit. Wall:
   re-emit.
-- Tallies per launched particle: outcome (pumped / gate1 / gate2), arrivals per panel.
-  Scale by sum Gamma to rates. Error bars: standard error over particles
-  (std / sqrt(N_particles)). Fixed seed; N_particles a parameter.
+- Tallies per launched particle: outcome (pumped / gate1 / gate2), arrivals and
+  re-emissions per panel. Scale by sum Gamma to rates. *(as built)* Error bars: the
+  particles are split into n_batches batches (default 20); error = standard deviation
+  of the batch means / sqrt(n_batches). This avoids storing per-particle per-panel
+  counts; the resulting (det - MC)/sigma follows a Student-t distribution with
+  n_batches - 1 degrees of freedom. Fixed seed; n_particles a parameter. Wall
+  re-emission uses `T_wall` (default 300 K; affects no v1 tally).
 - Vectorised over particles (all live particles advance one flight per numpy step)
   **[builder call; reason: a Python loop over ~1e6 flights takes minutes, the
   vectorised form seconds]**.
 
-### 5.6 Compare (`compare.py`)
-Run both for a default case (V = 0) and a drifting case (both gates
-V = (+600, -600, 300) m/s, speed ratio about 0.8, with an out-of-plane part that must
-not matter) **[builder call]**; print pumped and gate fractions with
-MC sigma; plot arriving and emitted flux per panel along the boundary (deterministic
-line, MC points with error bars). Use a fine deterministic mesh so panel
-discretisation error is small compared to MC sigma.
+### 5.6 Compare (`compare.py`) and plotting scripts  *(as built, user decisions)*
+- `compare.py` is a command-line tool with the same options as `show_results.py`
+  (`--mesh --zeta --n --T --V --save`) plus `--particles` and `--seed`. It runs both
+  models on the same panels, prints pumped and gate fractions (deterministic, MC +- sigma,
+  difference in sigma) and a per-panel summary of (det - MC)/sigma, and draws the
+  `show_results.py` figure with MC points and error bars added. The two reference cases
+  (V = 0 and V = (+600, -600, 300) m/s) are covered by the slow test instead of a fixed
+  script run.
+- `show_results.py`: the deterministic model only; figure with Phi and J drawn on the
+  box outline (colour = flux) and one plot per side against x or y.
+- `show_mesh.py`: the panels as the model sees them (labels, nodes, inward normals).
+- Use a fine deterministic mesh so panel discretisation error is small compared to MC
+  sigma; strong or near-grazing drift needs a finer mesh near the corners.
 
 ## 6. Tests (pytest, written first; `tests/`)
 - mesh: labels cover the right x-ranges; lengths sum to the perimeter; normals inward;
@@ -191,14 +216,21 @@ discretisation error is small compared to MC sigma.
   G constant and gamma = n vbar / 4; V_z alone changes nothing; sum_i Ftilde[g, i] = 1;
   V = 0 Ftilde equals crossed-string F; tangential drift toward +x puts more flux on the
   right wall.
-- Solver: conservation sum Gamma = pumped + returned; equilibrium (a) uniform J solves
+- Solver: conservation sum Gamma = pumped + returned, exact to 1e-12 *(as built: H is
+  normalised by its own numerical total, user decision)*; equilibrium (a) uniform J solves
   the source-free system, i.e. F^T L = L; (b) no pump, both gates V = 0 with equal n, T:
   every wall J_i = n vbar / 4 and returned = inflow.
 - Refinement: pumped fraction differences shrink as the gmsh mesh size halves.
-- Slow (marked `slow`): deterministic vs TPMC, fractions within 3 sigma; per panel no
-  point beyond 4 sigma **[builder call]**; for V = 0 and one drifting case.
+- Slow (marked `slow`): deterministic vs TPMC, fractions within 3 sigma; per panel
+  *(as built)* rms of (det - MC)/sigma below 1.3 and no panel beyond 5 sigma, for V = 0
+  and one drifting case. Reason: with 20 batches z is Student-t (19 dof), so "no panel
+  beyond 4 sigma" over 200 panels fails ~8% of the time by chance; the rms criterion
+  also catches a 0.02 error in zeta that the 4-sigma rule would pass.
+- Gate input handling *(as built, final review)*: a gate with zero inflow and a gate
+  missing from the input work in both models; an unknown gate name raises ValueError.
 - TPMC sampling: in-plane angle of diffuse emission has sin(alpha) uniform; mean v_n
-  of the gate sampler matches the analytic value.
+  of the gate sampler matches the analytic value; *(as built)* KS test of the full v_n
+  distribution against the exact CDF; gate angles follow the deterministic H(alpha).
 
 ## 7. Files
 ```
@@ -206,10 +238,25 @@ reduced_model_subdivertor/
   derivation.md            (copy of the user's derivation)
   constants.py             k_B, u, m_D2
   mesh.py  viewfactors.py  gatesource.py  solver.py  tpmc.py  compare.py
-  tests/test_mesh.py ... test_tpmc.py, pytest.ini (registers the slow marker)
+  show_mesh.py  show_results.py   (plotting scripts)
+  tests/test_*.py, pytest.ini (registers the slow marker; run it with -m slow)
   docs/superpowers/specs/  this document
+  docs/superpowers/plans/  the implementation plan
+  docs/moments-2d-draft.md (draft derivation for the next step: density, flow, T, p)
 ```
 
 ## 8. Left to the builder
 Function signatures, quadrature and table sizes (chosen to meet the tests), the
 rejection-sampling algorithm, plotting style, all items marked [builder call].
+
+## 9. Known limitations (from the final review, not fixed in v1)
+- The closure tests (sum Ftilde = 1) cannot detect a wrong H(alpha): the sum telescopes
+  to 1 for any monotone H. H is checked against brute force and through the slow MC
+  test; a slow strong-drift MC case would strengthen this.
+- Strong or near-grazing drift shows per-panel MC differences near the corners at the
+  default mesh (panel-constant J); they shrink with mesh refinement.
+- Outward drift above about 27 thermal speeds gives tiny negative G values from
+  round-off; the inflow there is negligible.
+- `compare.py` prints NaN/inf in the sigma column when the MC sigma is 0 (zeta = 0, or
+  panels never hit with few particles); `run_model` with zero total inflow returns NaN
+  fractions instead of an error.
