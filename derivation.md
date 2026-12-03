@@ -184,8 +184,71 @@ inward half (v . n > 0) enters.
 
    Total gate flux times the ordinary view factor is exact only without in-plane drift: a
    sideways drift at speed ratio 0.3 already splits the flux 66/34 instead of 50/50.
-- Density/moments in 2D: the Step 7 formulas need the out-of-plane integration too
-  (Araki's 3D density formula does not carry over directly). Still to be worked out.
+- Density/moments in 2D: see "Moments in 2D" below (Araki's 3D density formula does not
+  carry over directly).
+
+### Moments in 2D: density, flow, temperature, pressure (derived and approved 2026-12-03)
+
+Decisions: pressure is the familiar p = n k T with T the kinetic temperature
+(p = tr(P)/3). All walls and the pump at one uniform T_w = 300 K. Moments are evaluated at
+the nodes of a gmsh triangle mesh of the interior (same mesh size as the panels,
+conforming to them). Note for later: a sub-divertor gauge does not measure p = n k T;
+when comparing with gauge readings, model the gauge the way it actually measures (e.g.
+the normal momentum or particle flux on its sensing surface).
+
+1. Velocity v = (w e_phi, v_z): in-plane speed w >= 0, in-plane direction of motion
+   e_phi = (cos phi, sin phi), out-of-plane v_z; d^3v = w dw dphi dv_z. Free streaming:
+   f(x, v) = f(y(phi), v), with y(phi) the boundary point found by tracing back from x
+   against e_phi; y depends only on phi, and in the convex box each phi hits one point:
+
+       <psi>(x) = int_0^{2 pi} dphi int_0^inf w dw int dv_z psi(w e_phi, v_z) f_{y(phi)}(w e_phi, v_z)
+
+2. Every source is (a sum of) Maxwellians restricted to directions leaving the boundary:
+   a gate component (n, beta = m/(2kT), drift V = (U, V_z)); a wall/pump panel with
+   emitted flux J at T_w is the same with U = 0, V_z = 0 and n_w = 2 sqrt(pi beta_w) J.
+   With a = U . e_phi, x = sqrt(beta) a:
+
+       A(phi) = n (beta/pi) exp(-beta (U^2 - a^2))
+       K_1 = [ exp(-x^2) + sqrt(pi) x erfc(-x) ] / (2 beta)
+       K_2 = a exp(-x^2) / (2 beta) + (sqrt(pi)/(2 sqrt(beta))) (a^2 + 1/(2 beta)) erfc(-x)
+       K_3 = (a^2 + 1/beta) exp(-x^2) / (2 beta) + (sqrt(pi) a/(2 sqrt(beta))) (a^2 + 3/(2 beta)) erfc(-x)
+
+   Moment densities per radian:
+       density A K_1;  particle flux in-plane A K_2 e_phi, z A K_1 V_z;
+       momentum flux (m <v v>) in-plane m A K_3 e_phi e_phi, zz m A K_1 (V_z^2 + 1/(2 beta)),
+       in-plane/z m A K_2 V_z e_phi.
+   (A K_2 = G of the gate source.) Checked against brute-force integration to 1e-10.
+
+3. Wall/pump panel i (U = 0): A K_1 = sqrt(beta_i/pi) J_i, A K_2 = J_i/2,
+   A K_3 = J_i/sqrt(pi beta_i), zz: J_i/(2 sqrt(pi beta_i)). With J constant per panel and
+   [phi_1, phi_2] the directions of motion from the panel's end points to x
+   (theta_i = phi_2 - phi_1, the angle the panel subtends at x):
+
+       E_i = (sin phi_2 - sin phi_1, cos phi_1 - cos phi_2)
+       Q_i: xx = theta_i/2 + (sin 2phi_2 - sin 2phi_1)/4, yy = theta_i/2 - (sin 2phi_2 - sin 2phi_1)/4,
+            xy = (cos 2phi_1 - cos 2phi_2)/4
+       n += sqrt(beta_i/pi) J_i theta_i;   n u += (J_i/2) E_i;
+       M_ip += m J_i/sqrt(pi beta_i) Q_i;  M_zz += m J_i/(2 sqrt(pi beta_i)) theta_i
+
+   The wall temperature enters here for the first time.
+
+4. Gates: sum the item-2 densities over the components and integrate over the directions
+   under which the gate is seen from x (Gauss-Legendre). Zero drift reduces to item 3
+   with J = n vbar / 4.
+
+5. u = (n u)/n;  P = M - m n u u;  T = tr(P)/(3 n k);  p = n k T = tr(P)/3.
+   P is anisotropic and T is a kinetic temperature (Step 7).
+
+6. Checks: (1) closed box at T_w with uniform J: n = 4 J / vbar, u = 0, P isotropic,
+   T = T_w; (2) no pump, gates at rest with T_g = T_w: uniform Maxwellian n = n_g,
+   u = 0, T = T_g; (3) net downward particle flux through any horizontal line = pumped
+   rate; (4) gate at rest = wall panel with J = n vbar / 4; (5) TPMC track-length
+   estimator per cell. Checks 2 and 3 already verified with a prototype (n/n_g = 1 to
+   2e-8; flux/pumped = 1 to 2e-4 at mesh 0.02 m, exact at 0.005 m).
+
+7. Limits: J constant per panel, so the error is O(panel size), largest near the
+   boundary and in corners. On the boundary itself the containing panel subtends
+   theta = pi (limit from inside).
 
 ## Checks for the code
 
@@ -201,5 +264,7 @@ inward half (v . n > 0) enters.
 
 - ~~Exact 2D gate source term Phi_dir for a drifting Maxwellian~~ (resolved, see "Gate
   source in 2D for drifting Maxwellians").
-- 2D formulas for density/pressure/temperature at interior points.
+- ~~2D formulas for density/pressure/temperature at interior points~~ (resolved, see
+  "Moments in 2D").
+- Gauge model: what a sub-divertor gauge actually reads (later; see "Moments in 2D").
 - Comparison with EIRENE: undecided.
