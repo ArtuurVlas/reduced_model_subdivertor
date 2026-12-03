@@ -13,6 +13,7 @@ import numpy as np
 from scipy.special import erfc
 
 from constants import K_B, M_D2
+from mesh import build_box_mesh
 
 
 def direction_kernels(e, comp):
@@ -116,3 +117,72 @@ def gate_moments(points, panels, gates, n_gauss=64):
             Mom[:, :2, 2] += parz
             Mom[:, 2, :2] += parz
     return n, nu, Mom
+
+
+def _sums(points, result, T_wall, n_gauss):
+    """n, n u and M at points: wall/pump panels plus gates (linear in the sources)."""
+    wn, wnu, wM = wall_moments(points, result["panels"], result["J"], T_wall)
+    gn, gnu, gM = gate_moments(points, result["panels"], result["gates"], n_gauss)
+    return wn + gn, wnu + gnu, wM + gM
+
+
+def _derive(n, nu, Mom):
+    """u, P, T, p from n, n u and M (item 5). Where n = 0, u, T are NaN and p = 0."""
+    with np.errstate(divide="ignore", invalid="ignore"):
+        u = nu / n[:, None]
+        P = Mom - M_D2 * n[:, None, None] * u[:, :, None] * u[:, None, :]
+        T = np.trace(P, axis1=1, axis2=2) / (3 * n * K_B)
+    return {"n": n, "nu": nu, "u": u, "M": Mom, "P": P, "T": T, "p": n * K_B * T}
+
+
+def moments(points, result, T_wall=300.0, n_gauss=64):
+    """Moments at points (M, 2) [m] from a run_model result (uses panels, J, gates).
+
+    Returns a dict: n [m^-3], nu [m^-2 s^-1] (M, 3), u [m/s] (M, 3), M and P [Pa]
+    (M, 3, 3), T [K] (kinetic temperature tr(P)/(3 n k)), p = n k T [Pa].
+    """
+    return _derive(*_sums(np.asarray(points, dtype=float), result, T_wall, n_gauss))
+
+
+def moments_on_mesh(result, T_wall=300.0):
+    """Moments at the nodes of the interior triangle mesh (same mesh size as the panels).
+
+    Boundary nodes are moved 1e-9 m toward the box centre, i.e. evaluated as the limit
+    from inside (item 7). Returns the moments dict plus "nodes" (M, 2) and "triangles".
+    """
+    _, nodes, triangles, on_boundary = build_box_mesh(result["mesh_size"])
+    centre = 0.5 * (nodes.min(axis=0) + nodes.max(axis=0))
+    pts = nodes.copy()
+    d = centre - pts[on_boundary]
+    pts[on_boundary] += 1e-9 * d / np.linalg.norm(d, axis=1)[:, None]
+    out = moments(pts, result, T_wall)
+    out.update(nodes=nodes, triangles=triangles)
+    return out
+
+
+def cell_average(result, nx=10, ny=10, n_q=4, T_wall=300.0):
+    """Moments averaged over the cells of an nx x ny square grid over the box.
+
+    n, n u and M are averaged with n_q x n_q Gauss-Legendre points per cell; u, T, p are
+    then derived from the averages (the same order as the TPMC cell tallies). Cell index
+    c = iy * nx + ix. Returns n (C,), nu, u (C, 3), T, p (C,), x_edges, y_edges [m].
+    """
+    p = result["panels"]
+    ends = np.concatenate([p["p0"], p["p1"]])
+    x_edges = np.linspace(ends[:, 0].min(), ends[:, 0].max(), nx + 1)
+    y_edges = np.linspace(ends[:, 1].min(), ends[:, 1].max(), ny + 1)
+    xq, wq = np.polynomial.legendre.leggauss(n_q)
+    hx, hy = np.diff(x_edges)[0], np.diff(y_edges)[0]
+    # Gauss points of every cell: (C, n_q * n_q, 2), weights summing to 1 per cell
+    cx = x_edges[:-1][None, :] + 0.5 * hx * (1 + xq)[:, None]            # (n_q, nx)
+    cy = y_edges[:-1][None, :] + 0.5 * hy * (1 + xq)[:, None]            # (n_q, ny)
+    X = cx.T[None, :, :, None] * np.ones((ny, 1, 1, n_q))                 # (ny, nx, qx, qy)
+    Y = cy.T[:, None, None, :] * np.ones((1, nx, n_q, 1))
+    pts = np.stack([X, Y], axis=-1).reshape(-1, 2)
+    w = (np.outer(wq, wq) / 4).ravel()
+    n, nu, Mom = _sums(pts, result, T_wall, 64)
+    Q = n_q * n_q
+    avg = lambda a: np.einsum("cq...,q->c...", a.reshape(nx * ny, Q, *a.shape[1:]), w)
+    out = _derive(avg(n), avg(nu), avg(Mom))
+    out.update(x_edges=x_edges, y_edges=y_edges)
+    return out

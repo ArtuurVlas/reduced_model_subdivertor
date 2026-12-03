@@ -108,3 +108,51 @@ def test_flux_kernel_equals_gate_source_G():
     e = np.cos(alpha)[:, None] * normal + np.sin(alpha)[:, None] * tangent
     assert np.allclose(direction_kernels(e, c)["flux_par"], G_alpha(alpha, c, normal, tangent),
                        rtol=1e-12, atol=0)
+
+
+# ---- Task 3: moments at points, on the mesh, per cell ---------------------------------
+
+from moments import cell_average, moments, moments_on_mesh
+from solver import run_model
+
+DRIFT = {"gate1": [comp((600.0, -600.0, 300.0))], "gate2": [comp((600.0, -600.0, 300.0))]}
+INSIDE = np.array([[0.25, 0.25], [0.05, 0.45], [0.4, 0.1], [0.45, 0.48], [0.1, 0.02]])
+
+
+def test_no_pump_uniform_maxwellian():
+    r = run_model(0.02, 0.0)                     # gates at rest, 300 K, n = 1e19
+    m = moments(INSIDE, r)
+    assert np.allclose(m["n"], 1e19, rtol=1e-6, atol=0)
+    assert np.allclose(m["T"], 300.0, rtol=1e-8, atol=0)
+    assert np.all(np.linalg.norm(m["u"], axis=1) < 1e-3)
+    assert np.allclose(m["p"], m["n"] * K_B * 300.0, rtol=1e-6, atol=0)
+    assert m["P"].shape == (5, 3, 3) and m["nu"].shape == (5, 3)
+
+
+@pytest.mark.parametrize("gates", [None, DRIFT], ids=["rest", "drift"])
+def test_particle_conservation_through_cuts(gates):
+    r = run_model(0.02, 0.3, gates)
+    xq, wq = np.polynomial.legendre.leggauss(40)
+    seg = np.arange(10) * 0.05
+    x = (seg[:, None] + 0.025 * (1 + xq[None, :])).ravel()      # 10 segments x 40 points
+    w = np.tile(0.025 * wq, 10)
+    for y in (0.1, 0.25, 0.4):
+        m = moments(np.column_stack([x, np.full_like(x, y)]), r)
+        down = -w @ m["nu"][:, 1]
+        assert down == pytest.approx(r["pumped"], rel=1e-3), y
+
+
+def test_moments_on_mesh_boundary_finite():
+    m = moments_on_mesh(run_model(0.05))
+    assert len(m["n"]) == len(m["nodes"]) and m["triangles"].shape[1] == 3
+    for key in ("n", "T", "p"):
+        assert np.all(np.isfinite(m[key])), key
+    assert np.all(m["n"] > 0)
+
+
+def test_cell_average_shapes_and_uniform_case():
+    c = cell_average(run_model(0.05, 0.0), nx=4, ny=5)
+    assert c["n"].shape == (20,) and c["u"].shape == (20, 3)
+    assert len(c["x_edges"]) == 5 and len(c["y_edges"]) == 6
+    assert np.allclose(c["n"], 1e19, rtol=1e-6, atol=0)
+    assert np.allclose(c["T"], 300.0, rtol=1e-6, atol=0)
