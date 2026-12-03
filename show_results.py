@@ -50,8 +50,12 @@ def plot_box_map(r, key, ax, norm):
     return lc
 
 
-def plot_side(r, name, ax):
-    """Phi and J [m^-2 s^-1] along one side of the box against x or y [m]."""
+def plot_side(r, name, ax, mc=None):
+    """Phi and J [m^-2 s^-1] along one side of the box against x or y [m].
+
+    mc: optional TPMC result (run_tpmc dict) on the same panels, drawn as points with
+    error bars: Phi everywhere, J on the pump (on walls J = Phi, on gates J = 0).
+    """
     p = r["panels"]
     fixed, frac, xlabel = SIDES[name]
     m = _side_mask(p, fixed, frac)
@@ -69,14 +73,25 @@ def plot_side(r, name, ax):
                     transform=ax.get_xaxis_transform())
     ax.stairs(r["Phi"][m][order], edges, baseline=None, color="#222222", lw=2.5, label=r"arriving  $\Phi$")
     ax.stairs(r["J"][m][order], edges, baseline=None, color="#257de0", lw=1.5, ls="--", label="emitted  $J$")
+    if mc is not None:
+        L = p["length"][m][order]
+        mid = 0.5 * (edges[:-1] + edges[1:])
+        ax.errorbar(mid, mc["arriving"][m][order] / L, yerr=mc["arriving_err"][m][order] / L,
+                    fmt="o", ms=3.5, mfc="white", color="#222222", elinewidth=1, label=r"MC  $\Phi$")
+        pump = p["label"][m][order] == "pump"
+        if pump.any():
+            ax.errorbar(mid[pump], mc["emitted"][m][order][pump] / L[pump],
+                        yerr=mc["emitted_err"][m][order][pump] / L[pump],
+                        fmt="s", ms=3.5, mfc="white", color="#257de0", elinewidth=1, label="MC  $J$")
     ax.set_title(name)
     ax.set_xlabel(xlabel)
     ax.set_xlim(0, 0.5)
     ax.grid(color="#eeeeee", lw=0.6)
 
 
-def plot_results(r):
-    """Figure: coloured box maps of Phi and J (left), one flux plot per side (right)."""
+def plot_results(r, mc=None):
+    """Figure: coloured box maps of Phi and J (left), one flux plot per side (right).
+    With mc (run_tpmc result on the same panels) the side plots also show MC points."""
     fig = plt.figure(figsize=(14, 7.5), layout="constrained")
     gs = fig.add_gridspec(2, 3, width_ratios=[1, 1.3, 1.3])
     norm = Normalize(vmin=0, vmax=r["Phi"].max())
@@ -85,30 +100,45 @@ def plot_results(r):
     fig.colorbar(lc, ax=fig.axes[:2], shrink=0.6, label="flux [m$^{-2}$ s$^{-1}$]")
     side_axes = [fig.add_subplot(gs[i, j]) for i, j in ((0, 1), (0, 2), (1, 1), (1, 2))]
     for ax, name in zip(side_axes, SIDES):
-        plot_side(r, name, ax)
+        plot_side(r, name, ax, mc)
         ax.set_ylim(0, 1.05 * r["Phi"].max())
     for ax in (side_axes[0], side_axes[2]):
         ax.set_ylabel("flux [m$^{-2}$ s$^{-1}$]")
     side_axes[0].legend(frameon=False, loc="lower center")
+    if mc is not None:
+        side_axes[3].legend(frameon=False, loc="lower center", ncol=2)
     return fig
 
 
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
+def case_parser(description=None):
+    """Command-line options shared by show_results.py and compare.py."""
+    ap = argparse.ArgumentParser(description=description)
     ap.add_argument("--mesh", type=float, default=0.01, help="panel size [m]")
     ap.add_argument("--zeta", type=float, default=0.3, help="pump capture probability")
     ap.add_argument("--n", type=float, default=1e19, help="gate density [m^-3]")
     ap.add_argument("--T", type=float, default=300.0, help="gate temperature [K]")
     ap.add_argument("--V", type=float, nargs=3, default=[0.0, 0.0, 0.0], help="gate drift [m/s]")
     ap.add_argument("--save", help="save the figure to this file instead of showing it")
-    a = ap.parse_args()
+    return ap
 
-    comp = [{"n": a.n, "T": a.T, "V": np.array(a.V)}]
-    r = run_model(a.mesh, a.zeta, {"gate1": comp, "gate2": list(comp)})
+
+def gates_from_args(a):
+    """Same Maxwellian (n, T, V) at both gates, from parsed case_parser options."""
+    comp = {"n": a.n, "T": a.T, "V": np.array(a.V)}
+    return {"gate1": [comp], "gate2": [dict(comp)]}
+
+
+def describe_case(a, n_panels):
+    return (f"panels: {n_panels}, mesh {a.mesh} m, zeta {a.zeta}, gate n {a.n:g} m^-3, "
+            f"T {a.T:g} K, V {a.V} m/s")
+
+
+if __name__ == "__main__":
+    a = case_parser().parse_args()
+    r = run_model(a.mesh, a.zeta, gates_from_args(a))
 
     total = sum(r["inflow"].values())
-    print(f"panels: {len(r['J'])}, mesh {a.mesh} m, zeta {a.zeta}, gate n {a.n:g} m^-3, "
-          f"T {a.T:g} K, V {a.V} m/s")
+    print(describe_case(a, len(r["J"])))
     print(f"{'':10s}{'rate [1/(s m)]':>16s}{'fraction':>10s}")
     print(f"{'inflow':10s}{total:16.4e}{1.0:10.4f}")
     print(f"{'pumped':10s}{r['pumped']:16.4e}{r['pumped_fraction']:10.4f}")
