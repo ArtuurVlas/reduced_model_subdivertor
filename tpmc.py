@@ -13,7 +13,7 @@ import numpy as np
 from constants import K_B, M_D2
 # Only the gate input data and the analytic inflow formula (checked against brute-force
 # integration in the tests) are shared; no view factors, H(alpha) or solver.
-from gatesource import default_gates, inflow_per_length
+from gatesource import complete_gates, default_gates, inflow_per_length
 
 
 def _beta(T):
@@ -120,6 +120,8 @@ def _start_particles(rng, k, panels, gates, gate_rate):
     pos, d = np.empty((k, 2)), np.empty((k, 2))
     for gi, name in enumerate(names):
         idx = np.where(which == gi)[0]
+        if idx.size == 0:                 # e.g. a gate without inflow
+            continue
         g = panels["label"] == name
         n_g, t_g = panels["normal"][g][0], panels["tangent"][g][0]
         # gate extent along its tangent
@@ -187,7 +189,7 @@ def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=2
     tally). Rates are per metre depth [s^-1 m^-1], scaled by the total gate inflow.
     Error bars: standard deviation of the n_batches batch means / sqrt(n_batches).
     """
-    gates = default_gates() if gates is None else gates
+    gates = complete_gates(panels, default_gates() if gates is None else gates)
     rng = np.random.default_rng(seed)
     inflow = {}
     for name, comps in gates.items():
@@ -196,6 +198,8 @@ def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=2
                                                        for c in comps)
     gate_rate = np.array(list(inflow.values()))
     total = gate_rate.sum()
+    if total <= 0:
+        raise ValueError("the gates have no inflow: nothing to track")
 
     k = n_particles // n_batches
     batches = [_run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_wall, max_flights)

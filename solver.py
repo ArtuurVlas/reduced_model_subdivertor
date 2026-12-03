@@ -4,7 +4,7 @@ All rates are per metre of depth [s^-1 m^-1]; fluxes per unit area [m^-2 s^-1].
 """
 import numpy as np
 
-from gatesource import default_gates, gate_arrival_rates
+from gatesource import complete_gates, default_gates, gate_arrival_rates
 from mesh import build_box_panels
 from viewfactors import view_factor_matrix
 
@@ -36,8 +36,8 @@ def run_model(mesh_size=0.01, zeta_pump=0.3, gates=None):
     mesh_size [m]; zeta_pump [-]; gates: dict label -> list of Maxwellian components
     (default: default_gates()). Rates per metre depth [s^-1 m^-1], fluxes [m^-2 s^-1].
     """
-    gates = default_gates() if gates is None else gates
     panels = build_box_panels(mesh_size)
+    gates = complete_gates(panels, default_gates() if gates is None else gates)
     F = view_factor_matrix(panels)
     Y, inflow = gate_arrival_rates(panels, gates)
     zeta = panel_zeta(panels, zeta_pump)

@@ -68,6 +68,20 @@ def emission_cdf(components, normal, tangent, n_alpha=4001):
     return alpha, cum / cum[-1]
 
 
+def complete_gates(panels, gates):
+    """Gate input for every gate on the panels: dict label -> list of components.
+
+    The set of gates comes from the panel labels ("gate..."), so both models agree on
+    which panels are open. A gate missing from `gates` is open but has no inflow (empty
+    list). A label in `gates` that is not on the panels raises ValueError.
+    """
+    labels = sorted({str(l) for l in panels["label"] if str(l).startswith("gate")})
+    unknown = sorted(set(gates) - set(labels))
+    if unknown:
+        raise ValueError(f"gate(s) {unknown} not on the panels; the panels have {labels}")
+    return {g: list(gates.get(g, [])) for g in labels}
+
+
 def default_gates():
     """Default gate input: each gate one Maxwellian at rest, n = 1e19 m^-3, T = 300 K."""
     rest = lambda: [{"n": 1e19, "T": 300.0, "V": np.zeros(3)}]

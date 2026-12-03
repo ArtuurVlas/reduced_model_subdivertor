@@ -67,3 +67,20 @@ def test_solve_radiosity_small_system():
     zeta = np.array([0.0, 1.0])
     N = solve_radiosity(F, Y, zeta)
     assert np.allclose(N, [1.0, 0.0])
+
+
+# ---- final review fixes ------------------------------------------------------------
+
+def test_missing_gate_is_open_without_inflow():
+    one = {"gate1": DRIFT["gate1"]}
+    zero = {"gate1": DRIFT["gate1"], "gate2": [dict(DRIFT["gate1"][0], n=0.0)]}
+    r1, r0 = run_model(0.02, 0.3, one), run_model(0.02, 0.3, zero)
+    assert set(r1["leaving"]) == {"gate1", "gate2"}
+    assert r1["inflow"]["gate2"] == 0.0
+    assert r1["pumped_fraction"] + sum(r1["leaving_fraction"].values()) == pytest.approx(1.0, abs=1e-12)
+    assert r1["pumped_fraction"] == pytest.approx(r0["pumped_fraction"], rel=1e-12)
+
+
+def test_unknown_gate_label_raises():
+    with pytest.raises(ValueError, match="gate3"):
+        run_model(0.05, 0.3, {"gate1": DRIFT["gate1"], "gate3": DRIFT["gate1"]})

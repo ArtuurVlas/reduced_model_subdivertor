@@ -110,3 +110,25 @@ def test_reproducible(mc):
     again = run_tpmc(BOX, zeta_pump=0.3, gates=DRIFT, seed=7, **SMALL)
     assert np.array_equal(again["arriving"], mc["arriving"])
     assert again["pumped_fraction"] == mc["pumped_fraction"]
+
+
+# ---- final review fixes ------------------------------------------------------------
+
+def test_zero_inflow_gate():
+    gates = {"gate1": DRIFT["gate1"], "gate2": [dict(DRIFT["gate1"][0], n=0.0)]}
+    r = run_tpmc(BOX, zeta_pump=0.3, gates=gates, seed=7, **SMALL)
+    assert r["inflow"]["gate2"] == 0.0
+    assert r["pumped_fraction"] + sum(r["leaving_fraction"].values()) == pytest.approx(1.0, abs=1e-12)
+    assert r["leaving_fraction"]["gate2"] > 0          # still open: gas from gate1 leaves there
+
+
+def test_missing_gate_is_open_without_inflow():
+    r = run_tpmc(BOX, zeta_pump=0.3, gates={"gate1": DRIFT["gate1"]}, seed=7, **SMALL)
+    assert set(r["leaving_fraction"]) == {"gate1", "gate2"}
+    assert r["inflow"]["gate2"] == 0.0
+    assert r["leaving_fraction"]["gate2"] > 0
+
+
+def test_unknown_gate_label_raises():
+    with pytest.raises(ValueError, match="gate3"):
+        run_tpmc(BOX, gates={"gate3": DRIFT["gate1"]}, **SMALL)
