@@ -99,3 +99,77 @@ def test_default_gates():
         assert len(comps) == 1
         assert comps[0]["n"] == 1e19 and comps[0]["T"] == 300.0
         assert np.array_equal(comps[0]["V"], [0, 0, 0])
+
+
+# ---- Task 4: adapted gate view factors and gate source Y -------------------------
+
+from gatesource import gate_arrival_rates, gate_view_factors
+from mesh import build_box_panels
+from viewfactors import view_factor_matrix
+
+BOX = build_box_panels(0.02)
+DRIFT = (600.0, -600.0, 300.0)
+
+
+def _gate_frame(label):
+    i = np.where(BOX["label"] == label)[0][0]
+    return BOX["normal"][i], BOX["tangent"][i]
+
+
+def _Ftilde(label, comps, **kw):
+    n, t = _gate_frame(label)
+    alpha, H = emission_cdf(comps, n, t)
+    return gate_view_factors(BOX, label, alpha, H, **kw)
+
+
+def _side(name):
+    p0, p1 = BOX["p0"], BOX["p1"]
+    x = {"left": 0.0, "right": 0.5}[name]
+    return (np.abs(p0[:, 0] - x) < 1e-12) & (np.abs(p1[:, 0] - x) < 1e-12)
+
+
+@pytest.mark.parametrize("label", ["gate1", "gate2"])
+@pytest.mark.parametrize("V", [(0, 0, 0), DRIFT])
+def test_gate_closure(label, V):
+    assert _Ftilde(label, [comp(V)]).sum() == pytest.approx(1.0, abs=1e-6)
+
+
+@pytest.mark.parametrize("label", ["gate1", "gate2"])
+def test_rest_equals_crossed_string(label):
+    F = view_factor_matrix(BOX)
+    g = BOX["label"] == label
+    expected = (BOX["length"][g, None] * F[g]).sum(axis=0) / BOX["length"][g].sum()
+    assert np.allclose(_Ftilde(label, [comp((0, 0, 0))]), expected, rtol=0, atol=1e-6)
+
+
+def test_tangential_drift_mirror():
+    plus = {"gate1": [comp((500.0, 0, 0))], "gate2": [comp((500.0, 0, 0))]}
+    minus = {"gate1": [comp((-500.0, 0, 0))], "gate2": [comp((-500.0, 0, 0))]}
+    Yp, _ = gate_arrival_rates(BOX, plus)
+    Ym, _ = gate_arrival_rates(BOX, minus)
+    assert Yp[_side("right")].sum() == pytest.approx(Ym[_side("left")].sum(), rel=1e-6)
+    assert Yp[_side("right")].sum() > Yp[_side("left")].sum()
+
+
+def test_Y_sums_to_inflow():
+    gates = {"gate1": [comp(DRIFT)], "gate2": [comp(DRIFT)]}
+    Y, Gamma = gate_arrival_rates(BOX, gates)
+    assert set(Gamma) == {"gate1", "gate2"}
+    assert Gamma["gate1"] == pytest.approx(0.15 * inflow_per_length(comp(DRIFT), _gate_frame("gate1")[0]),
+                                           rel=1e-12)
+    assert Y.sum() == pytest.approx(Gamma["gate1"] + Gamma["gate2"], rel=1e-6)
+
+
+def test_strong_drift_closure():
+    V = (3 * VTH, -3 * VTH, 0)
+    for label in ("gate1", "gate2"):
+        assert _Ftilde(label, [comp(V)]).sum() == pytest.approx(1.0, abs=1e-4)
+
+
+def test_zero_gate_contributes_nothing():
+    c1 = [comp(DRIFT)]
+    Y, Gamma = gate_arrival_rates(BOX, {"gate1": c1, "gate2": [comp(DRIFT, n=0.0)]})
+    Y1, _ = gate_arrival_rates(BOX, {"gate1": c1})
+    assert Gamma["gate2"] == 0.0
+    assert np.all(np.isfinite(Y))
+    assert np.allclose(Y, Y1, rtol=1e-14, atol=0)

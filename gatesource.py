@@ -71,3 +71,52 @@ def default_gates():
     """Default gate input: each gate one Maxwellian at rest, n = 1e19 m^-3, T = 300 K."""
     rest = lambda: [{"n": 1e19, "T": 300.0, "V": np.zeros(3)}]
     return {"gate1": rest(), "gate2": rest()}
+
+
+def gate_view_factors(panels, gate_label, alpha, H, n_gauss=16):
+    """Adapted view factors Ftilde (N,) [-] from a gate to every panel (item 4).
+
+    Ftilde_gi = (1 / L_g) int_g |H(alpha_2(s)) - H(alpha_1(s))| ds, where alpha_1,2(s)
+    [rad] are the directions from gate point s to the two end points of panel i and
+    (alpha, H) is the gate's emission law from emission_cdf. The ds integral is
+    Gauss-Legendre with n_gauss points per gate panel. Panels on the gate's line get 0.
+    """
+    g = np.where(panels["label"] == gate_label)[0]
+    n_g, t_g = panels["normal"][g[0]], panels["tangent"][g[0]]
+
+    # Gauss-Legendre points s (M, 2) [m] and weights w (M,) [m] along all gate panels
+    x, wq = np.polynomial.legendre.leggauss(n_gauss)
+    p0, p1, L = panels["p0"][g], panels["p1"][g], panels["length"][g]
+    s = (0.5 * (p0 + p1))[:, None, :] + 0.5 * x[None, :, None] * (p1 - p0)[:, None, :]
+    s = s.reshape(-1, 2)
+    w = (0.5 * L[:, None] * wq[None, :]).ravel()
+
+    def H_towards(p):
+        """H of the direction from every gate point to every point p (N, 2) -> (M, N)."""
+        d = p[None, :, :] - s[:, None, :]
+        return np.interp(np.arctan2(d @ t_g, d @ n_g), alpha, H)
+
+    Ftilde = w @ np.abs(H_towards(panels["p1"]) - H_towards(panels["p0"])) / L.sum()
+
+    # Panels on the gate's own straight line receive nothing
+    on_line = lambda p: np.abs((p - p0[0]) @ n_g) < 1e-12
+    Ftilde[on_line(panels["p0"]) & on_line(panels["p1"])] = 0.0
+    return Ftilde
+
+
+def gate_arrival_rates(panels, gates, n_gauss=16, n_alpha=4001):
+    """Direct arrival rate from the gates on every panel, and the gate inflows.
+
+    gates: dict gate label -> list of components (see module docstring).
+    Returns (Y, Gamma): Y (N,) [s^-1 m^-1], Y_i = sum_g Gamma_g Ftilde_gi;
+    Gamma: dict label -> L_g sum_k gamma_k [s^-1 m^-1] (inflow per metre depth).
+    """
+    Y = np.zeros(len(panels["length"]))
+    Gamma = {}
+    for label, comps in gates.items():
+        g = np.where(panels["label"] == label)[0]
+        n_g, t_g = panels["normal"][g[0]], panels["tangent"][g[0]]
+        Gamma[label] = panels["length"][g].sum() * sum(inflow_per_length(c, n_g) for c in comps)
+        alpha, H = emission_cdf(comps, n_g, t_g, n_alpha)
+        Y += Gamma[label] * gate_view_factors(panels, label, alpha, H, n_gauss)
+    return Y, Gamma
