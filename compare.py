@@ -2,14 +2,17 @@
 
 Usage:  python compare.py [--mesh 0.01] [--zeta 0.3] [--n 1e19] [--T 300]
                           [--V 600 -600 300] [--particles 200000] [--seed 12345]
-                          [--save compare.png]
+                          [--moments [--cells 10]] [--save compare.png]
 Same options as show_results.py, plus the number of MC particles and the seed.
-Prints pumped and gate fractions (deterministic, MC +- 1 sigma, difference in sigma)
-and draws the show_results figure with the MC points and error bars added.
+Default: prints pumped and gate fractions (deterministic, MC +- 1 sigma, difference in
+sigma) and draws the show_results figure with the MC points and error bars added.
+--moments: compares the gas state instead, per cell of a cells x cells grid: prints the
+rms and max of (det - MC)/sigma for n, T, p, u_x, u_y and plots MC against deterministic.
 """
 import matplotlib.pyplot as plt
 import numpy as np
 
+from moments import cell_average
 from show_results import case_parser, describe_case, gates_from_args, plot_results
 from solver import run_model
 from tpmc import run_tpmc
@@ -21,6 +24,56 @@ def compare_case(mesh_size, zeta_pump, gates, n_particles, seed):
     det = run_model(mesh_size, zeta_pump, gates)
     mc = run_tpmc(det["panels"], zeta_pump, gates, n_particles=n_particles, seed=seed)
     return det, mc
+
+
+def compare_moments(mesh_size, zeta_pump, gates, n_particles, seed, nx=10, ny=10):
+    """Gas state per cell of an nx x ny grid from both models on the same panels.
+
+    Returns (det_cells, mc_cells): the cell_average dict and run_tpmc's "cells" dict
+    (n [m^-3], u [m/s], T [K], p [Pa]; MC values with "_err" batch errors).
+    """
+    det = run_model(mesh_size, zeta_pump, gates)
+    mc = run_tpmc(det["panels"], zeta_pump, gates, n_particles=n_particles, seed=seed,
+                  grid=(nx, ny))
+    return cell_average(det, nx, ny), mc["cells"]
+
+
+MOMENTS = [  # name, unit, how to take it from a cells dict
+    ("n", "m$^{-3}$", lambda c: c["n"], lambda c: c["n_err"]),
+    ("T", "K", lambda c: c["T"], lambda c: c["T_err"]),
+    ("p", "Pa", lambda c: c["p"], lambda c: c["p_err"]),
+    ("u_x", "m/s", lambda c: c["u"][:, 0], lambda c: c["u_err"][:, 0]),
+    ("u_y", "m/s", lambda c: c["u"][:, 1], lambda c: c["u_err"][:, 1]),
+]
+
+
+def print_moment_comparison(det, mc):
+    """Per quantity: rms and max over cells of z = (det - MC) / sigma."""
+    print(f"{'per cell':10s}{'rms z':>8s}{'max |z|':>9s}   (pure noise: rms ~1)")
+    for name, _, get, err in MOMENTS:
+        z = (get(det) - get(mc)) / err(mc)
+        print(f"{name:10s}{np.sqrt(np.nanmean(z**2)):8.2f}{np.nanmax(np.abs(z)):9.2f}")
+
+
+def plot_moment_comparison(det, mc):
+    """Four panels (n, T, p, u_y): MC with 1-sigma error bars against deterministic,
+    one point per cell, with the line y = x."""
+    fig, axes = plt.subplots(2, 2, figsize=(10, 9), layout="constrained")
+    for ax, i in zip(axes.flat, (0, 1, 2, 4)):
+        name, unit, get, err = MOMENTS[i]
+        x, y = get(det), get(mc)
+        lo, hi = np.nanmin([x.min(), np.nanmin(y)]), np.nanmax([x.max(), np.nanmax(y)])
+        pad = 0.05 * (hi - lo)
+        ax.plot([lo - pad, hi + pad], [lo - pad, hi + pad], color="#999999", lw=1, label="y = x")
+        ax.errorbar(x, y, yerr=err(mc), fmt="o", ms=3.5, mfc="white", color="#257de0",
+                    elinewidth=1, label="cells")
+        label = name.replace("u_y", "$u_y$")
+        ax.set_xlabel(f"deterministic {label} [{unit}]")
+        ax.set_ylabel(f"Monte Carlo {label} [{unit}]")
+        ax.set_aspect("equal")
+        ax.grid(color="#eeeeee", lw=0.6)
+    axes[0, 0].legend(frameon=False)
+    return fig
 
 
 def print_comparison(det, mc):
@@ -41,7 +94,22 @@ def main():
     ap = case_parser(__doc__.splitlines()[0])
     ap.add_argument("--particles", type=int, default=200_000, help="number of MC particles")
     ap.add_argument("--seed", type=int, default=12345, help="MC random seed")
+    ap.add_argument("--moments", action="store_true", help="compare n, u, T, p per cell")
+    ap.add_argument("--cells", type=int, default=10, help="cells per side for --moments")
     a = ap.parse_args()
+
+    if a.moments:
+        det, mc = compare_moments(a.mesh, a.zeta, gates_from_args(a), a.particles, a.seed,
+                                  a.cells, a.cells)
+        print(f"mesh {a.mesh} m, zeta {a.zeta}, gate n {a.n:g} m^-3, T {a.T:g} K, V {a.V} m/s, "
+              f"MC particles {a.particles}, seed {a.seed}, {a.cells} x {a.cells} cells")
+        print_moment_comparison(det, mc)
+        fig = plot_moment_comparison(det, mc)
+        if a.save:
+            fig.savefig(a.save, dpi=120)
+        else:
+            plt.show()
+        return
 
     det, mc = compare_case(a.mesh, a.zeta, gates_from_args(a), a.particles, a.seed)
     print(describe_case(a, len(det["J"])) + f", MC particles {a.particles}, seed {a.seed}")
