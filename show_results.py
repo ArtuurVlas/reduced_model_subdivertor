@@ -3,35 +3,94 @@
 Usage:  python show_results.py [--mesh 0.01] [--zeta 0.3] [--n 1e19] [--T 300]
                                [--V 600 -600 300] [--save results.png]
 The same gate Maxwellian (n [m^-3], T [K], drift V [m/s]) is used at both gates.
-Prints the pumped and leaving fractions and plots the arriving flux Phi and the
-emitted flux J [m^-2 s^-1] per panel along the boundary (counter-clockwise from the
-bottom-left corner).
+Prints the pumped and leaving fractions. Plots the arriving flux Phi and the emitted
+flux J [m^-2 s^-1]: left, drawn on the box outline (colour = flux); right, one plot
+per side of the box against x or y.
 """
 import argparse
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.collections import LineCollection
+from matplotlib.colors import Normalize
 
-from show_mesh import COLOURS
 from solver import run_model
 
 
-def plot_fluxes(r, ax):
-    """Phi and J per panel vs arc length s [m], panels coloured by label."""
+SIDES = {  # name: (which end-point coordinate is fixed, its value as fraction of box, axis label)
+    "top (gates + wall)": (1, 1.0, "x [m]"), "right wall": (0, 1.0, "y [m]"),
+    "left wall": (0, 0.0, "y [m]"), "bottom (pump)": (1, 0.0, "x [m]"),
+}
+
+
+def _side_mask(p, fixed, frac):
+    """Panels whose two end points both lie on the given box side."""
+    size = max(p["p0"][:, fixed].max(), p["p1"][:, fixed].max())
+    on = lambda q: np.abs(q[:, fixed] - frac * size) < 1e-12
+    return on(p["p0"]) & on(p["p1"])
+
+
+def plot_box_map(r, key, ax, norm):
+    """The box outline, each panel coloured by flux r[key] [m^-2 s^-1]."""
     p = r["panels"]
-    s_mid = 0.5 * (p["s0"] + p["s1"])
-    ax.step(s_mid, r["Phi"], where="mid", color="#222222", lw=1.5, label="arriving  Phi")
-    ax.step(s_mid, r["J"], where="mid", color="#257de0", lw=1.5, label="emitted  J")
-    for name, colour in COLOURS.items():
-        for i in np.where(p["label"] == name)[0]:
-            ax.axvspan(p["s0"][i], p["s1"][i], color=colour, alpha=0.12, lw=0)
-    for s, text in [(0.25, "pump"), (0.75, "right wall"), (1.25, "top"), (1.75, "left wall")]:
-        ax.text(s, 1.0, text, transform=ax.get_xaxis_transform(), ha="center", va="bottom")
-    ax.set_xlabel("arc length along the boundary s [m]")
-    ax.set_ylabel("flux [m$^{-2}$ s$^{-1}$]")
-    ax.set_xlim(0, p["s1"][-1])
-    ax.set_ylim(bottom=0)
-    ax.legend(frameon=False, loc="lower left")
+    segs = np.stack([p["p0"], p["p1"]], axis=1)
+    lc = LineCollection(segs, array=r[key], cmap="Blues", norm=norm, linewidths=9,
+                        capstyle="butt")
+    ax.add_collection(lc)
+    for g in ("gate1", "gate2"):
+        m = p["label"] == g
+        xm = 0.5 * (p["p0"][m, 0].min() + p["p1"][m, 0].max())
+        ax.text(xm, p["p0"][m, 1].max() + 0.03, g.replace("gate", "gate "), ha="center")
+    ax.text(0.25, -0.05, "pump", ha="center", va="top")
+    ax.set_xlim(-0.05, 0.55)
+    ax.set_ylim(-0.1, 0.6)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    ax.set_title({"Phi": r"arriving flux  $\Phi$", "J": "emitted flux  $J$"}[key])
+    return lc
+
+
+def plot_side(r, name, ax):
+    """Phi and J [m^-2 s^-1] along one side of the box against x or y [m]."""
+    p = r["panels"]
+    fixed, frac, xlabel = SIDES[name]
+    m = _side_mask(p, fixed, frac)
+    # panel edges along the side, sorted, so each panel is drawn as a constant step
+    lo = np.minimum(p["p0"][m, 1 - fixed], p["p1"][m, 1 - fixed])
+    order = np.argsort(lo)
+    edges = np.append(lo[order], max(p["p0"][m, 1 - fixed].max(), p["p1"][m, 1 - fixed].max()))
+    for g in ("gate1", "gate2"):
+        gm = m & (p["label"] == g)
+        if gm.any():
+            lo = min(p["p0"][gm, 1 - fixed].min(), p["p1"][gm, 1 - fixed].min())
+            hi = max(p["p0"][gm, 1 - fixed].max(), p["p1"][gm, 1 - fixed].max())
+            ax.axvspan(lo, hi, color="#e6e6e6", lw=0)
+            ax.text(0.5 * (lo + hi), 0.03, g.replace("gate", "gate "), ha="center",
+                    transform=ax.get_xaxis_transform())
+    ax.stairs(r["Phi"][m][order], edges, baseline=None, color="#222222", lw=2.5, label=r"arriving  $\Phi$")
+    ax.stairs(r["J"][m][order], edges, baseline=None, color="#257de0", lw=1.5, ls="--", label="emitted  $J$")
+    ax.set_title(name)
+    ax.set_xlabel(xlabel)
+    ax.set_xlim(0, 0.5)
+    ax.grid(color="#eeeeee", lw=0.6)
+
+
+def plot_results(r):
+    """Figure: coloured box maps of Phi and J (left), one flux plot per side (right)."""
+    fig = plt.figure(figsize=(14, 7.5), layout="constrained")
+    gs = fig.add_gridspec(2, 3, width_ratios=[1, 1.3, 1.3])
+    norm = Normalize(vmin=0, vmax=r["Phi"].max())
+    for row, key in enumerate(("Phi", "J")):
+        lc = plot_box_map(r, key, fig.add_subplot(gs[row, 0]), norm)
+    fig.colorbar(lc, ax=fig.axes[:2], shrink=0.6, label="flux [m$^{-2}$ s$^{-1}$]")
+    side_axes = [fig.add_subplot(gs[i, j]) for i, j in ((0, 1), (0, 2), (1, 1), (1, 2))]
+    for ax, name in zip(side_axes, SIDES):
+        plot_side(r, name, ax)
+        ax.set_ylim(0, 1.05 * r["Phi"].max())
+    for ax in (side_axes[0], side_axes[2]):
+        ax.set_ylabel("flux [m$^{-2}$ s$^{-1}$]")
+    side_axes[0].legend(frameon=False, loc="lower center")
+    return fig
 
 
 if __name__ == "__main__":
@@ -56,9 +115,7 @@ if __name__ == "__main__":
     for g in r["leaving"]:
         print(f"{'out ' + g:10s}{r['leaving'][g]:16.4e}{r['leaving_fraction'][g]:10.4f}")
 
-    fig, ax = plt.subplots(figsize=(10, 4.5))
-    plot_fluxes(r, ax)
-    fig.tight_layout()
+    fig = plot_results(r)
     if a.save:
         fig.savefig(a.save, dpi=120)
     else:
