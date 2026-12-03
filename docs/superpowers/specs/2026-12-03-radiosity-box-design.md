@@ -24,7 +24,10 @@ a time with tests first; after each module: tests pass, short summary, stop for 
 
 ### Non-goals (version 1)
 - Density, pressure, temperature at interior points (open item in `derivation.md`;
-  derive and show the user before implementing).
+  derive and show the user before implementing). Decided for that step: the same gmsh
+  call also makes a 2D triangle mesh of the interior, conforming to the boundary panels
+  (its boundary edges are the panels); moments are evaluated at its nodes and plotted
+  on it. The interior mesh only sets where moments are evaluated, not their accuracy.
 - Collisions, transients, D/D2 mixtures, SOLPS geometry, EIRENE comparison.
 - Clausing channel benchmark (in `derivation.md` checks, not requested for v1).
 
