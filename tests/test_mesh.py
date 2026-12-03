@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from mesh import build_box_panels, panels_from_segments
+from mesh import build_box_mesh, build_box_panels, panels_from_segments
 
 
 @pytest.fixture(scope="module")
@@ -75,3 +75,36 @@ def test_panels_from_segments_single():
     assert np.allclose(p["tangent"][0], [1.0, 0.0])
     assert np.allclose(p["normal"][0], [0.0, 1.0])
     assert p["s0"][0] == 0.0 and p["s1"][0] == pytest.approx(0.3)
+
+
+# ---- interior triangle mesh (moments step) ------------------------------------------
+
+@pytest.fixture(scope="module")
+def interior():
+    return build_box_mesh(0.05)
+
+
+def test_interior_mesh_area(interior):
+    _, nodes, tri, _ = interior
+    a, b, c = nodes[tri[:, 0]], nodes[tri[:, 1]], nodes[tri[:, 2]]
+    area = 0.5 * np.abs((b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0]))
+    assert area.sum() == pytest.approx(0.25, rel=1e-12)
+    assert np.all(area > 0)
+
+
+def test_interior_mesh_conforms(interior):
+    panels, nodes, _, on_boundary = interior
+    ends = np.unique(np.round(np.concatenate([panels["p0"], panels["p1"]]), 12), axis=0)
+    bnd = np.unique(np.round(nodes[on_boundary], 12), axis=0)
+    assert bnd.shape == ends.shape and np.allclose(bnd, ends, atol=1e-12)
+    # on_boundary is True exactly for nodes on the box sides
+    x, y = nodes[:, 0], nodes[:, 1]
+    side = (np.abs(x) < 1e-12) | (np.abs(x - 0.5) < 1e-12) | (np.abs(y) < 1e-12) | (np.abs(y - 0.5) < 1e-12)
+    assert np.array_equal(on_boundary, side)
+
+
+def test_interior_mesh_same_panels(interior):
+    panels = interior[0]
+    ref = build_box_panels(0.05)
+    for key in ref:
+        assert np.array_equal(panels[key], ref[key]), key

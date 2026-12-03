@@ -48,6 +48,22 @@ def build_box_panels(mesh_size=0.01, width=0.5, height=0.5,
     The pump covers the full bottom wall; everything else is solid wall.
     Panels are ordered counter-clockwise starting at the origin.
     """
+    return _mesh_box(mesh_size, width, height, gate1, gate2, interior=False)[0]
+
+
+def build_box_mesh(mesh_size=0.01, width=0.5, height=0.5,
+                   gate1=(0.0, 0.15), gate2=(0.35, 0.5)):
+    """Boundary panels plus a triangle mesh of the interior, from one gmsh model.
+
+    Same arguments as build_box_panels. The interior mesh conforms to the panels: its
+    boundary edges are exactly the panels. Returns (panels, nodes, triangles, on_boundary):
+    nodes (M, 2) [m], triangles (K, 3) node indices, on_boundary (M,) bool.
+    """
+    return _mesh_box(mesh_size, width, height, gate1, gate2, interior=True)
+
+
+def _mesh_box(mesh_size, width, height, gate1, gate2, interior):
+    """gmsh model of the box: 1D boundary panels, and optionally the 2D interior."""
     # Top wall break points, right to left (counter-clockwise), duplicates removed
     top_x = sorted({0.0, width, *gate1, *gate2}, reverse=True)
 
@@ -69,12 +85,14 @@ def build_box_panels(mesh_size=0.01, width=0.5, height=0.5,
         gmsh.model.add("box")
         pts = [gmsh.model.geo.addPoint(x, y, 0.0, mesh_size) for x, y in corners]
         lines = [gmsh.model.geo.addLine(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]
+        if interior:
+            surface = gmsh.model.geo.addPlaneSurface([gmsh.model.geo.addCurveLoop(lines)])
         gmsh.model.geo.synchronize()
         for name in ("wall", "pump", "gate1", "gate2"):
             tags = [ln for ln, lab in zip(lines, labels) if lab == name]
             if tags:
                 gmsh.model.addPhysicalGroup(1, tags, name=name)
-        gmsh.model.mesh.generate(1)
+        gmsh.model.mesh.generate(2 if interior else 1)
 
         # Read the 2-node line elements of each physical group
         node_tags, coords, _ = gmsh.model.mesh.getNodes()
@@ -91,6 +109,14 @@ def build_box_panels(mesh_size=0.01, width=0.5, height=0.5,
                         p0.append(xyz[a])
                         p1.append(xyz[b])
                         lab.append(name)
+
+        # Interior: all nodes and the 3-node triangles of the surface
+        if interior:
+            index = {t: i for i, t in enumerate(node_tags)}
+            nodes = coords.reshape(-1, 3)[:, :2].copy()
+            types, _, elem_nodes = gmsh.model.mesh.getElements(2, surface)
+            tri = elem_nodes[list(types).index(2)].reshape(-1, 3)   # 2 = 3-node triangle
+            triangles = np.vectorize(index.get)(tri)
     finally:
         gmsh.finalize()
 
@@ -105,4 +131,11 @@ def build_box_panels(mesh_size=0.01, width=0.5, height=0.5,
 
     # Order along the boundary, starting at the origin
     order = np.argsort(_arc_position(0.5 * (p0 + p1), width, height))
-    return panels_from_segments(p0[order], p1[order], lab[order])
+    panels = panels_from_segments(p0[order], p1[order], lab[order])
+    if not interior:
+        return panels, None, None, None
+
+    tol = 1e-12
+    x, y = nodes[:, 0], nodes[:, 1]
+    on_boundary = (x < tol) | (x > width - tol) | (y < tol) | (y > height - tol)
+    return panels, nodes, triangles, on_boundary

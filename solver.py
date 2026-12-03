@@ -52,6 +52,7 @@ def run_model(mesh_size=0.01, zeta_pump=0.3, gates=None):
     pumped = (zeta[pump] * A[pump]).sum()          # Step 7
     return {
         "panels": panels, "F": F, "Y": Y, "zeta": zeta,
+        "gates": gates, "mesh_size": mesh_size,
         "emitted": N, "arriving": A, "J": N / L, "Phi": A / L,
         "inflow": inflow, "pumped": pumped, "leaving": leaving,
         "pumped_fraction": pumped / total_in,

@@ -84,3 +84,10 @@ def test_missing_gate_is_open_without_inflow():
 def test_unknown_gate_label_raises():
     with pytest.raises(ValueError, match="gate3"):
         run_model(0.05, 0.3, {"gate1": DRIFT["gate1"], "gate3": DRIFT["gate1"]})
+
+
+def test_run_model_returns_gates_and_mesh_size():
+    r = run_model(0.05, 0.3, {"gate1": DRIFT["gate1"]})
+    assert set(r["gates"]) == {"gate1", "gate2"}
+    assert r["gates"]["gate2"] == []
+    assert r["mesh_size"] == 0.05
