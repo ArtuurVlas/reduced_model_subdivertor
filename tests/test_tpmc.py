@@ -62,3 +62,51 @@ def test_gate_vn_distribution(s):
     v = np.linspace(0, max(U_n, 0) + 12 * VTH, 200_001)
     c = cumulative_trapezoid(v * np.exp(-BETA * (v - U_n) ** 2), v, initial=0)
     assert kstest(v_n, lambda x: np.interp(x, v, c / c[-1])).pvalue > 0.01
+
+
+# ---- Task 7: transport and tallies --------------------------------------------------
+
+from mesh import build_box_panels
+from tpmc import run_tpmc
+
+BOX = build_box_panels(0.05)
+DRIFT = {"gate1": [{"n": 1e19, "T": 300.0, "V": np.array([600.0, -600.0, 300.0])}],
+         "gate2": [{"n": 1e19, "T": 300.0, "V": np.array([600.0, -600.0, 300.0])}]}
+SMALL = dict(n_particles=20_000, n_batches=10)
+
+
+@pytest.fixture(scope="module")
+def mc():
+    return run_tpmc(BOX, zeta_pump=0.3, gates=DRIFT, seed=7, **SMALL)
+
+
+def test_every_particle_ends(mc):
+    assert mc["pumped_fraction"] + sum(mc["leaving_fraction"].values()) == pytest.approx(1.0, abs=1e-12)
+    assert 0 < mc["pumped_fraction"] < 1
+    assert mc["pumped_fraction_err"] > 0
+
+
+def test_gate_arrivals_are_leaving(mc):
+    total = sum(mc["inflow"].values())
+    gates = np.char.startswith(BOX["label"].astype(str), "gate")
+    assert mc["arriving"][gates].sum() == pytest.approx(sum(mc["leaving_fraction"].values()) * total,
+                                                        rel=1e-12)
+    for g in ("gate1", "gate2"):
+        assert mc["arriving"][BOX["label"] == g].sum() == pytest.approx(mc["leaving_fraction"][g] * total,
+                                                                         rel=1e-12)
+    assert np.all(mc["emitted"][gates] == 0)
+    assert mc["arriving"].shape == mc["arriving_err"].shape == (len(BOX["length"]),)
+
+
+def test_no_pump_everything_leaves():
+    r = run_tpmc(BOX, zeta_pump=0.0, seed=7, **SMALL)
+    assert r["pumped_fraction"] == 0.0
+    # walls re-emit everything that arrives
+    walls = BOX["label"] == "wall"
+    assert np.array_equal(r["emitted"][walls], r["arriving"][walls])
+
+
+def test_reproducible(mc):
+    again = run_tpmc(BOX, zeta_pump=0.3, gates=DRIFT, seed=7, **SMALL)
+    assert np.array_equal(again["arriving"], mc["arriving"])
+    assert again["pumped_fraction"] == mc["pumped_fraction"]

@@ -11,6 +11,9 @@ from math import erf, pi, sqrt
 import numpy as np
 
 from constants import K_B, M_D2
+# Only the gate input data and the analytic inflow formula (checked against brute-force
+# integration in the tests) are shared; no view factors, H(alpha) or solver.
+from gatesource import default_gates, inflow_per_length
 
 
 def _beta(T):
@@ -85,3 +88,131 @@ def sample_gate_inflow(rng, k, T, U_n, U_t, V_z):
     sig = np.sqrt(0.5 / beta)
     v_n = _flux_normal_component(rng, k, np.sqrt(beta) * U_n) / np.sqrt(beta)
     return v_n, rng.normal(U_t, sig, k), rng.normal(V_z, sig, k)
+
+
+def _first_hit(pos, d, W, H):
+    """Fly from pos (m, 2) along unit directions d (m, 2) to the box boundary [m].
+
+    Only sides the particle moves toward are candidates, so the side it starts on is
+    never hit again. Returns the boundary arc coordinate s (m,) [m] of the hit point,
+    counter-clockwise from the origin: bottom x, right W + y, top W + H + (W - x),
+    left 2W + H + (H - y).
+    """
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t = np.stack([np.where(d[:, 1] < 0, -pos[:, 1] / d[:, 1], np.inf),        # bottom
+                      np.where(d[:, 0] > 0, (W - pos[:, 0]) / d[:, 0], np.inf),   # right
+                      np.where(d[:, 1] > 0, (H - pos[:, 1]) / d[:, 1], np.inf),   # top
+                      np.where(d[:, 0] < 0, -pos[:, 0] / d[:, 0], np.inf)])       # left
+    side = np.argmin(t, axis=0)
+    hit = pos + t[side, np.arange(len(side))][:, None] * d
+    x, y = np.clip(hit[:, 0], 0, W), np.clip(hit[:, 1], 0, H)
+    return np.choose(side, [x, W + y, W + H + (W - x), 2 * W + H + (H - y)])
+
+
+def _start_particles(rng, k, panels, gates, gate_rate):
+    """Positions (k, 2) [m] and unit directions (k, 2) of particles entering via the gates.
+
+    Gate chosen by its inflow rate, Maxwellian component by its inflow per length,
+    position uniform along the gate, velocity from sample_gate_inflow.
+    """
+    names = list(gates)
+    which = rng.choice(len(names), size=k, p=gate_rate / gate_rate.sum())
+    pos, d = np.empty((k, 2)), np.empty((k, 2))
+    for gi, name in enumerate(names):
+        idx = np.where(which == gi)[0]
+        g = panels["label"] == name
+        n_g, t_g = panels["normal"][g][0], panels["tangent"][g][0]
+        # gate extent along its tangent
+        ends = np.concatenate([panels["p0"][g], panels["p1"][g]])
+        a = ends @ t_g
+        start, length = ends[np.argmin(a)], a.max() - a.min()
+        pos[idx] = start + (rng.random(idx.size) * length)[:, None] * t_g
+        comps = gates[name]
+        gam = np.array([inflow_per_length(c, n_g) for c in comps])
+        ci = rng.choice(len(comps), size=idx.size, p=gam / gam.sum())
+        for k_c, c in enumerate(comps):
+            j = idx[ci == k_c]
+            U = np.asarray(c["V"], dtype=float)
+            v_n, v_t, _ = sample_gate_inflow(rng, j.size, c["T"], U[:2] @ n_g, U[:2] @ t_g, U[2])
+            d[j] = v_n[:, None] * n_g + v_t[:, None] * t_g
+    return pos, d / np.linalg.norm(d, axis=1)[:, None]
+
+
+def _run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_wall, max_flights):
+    """Track k particles until they are pumped or leave; return per-batch counts."""
+    N = len(panels["length"])
+    W = max(panels["p0"][:, 0].max(), panels["p1"][:, 0].max())
+    H = max(panels["p0"][:, 1].max(), panels["p1"][:, 1].max())
+    gate_names = list(gates)
+    kind = np.full(N, -1)                         # -1 wall, -2 pump, >= 0 gate index
+    kind[panels["label"] == "pump"] = -2
+    for gi, name in enumerate(gate_names):
+        kind[panels["label"] == name] = gi
+
+    arrivals, emitted = np.zeros(N), np.zeros(N)
+    leaving, pumped = np.zeros(len(gate_names)), 0
+    pos, d = _start_particles(rng, k, panels, gates, gate_rate)
+    for _ in range(max_flights):
+        if len(pos) == 0:
+            break
+        # fly to the boundary and find the panel that is hit
+        s = _first_hit(pos, d, W, H)
+        i = np.clip(np.searchsorted(panels["s0"], s, side="right") - 1, 0, N - 1)
+        arrivals += np.bincount(i, minlength=N)
+        # gates: the particle leaves
+        gate = kind[i] >= 0
+        leaving += np.bincount(kind[i][gate], minlength=len(gate_names))
+        # pump: captured with probability zeta
+        caught = (kind[i] == -2) & (rng.random(len(i)) < zeta_pump)
+        pumped += caught.sum()
+        # everything else is re-emitted diffusely from the hit point
+        alive = ~gate & ~caught
+        i = i[alive]
+        p = panels["p0"][i] + ((s[alive] - panels["s0"][i]) / panels["length"][i])[:, None]             * (panels["p1"][i] - panels["p0"][i])
+        emitted += np.bincount(i, minlength=N)
+        v_n, v_t, _ = sample_diffuse(rng, len(i), T_wall)
+        d = v_n[:, None] * panels["normal"][i] + v_t[:, None] * panels["tangent"][i]
+        pos, d = p, d / np.linalg.norm(d, axis=1)[:, None]
+    else:
+        raise RuntimeError(f"{len(pos)} particles still alive after {max_flights} flights")
+    return pumped, leaving, arrivals, emitted
+
+
+def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=20,
+             seed=12345, max_flights=100_000, T_wall=300.0):
+    """Test-particle Monte Carlo of the box; returns a dict of tallies with error bars.
+
+    panels: panel dict (geometry only); zeta_pump [-]; gates: dict label -> list of
+    Maxwellian components (default: default_gates()); T_wall [K] (does not affect any
+    tally). Rates are per metre depth [s^-1 m^-1], scaled by the total gate inflow.
+    Error bars: standard deviation of the n_batches batch means / sqrt(n_batches).
+    """
+    gates = default_gates() if gates is None else gates
+    rng = np.random.default_rng(seed)
+    inflow = {}
+    for name, comps in gates.items():
+        g = panels["label"] == name
+        inflow[name] = panels["length"][g].sum() * sum(inflow_per_length(c, panels["normal"][g][0])
+                                                       for c in comps)
+    gate_rate = np.array(list(inflow.values()))
+    total = gate_rate.sum()
+
+    k = n_particles // n_batches
+    batches = [_run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_wall, max_flights)
+               for _ in range(n_batches)]
+    pumped = np.array([b[0] for b in batches]) / k
+    leaving = np.array([b[1] for b in batches]) / k
+    arriving = np.array([b[2] for b in batches]) / k * total
+    emitted = np.array([b[3] for b in batches]) / k * total
+
+    mean = lambda a: a.mean(axis=0)
+    err = lambda a: a.std(axis=0, ddof=1) / np.sqrt(n_batches)
+    names = list(gates)
+    return {
+        "inflow": inflow,
+        "pumped_fraction": mean(pumped), "pumped_fraction_err": err(pumped),
+        "leaving_fraction": dict(zip(names, mean(leaving))),
+        "leaving_fraction_err": dict(zip(names, err(leaving))),
+        "arriving": mean(arriving), "arriving_err": err(arriving),
+        "emitted": mean(emitted), "emitted_err": err(emitted),
+    }
