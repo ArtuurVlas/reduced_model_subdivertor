@@ -67,7 +67,7 @@ def test_cdf_rest_matches_sine_law():
     assert alpha[0] == pytest.approx(-np.pi / 2) and alpha[-1] == pytest.approx(np.pi / 2)
     assert np.allclose(H, (1 + np.sin(alpha)) / 2, rtol=0, atol=1e-6)
     assert H[0] == 0.0
-    assert H[-1] == pytest.approx(1.0, abs=1e-6)
+    assert H[-1] == pytest.approx(1.0, abs=1e-14)
 
 
 def test_cdf_sum_of_maxwellians():
@@ -77,7 +77,8 @@ def test_cdf_sum_of_maxwellians():
     _, H1 = emission_cdf([c1], NORMAL, TANGENT)
     _, H2 = emission_cdf([c2], NORMAL, TANGENT)
     _, H = emission_cdf([c1, c2], NORMAL, TANGENT)
-    assert np.allclose(H, (g1 * H1 + g2 * H2) / (g1 + g2), rtol=0, atol=1e-9)
+    # weights are the inflows (analytic here, numerical in the code: agree to ~1e-8)
+    assert np.allclose(H, (g1 * H1 + g2 * H2) / (g1 + g2), rtol=0, atol=1e-7)
 
 
 def test_outward_drift_is_finite():
@@ -89,7 +90,7 @@ def test_outward_drift_is_finite():
     _, H = emission_cdf([c], NORMAL, TANGENT)
     assert np.all(np.isfinite(H))
     assert np.all(np.diff(H) >= 0)
-    assert H[-1] == pytest.approx(1.0, abs=1e-6)
+    assert H[-1] == pytest.approx(1.0, abs=1e-14)
 
 
 def test_default_gates():
@@ -131,7 +132,7 @@ def _side(name):
 @pytest.mark.parametrize("label", ["gate1", "gate2"])
 @pytest.mark.parametrize("V", [(0, 0, 0), DRIFT])
 def test_gate_closure(label, V):
-    assert _Ftilde(label, [comp(V)]).sum() == pytest.approx(1.0, abs=1e-6)
+    assert _Ftilde(label, [comp(V)]).sum() == pytest.approx(1.0, abs=1e-12)
 
 
 @pytest.mark.parametrize("label", ["gate1", "gate2"])
@@ -157,13 +158,13 @@ def test_Y_sums_to_inflow():
     assert set(Gamma) == {"gate1", "gate2"}
     assert Gamma["gate1"] == pytest.approx(0.15 * inflow_per_length(comp(DRIFT), _gate_frame("gate1")[0]),
                                            rel=1e-12)
-    assert Y.sum() == pytest.approx(Gamma["gate1"] + Gamma["gate2"], rel=1e-6)
+    assert Y.sum() == pytest.approx(Gamma["gate1"] + Gamma["gate2"], rel=1e-12)
 
 
 def test_strong_drift_closure():
     V = (3 * VTH, -3 * VTH, 0)
     for label in ("gate1", "gate2"):
-        assert _Ftilde(label, [comp(V)]).sum() == pytest.approx(1.0, abs=1e-4)
+        assert _Ftilde(label, [comp(V)]).sum() == pytest.approx(1.0, abs=1e-12)
 
 
 def test_zero_gate_contributes_nothing():

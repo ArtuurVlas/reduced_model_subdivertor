@@ -26,11 +26,10 @@ def test_panel_zeta():
 @pytest.mark.parametrize("gates", [None, DRIFT], ids=["rest", "drift"])
 def test_conservation(gates):
     r = run_model(mesh_size=0.02, zeta_pump=0.3, gates=gates)
-    # the solver conserves exactly what the gates inject (sum Y) ...
-    assert _balance(r) == pytest.approx(r["Y"].sum(), rel=1e-10)
-    # ... which equals the analytic inflow up to the gate-source quadrature
-    assert _balance(r) == pytest.approx(sum(r["inflow"].values()), rel=1e-6)
-    assert r["pumped_fraction"] + sum(r["leaving_fraction"].values()) == pytest.approx(1.0, abs=1e-6)
+    # exact conservation: gate inflow = pumped + leaving through the gates
+    assert _balance(r) == pytest.approx(sum(r["inflow"].values()), rel=1e-12)
+    assert r["Y"].sum() == pytest.approx(sum(r["inflow"].values()), rel=1e-12)
+    assert r["pumped_fraction"] + sum(r["leaving_fraction"].values()) == pytest.approx(1.0, abs=1e-12)
 
 
 def test_uniform_J_is_source_free_solution():
@@ -46,7 +45,7 @@ def test_equilibrium_no_pump():
     solid = np.isin(r["panels"]["label"], ["wall", "pump"])
     assert np.allclose(r["J"][solid], 1e19 * vbar / 4, rtol=1e-6, atol=0)
     assert r["pumped"] == 0.0
-    assert sum(r["leaving"].values()) == pytest.approx(sum(r["inflow"].values()), rel=1e-6)
+    assert sum(r["leaving"].values()) == pytest.approx(sum(r["inflow"].values()), rel=1e-12)
 
 
 def test_perfect_pump():

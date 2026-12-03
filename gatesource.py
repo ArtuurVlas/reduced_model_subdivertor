@@ -56,15 +56,16 @@ def emission_cdf(components, normal, tangent, n_alpha=4001):
     """Cumulative angular emission law H(alpha) [-] of a gate (item 4).
 
     Returns (alpha, H): alpha uniform on [-pi/2, pi/2] [rad]; H(alpha) = fraction of the
-    gate's inflow leaving at angles below alpha. Sum over components; normalised by the
-    analytic total inflow. Zero inflow gives H = 0.
+    gate's inflow leaving at angles below alpha. Sum over components. H is normalised by
+    its own numerical total, so H(pi/2) = 1 exactly: the adapted view factors then close
+    exactly and the model conserves the analytic inflow exactly. Zero inflow gives H = 0.
     """
     alpha = np.linspace(-np.pi / 2, np.pi / 2, n_alpha)
-    total = sum(inflow_per_length(c, normal) for c in components)
-    if total == 0:
-        return alpha, np.zeros_like(alpha)
     f = np.cos(alpha) * sum(G_alpha(alpha, c, normal, tangent) for c in components)
-    return alpha, cumulative_trapezoid(f, alpha, initial=0.0) / total
+    cum = cumulative_trapezoid(f, alpha, initial=0.0)
+    if cum[-1] == 0:
+        return alpha, np.zeros_like(alpha)
+    return alpha, cum / cum[-1]
 
 
 def default_gates():

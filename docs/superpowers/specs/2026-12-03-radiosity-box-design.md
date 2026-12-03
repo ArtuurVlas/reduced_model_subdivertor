@@ -125,7 +125,9 @@ Cumulative emission law of a gate (sum over its Maxwellian components k):
     H(alpha) = sum_k int_{-pi/2}^{alpha} cos(a') G_k(a') da' / sum_k gamma_k
 
 tabulated once on a fine uniform alpha grid (cumulative trapezoid, linear
-interpolation; grid size a parameter) **[builder call]**. Cosine law: H = (1 + sin alpha)/2.
+interpolation; grid size a parameter) **[builder call]**, and normalised by its own
+numerical total so H(pi/2) = 1 exactly (user decision: exact conservation of the analytic
+inflow Gamma). Cosine law: H = (1 + sin alpha)/2.
 
 Adapted view factor from gate g to panel i (alpha_1, alpha_2 = directions from gate
 point s to the two end points of panel i; 0 for panels on the gate's line):
