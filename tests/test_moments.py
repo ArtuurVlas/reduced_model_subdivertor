@@ -1,0 +1,110 @@
+import numpy as np
+import pytest
+from scipy.integrate import dblquad
+
+from constants import K_B, M_D2
+from mesh import build_box_panels, panels_from_segments
+from moments import direction_kernels, gate_moments, wall_moments
+
+T = 300.0
+N_DENS = 1e19
+BETA = M_D2 / (2 * K_B * T)
+VTH = 1 / np.sqrt(BETA)
+VBAR = np.sqrt(8 * K_B * T / (np.pi * M_D2))
+POINTS = np.array([[0.25, 0.25], [0.02, 0.48], [0.4, 0.05]])
+
+
+def comp(V, n=N_DENS, T=T):
+    return {"n": n, "T": T, "V": np.asarray(V, dtype=float)}
+
+
+def relabel(panels, label):
+    p = dict(panels)
+    p["label"] = np.full(len(panels["label"]), label)
+    return p
+
+
+@pytest.mark.parametrize("phi", [0.7, 2.5])
+def test_kernels_match_bruteforce(phi):
+    c = comp((0.6 * VTH, -0.9 * VTH, 0.4 * VTH))
+    e = np.array([np.cos(phi), np.sin(phi)])
+    U, Vz = c["V"][:2], c["V"][2]
+    f = lambda w, vz: N_DENS * (BETA / np.pi) ** 1.5 * np.exp(-BETA * (np.sum((w * e - U) ** 2) + (vz - Vz) ** 2))
+    wmax, L = max(U @ e, 0) + 12 * VTH, 12 * VTH
+    bf = lambda psi: dblquad(lambda vz, w: w * psi(w, vz) * f(w, vz), 0, wmax,
+                             lambda w: Vz - L, lambda w: Vz + L, epsabs=0, epsrel=1e-11)[0]
+    k = direction_kernels(e[None, :], c)
+    m = M_D2
+    expected = {"dens": bf(lambda w, vz: 1.0), "flux_par": bf(lambda w, vz: w),
+                "flux_z": bf(lambda w, vz: vz), "mom_par": bf(lambda w, vz: m * w * w),
+                "mom_zz": bf(lambda w, vz: m * vz * vz), "mom_parz": bf(lambda w, vz: m * w * vz)}
+    for key, ref in expected.items():
+        assert k[key][0] == pytest.approx(ref, rel=1e-8), key
+
+
+def test_closed_box_equilibrium():
+    panels = relabel(build_box_panels(0.05), "wall")
+    J = np.full(len(panels["length"]), 1e21)
+    n, nu, Mom = wall_moments(POINTS, panels, J, T)
+    assert np.allclose(n, 4 * 1e21 / VBAR, rtol=1e-10, atol=0)
+    assert np.all(np.abs(nu) < 1e-6 * 1e21)
+    p = n * K_B * T
+    for i in range(3):
+        assert np.allclose(Mom[:, i, i], p, rtol=1e-10, atol=0)
+    off = Mom - Mom * np.eye(3)
+    assert np.all(np.abs(off) < 1e-10 * p[:, None, None])
+
+
+def test_gate_at_rest_equals_wall():
+    seg = ([[0.35, 0.5]], [[0.0, 0.5]])
+    gate = panels_from_segments(*seg, ["gate1"])
+    wall = panels_from_segments(*seg, ["wall"])
+    g = gate_moments(POINTS, gate, {"gate1": [comp((0, 0, 0))]})
+    w = wall_moments(POINTS, wall, np.array([N_DENS * VBAR / 4]), T)
+    for a, b in zip(g, w):
+        assert np.allclose(a, b, rtol=1e-8, atol=1e-8 * np.abs(b).max())
+
+
+def test_Vz_changes_only_z_parts():
+    panels = build_box_panels(0.05)
+    g0 = {"gate1": [comp((400.0, -500.0, 0.0))], "gate2": [comp((400.0, -500.0, 0.0))]}
+    g1 = {"gate1": [comp((400.0, -500.0, 300.0))], "gate2": [comp((400.0, -500.0, 300.0))]}
+    n0, nu0, M0 = gate_moments(POINTS, panels, g0)
+    n1, nu1, M1 = gate_moments(POINTS, panels, g1)
+    assert np.allclose(n0, n1, rtol=1e-14, atol=0)
+    assert np.allclose(nu0[:, :2], nu1[:, :2], rtol=1e-14, atol=0)
+    assert np.allclose(M0[:, :2, :2], M1[:, :2, :2], rtol=1e-14, atol=0)
+    assert np.all(nu0[:, 2] == 0) and np.all(nu1[:, 2] > 0)
+    assert np.all(M1[:, 2, 2] > M0[:, 2, 2])
+
+
+def test_gate_without_inflow():
+    panels = build_box_panels(0.05)
+    c = comp((400.0, -500.0, 0.0))
+    ref = gate_moments(POINTS, panels, {"gate1": [c]})
+    for gates in ({"gate1": [c], "gate2": []}, {"gate1": [c], "gate2": [comp((0, 0, 0), n=0.0)]}):
+        out = gate_moments(POINTS, panels, gates)
+        for a, b in zip(out, ref):
+            assert np.all(np.isfinite(a))
+            assert np.allclose(a, b, rtol=1e-14, atol=0)
+
+
+def test_strong_drift_near_gate():
+    panels = build_box_panels(0.05)
+    gates = {"gate1": [comp((3 * VTH, -3 * VTH, 0.0))]}
+    x = np.array([[0.08, 0.49]])
+    lo = gate_moments(x, panels, gates, n_gauss=64)
+    hi = gate_moments(x, panels, gates, n_gauss=512)
+    for a, b in zip(lo, hi):
+        assert np.allclose(a, b, rtol=1e-6, atol=1e-6 * np.abs(b).max())
+
+
+def test_flux_kernel_equals_gate_source_G():
+    # A K_2 is the speed-integrated distribution G(alpha) of the gate source (gatesource.py)
+    from gatesource import G_alpha
+    normal, tangent = np.array([0.0, -1.0]), np.array([-1.0, 0.0])
+    c = comp((700.0, -400.0, 250.0))
+    alpha = np.linspace(-1.5, 1.5, 9)
+    e = np.cos(alpha)[:, None] * normal + np.sin(alpha)[:, None] * tangent
+    assert np.allclose(direction_kernels(e, c)["flux_par"], G_alpha(alpha, c, normal, tangent),
+                       rtol=1e-12, atol=0)
