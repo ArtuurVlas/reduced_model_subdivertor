@@ -135,27 +135,42 @@ def _derive(n, nu, Mom):
     return {"n": n, "nu": nu, "u": u, "M": Mom, "P": P, "T": T, "p": n * K_B * T}
 
 
+def _inside(points, panels, tol=1e-12, nudge=1e-9):
+    """Points (M, 2) [m] ready for evaluation. Points on the box sides (within tol [m])
+    are moved nudge [m] toward the box centre: the boundary value is the limit from
+    inside (item 7); exactly on a panel line the direction range is ambiguous.
+    Raises ValueError for points outside the box."""
+    ends = np.concatenate([panels["p0"], panels["p1"]])
+    lo, hi = ends.min(axis=0), ends.max(axis=0)
+    pts = np.array(points, dtype=float)
+    out = np.any((pts < lo - tol) | (pts > hi + tol), axis=1)
+    if out.any():
+        raise ValueError(f"points outside the box: {pts[out][:5].tolist()}")
+    on = np.any((pts < lo + tol) | (pts > hi - tol), axis=1)
+    d = 0.5 * (lo + hi) - pts[on]
+    pts[on] += nudge * d / np.linalg.norm(d, axis=1)[:, None]
+    return pts
+
+
 def moments(points, result, T_wall=300.0, n_gauss=64):
-    """Moments at points (M, 2) [m] from a run_model result (uses panels, J, gates).
+    """Moments at points (M, 2) [m] inside the box (boundary included, as the limit
+    from inside) from a run_model result (uses panels, J, gates).
 
     Returns a dict: n [m^-3], nu [m^-2 s^-1] (M, 3), u [m/s] (M, 3), M and P [Pa]
     (M, 3, 3), T [K] (kinetic temperature tr(P)/(3 n k)), p = n k T [Pa].
     """
-    return _derive(*_sums(np.asarray(points, dtype=float), result, T_wall, n_gauss))
+    pts = _inside(points, result["panels"])
+    return _derive(*_sums(pts, result, T_wall, n_gauss))
 
 
 def moments_on_mesh(result, T_wall=300.0):
     """Moments at the nodes of the interior triangle mesh (same mesh size as the panels).
 
-    Boundary nodes are moved 1e-9 m toward the box centre, i.e. evaluated as the limit
-    from inside (item 7). Returns the moments dict plus "nodes" (M, 2) and "triangles".
+    Boundary nodes are evaluated as the limit from inside (see moments). Returns the
+    moments dict plus "nodes" (M, 2) and "triangles".
     """
-    _, nodes, triangles, on_boundary = build_box_mesh(result["mesh_size"])
-    centre = 0.5 * (nodes.min(axis=0) + nodes.max(axis=0))
-    pts = nodes.copy()
-    d = centre - pts[on_boundary]
-    pts[on_boundary] += 1e-9 * d / np.linalg.norm(d, axis=1)[:, None]
-    out = moments(pts, result, T_wall)
+    _, nodes, triangles, _ = build_box_mesh(result["mesh_size"])
+    out = moments(nodes, result, T_wall)
     out.update(nodes=nodes, triangles=triangles)
     return out
 

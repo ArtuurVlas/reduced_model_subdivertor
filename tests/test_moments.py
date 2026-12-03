@@ -156,3 +156,33 @@ def test_cell_average_shapes_and_uniform_case():
     assert len(c["x_edges"]) == 5 and len(c["y_edges"]) == 6
     assert np.allclose(c["n"], 1e19, rtol=1e-6, atol=0)
     assert np.allclose(c["T"], 300.0, rtol=1e-6, atol=0)
+
+
+# ---- final review fixes ------------------------------------------------------------
+
+ON_BOUNDARY = np.array([[0.25, 0.5], [0.07, 0.5], [0.42, 0.5], [0.5, 0.25], [0.0, 0.25],
+                        [0.25, 0.0], [0.0, 0.0], [0.5, 0.0], [0.5, 0.5], [0.0, 0.5], [0.15, 0.5]])
+
+
+def test_points_on_boundary_are_limits_from_inside():
+    # top wall, gates, right/left wall, pump and all corners: no pump, gates at rest -> uniform
+    m = moments(ON_BOUNDARY, run_model(0.02, 0.0))
+    assert np.allclose(m["n"], 1e19, rtol=1e-6, atol=0)
+    assert np.allclose(m["T"], 300.0, rtol=1e-6, atol=0)
+    assert np.all(np.linalg.norm(m["u"], axis=1) < 1e-2)
+
+
+def test_boundary_point_equals_point_just_inside_with_strong_drift():
+    gates = {"gate1": [comp((0.0, -2000.0, 0.0))], "gate2": [comp((0.0, -2000.0, 0.0))]}
+    r = run_model(0.02, 0.3, gates)
+    on = np.array([[0.25, 0.5], [0.07, 0.5], [0.5, 0.25]])
+    inside = on + 1e-7 * (np.array([0.25, 0.25]) - on) / np.linalg.norm([0.25, 0.25] - on, axis=1)[:, None]
+    a, b = moments(on, r), moments(inside, r)
+    for key in ("n", "T"):
+        assert np.allclose(a[key], b[key], rtol=1e-4, atol=0), key
+    assert np.allclose(a["u"], b["u"], rtol=0, atol=0.1)
+
+
+def test_points_outside_box_raise():
+    with pytest.raises(ValueError, match="outside"):
+        moments(np.array([[0.25, 0.25], [0.6, 0.25]]), run_model(0.05))
