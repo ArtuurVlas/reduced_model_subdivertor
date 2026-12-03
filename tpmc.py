@@ -110,14 +110,15 @@ def _first_hit(pos, d, W, H):
 
 
 def _start_particles(rng, k, panels, gates, gate_rate):
-    """Positions (k, 2) [m] and unit directions (k, 2) of particles entering via the gates.
+    """Positions (k, 2) [m], in-plane velocities (k, 2) [m/s] and v_z (k,) [m/s] of
+    particles entering via the gates.
 
     Gate chosen by its inflow rate, Maxwellian component by its inflow per length,
     position uniform along the gate, velocity from sample_gate_inflow.
     """
     names = list(gates)
     which = rng.choice(len(names), size=k, p=gate_rate / gate_rate.sum())
-    pos, d = np.empty((k, 2)), np.empty((k, 2))
+    pos, v, vz = np.empty((k, 2)), np.empty((k, 2)), np.empty(k)
     for gi, name in enumerate(names):
         idx = np.where(which == gi)[0]
         if idx.size == 0:                 # e.g. a gate without inflow
@@ -135,13 +136,41 @@ def _start_particles(rng, k, panels, gates, gate_rate):
         for k_c, c in enumerate(comps):
             j = idx[ci == k_c]
             U = np.asarray(c["V"], dtype=float)
-            v_n, v_t, _ = sample_gate_inflow(rng, j.size, c["T"], U[:2] @ n_g, U[:2] @ t_g, U[2])
-            d[j] = v_n[:, None] * n_g + v_t[:, None] * t_g
-    return pos, d / np.linalg.norm(d, axis=1)[:, None]
+            v_n, v_t, vz[j] = sample_gate_inflow(rng, j.size, c["T"], U[:2] @ n_g, U[:2] @ t_g, U[2])
+            v[j] = v_n[:, None] * n_g + v_t[:, None] * t_g
+    return pos, v, vz
 
 
-def _run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_wall, max_flights):
-    """Track k particles until they are pumped or leave; return per-batch counts."""
+def chords(pos, end, x_edges, y_edges):
+    """Split straight flights from pos (m, 2) to end (m, 2) [m] at the lines of a grid.
+
+    Returns (flight, cell, length): for every piece of a flight inside one grid cell its
+    flight index, cell index iy * nx + ix and length [m]; zero-length pieces dropped.
+    """
+    d = end - pos
+    with np.errstate(divide="ignore", invalid="ignore"):
+        lx = (x_edges[None, :] - pos[:, :1]) / d[:, :1]       # crossing fractions of x lines
+        ly = (y_edges[None, :] - pos[:, 1:]) / d[:, 1:]
+    lam = np.concatenate([np.zeros((len(pos), 1)), lx, ly, np.ones((len(pos), 1))], axis=1)
+    lam = np.sort(np.where((lam > 0) & (lam < 1) | (lam == 0), lam, 1.0), axis=1)
+    lam[:, 0] = 0.0
+    L = np.linalg.norm(d, axis=1)
+    piece = np.diff(lam, axis=1) * L[:, None]
+    mid = pos[:, None, :] + 0.5 * (lam[:, 1:] + lam[:, :-1])[:, :, None] * d[:, None, :]
+    nx, ny = len(x_edges) - 1, len(y_edges) - 1
+    ix = np.clip(np.searchsorted(x_edges, mid[..., 0], side="right") - 1, 0, nx - 1)
+    iy = np.clip(np.searchsorted(y_edges, mid[..., 1], side="right") - 1, 0, ny - 1)
+    keep = piece > 0
+    flight = np.broadcast_to(np.arange(len(pos))[:, None], piece.shape)
+    return flight[keep], (iy * nx + ix)[keep], piece[keep]
+
+
+def _run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_wall, max_flights, grid=None):
+    """Track k particles until they are pumped or leave; return per-batch counts.
+
+    With grid = (x_edges, y_edges) also the per-cell track-length sums over all flights:
+    sum tau, sum tau v (C, 3), sum tau v v (C, 3, 3), tau = chord / in-plane speed [s].
+    """
     N = len(panels["length"])
     W = max(panels["p0"][:, 0].max(), panels["p1"][:, 0].max())
     H = max(panels["p0"][:, 1].max(), panels["p1"][:, 1].max())
@@ -153,13 +182,28 @@ def _run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_wall, max_flights)
 
     arrivals, emitted = np.zeros(N), np.zeros(N)
     leaving, pumped = np.zeros(len(gate_names)), 0
-    pos, d = _start_particles(rng, k, panels, gates, gate_rate)
+    if grid is not None:
+        C = (len(grid[0]) - 1) * (len(grid[1]) - 1)
+        s_tau, s_v, s_vv = np.zeros(C), np.zeros((C, 3)), np.zeros((C, 3, 3))
+    pos, v, vz = _start_particles(rng, k, panels, gates, gate_rate)
+    d = v / np.linalg.norm(v, axis=1)[:, None]
     for _ in range(max_flights):
         if len(pos) == 0:
             break
         # fly to the boundary and find the panel that is hit
         s = _first_hit(pos, d, W, H)
         i = np.clip(np.searchsorted(panels["s0"], s, side="right") - 1, 0, N - 1)
+        hit = panels["p0"][i] + ((s - panels["s0"][i]) / panels["length"][i])[:, None] \
+            * (panels["p1"][i] - panels["p0"][i])
+        if grid is not None:          # track-length tallies (time spent in each cell)
+            f, c, L = chords(pos, hit, *grid)
+            tau = L / np.linalg.norm(v[f], axis=1)
+            v3 = np.column_stack([v[f], vz[f]])
+            s_tau += np.bincount(c, weights=tau, minlength=C)
+            for a in range(3):
+                s_v[:, a] += np.bincount(c, weights=tau * v3[:, a], minlength=C)
+                for b in range(3):
+                    s_vv[:, a, b] += np.bincount(c, weights=tau * v3[:, a] * v3[:, b], minlength=C)
         arrivals += np.bincount(i, minlength=N)
         # gates: the particle leaves
         gate = kind[i] >= 0
@@ -170,24 +214,59 @@ def _run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_wall, max_flights)
         # everything else is re-emitted diffusely from the hit point
         alive = ~gate & ~caught
         i = i[alive]
-        p = panels["p0"][i] + ((s[alive] - panels["s0"][i]) / panels["length"][i])[:, None]             * (panels["p1"][i] - panels["p0"][i])
         emitted += np.bincount(i, minlength=N)
-        v_n, v_t, _ = sample_diffuse(rng, len(i), T_wall)
-        d = v_n[:, None] * panels["normal"][i] + v_t[:, None] * panels["tangent"][i]
-        pos, d = p, d / np.linalg.norm(d, axis=1)[:, None]
+        v_n, v_t, vz = sample_diffuse(rng, len(i), T_wall)
+        v = v_n[:, None] * panels["normal"][i] + v_t[:, None] * panels["tangent"][i]
+        pos, d = hit[alive], v / np.linalg.norm(v, axis=1)[:, None]
     else:
         raise RuntimeError(f"{len(pos)} particles still alive after {max_flights} flights")
-    return pumped, leaving, arrivals, emitted
+    tallies = None if grid is None else (s_tau, s_v, s_vv)
+    return pumped, leaving, arrivals, emitted, tallies
+
+
+def _cell_moments(tallies, scale, area):
+    """n, u, T, p per cell for one batch from track-length sums (derivation.md item 5).
+
+    scale: real particles per second per metre depth per test particle [s^-1 m^-1];
+    area: cell area [m^2]. Cells without a visit get n = 0, p = 0, u = T = NaN.
+    """
+    s_tau, s_v, s_vv = tallies
+    n = scale * s_tau / area
+    nu = scale * s_v / area
+    Mom = M_D2 * scale * s_vv / area
+    with np.errstate(divide="ignore", invalid="ignore"):
+        u = nu / n[:, None]
+        P = Mom - M_D2 * n[:, None, None] * u[:, :, None] * u[:, None, :]
+        T = np.trace(P, axis1=1, axis2=2) / (3 * n * K_B)
+    return n, u, T, np.where(n > 0, n * K_B * T, 0.0)
+
+
+def _nan_mean_err(a):
+    """Mean over batches (axis 0) and its batch error, ignoring NaN batches; NaN where
+    fewer than one (mean) or two (error) batches have a value."""
+    ok = ~np.isnan(a)
+    cnt = ok.sum(axis=0)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        mean = np.where(ok, a, 0.0).sum(axis=0) / cnt
+        var = np.where(ok, (a - mean) ** 2, 0.0).sum(axis=0) / (cnt - 1)
+        err = np.sqrt(var / cnt)
+    return np.where(cnt > 0, mean, np.nan), np.where(cnt > 1, err, np.nan)
 
 
 def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=20,
-             seed=12345, max_flights=100_000, T_wall=300.0):
+             seed=12345, max_flights=100_000, T_wall=300.0, grid=None):
     """Test-particle Monte Carlo of the box; returns a dict of tallies with error bars.
 
     panels: panel dict (geometry only); zeta_pump [-]; gates: dict label -> list of
-    Maxwellian components (default: default_gates()); T_wall [K] (does not affect any
-    tally). Rates are per metre depth [s^-1 m^-1], scaled by the total gate inflow.
-    Error bars: standard deviation of the n_batches batch means / sqrt(n_batches).
+    Maxwellian components (default: default_gates()); T_wall [K] (wall re-emission; does
+    not affect the flux tallies). Rates are per metre depth [s^-1 m^-1], scaled by the
+    total gate inflow. Error bars: standard deviation of the n_batches batch means /
+    sqrt(n_batches).
+
+    grid = (nx, ny): also return "cells", the gas state per cell of an nx x ny grid over
+    the box from track-length estimators: n [m^-3], u [m/s] (C, 3), T [K], p [Pa], each
+    with its batch error (key + "_err"), and x_edges, y_edges [m]. Cell c = iy * nx + ix.
+    u, T, p are derived per batch, then averaged over the batches that visited the cell.
     """
     gates = complete_gates(panels, default_gates() if gates is None else gates)
     rng = np.random.default_rng(seed)
@@ -202,7 +281,12 @@ def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=2
         raise ValueError("the gates have no inflow: nothing to track")
 
     k = n_particles // n_batches
-    batches = [_run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_wall, max_flights)
+    edges = None
+    if grid is not None:
+        ends = np.concatenate([panels["p0"], panels["p1"]])
+        edges = (np.linspace(ends[:, 0].min(), ends[:, 0].max(), grid[0] + 1),
+                 np.linspace(ends[:, 1].min(), ends[:, 1].max(), grid[1] + 1))
+    batches = [_run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_wall, max_flights, edges)
                for _ in range(n_batches)]
     pumped = np.array([b[0] for b in batches]) / k
     leaving = np.array([b[1] for b in batches]) / k
@@ -212,7 +296,7 @@ def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=2
     mean = lambda a: a.mean(axis=0)
     err = lambda a: a.std(axis=0, ddof=1) / np.sqrt(n_batches)
     names = list(gates)
-    return {
+    out = {
         "inflow": inflow,
         "pumped_fraction": mean(pumped), "pumped_fraction_err": err(pumped),
         "leaving_fraction": dict(zip(names, mean(leaving))),
@@ -220,3 +304,11 @@ def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=2
         "arriving": mean(arriving), "arriving_err": err(arriving),
         "emitted": mean(emitted), "emitted_err": err(emitted),
     }
+    if grid is not None:
+        area = np.diff(edges[0])[0] * np.diff(edges[1])[0]
+        per = [_cell_moments(b[4], total / k, area) for b in batches]
+        cells = {"x_edges": edges[0], "y_edges": edges[1]}
+        for j, key in enumerate(("n", "u", "T", "p")):
+            cells[key], cells[key + "_err"] = _nan_mean_err(np.array([q[j] for q in per]))
+        out["cells"] = cells
+    return out

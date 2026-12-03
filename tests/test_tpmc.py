@@ -132,3 +132,62 @@ def test_missing_gate_is_open_without_inflow():
 def test_unknown_gate_label_raises():
     with pytest.raises(ValueError, match="gate3"):
         run_tpmc(BOX, gates={"gate3": DRIFT["gate1"]}, **SMALL)
+
+
+# ---- moments step, Task 4: per-cell tallies ------------------------------------------
+
+from tpmc import chords
+
+EDGES = np.linspace(0.0, 0.5, 11)
+
+
+def test_chords_sum_to_flight_length():
+    rng = np.random.default_rng(3)
+    pos = rng.random((500, 2)) * 0.5
+    end = rng.random((500, 2)) * 0.5
+    pos[:50, 0] = 0.25                       # starting on a grid line
+    pos[50:100, 1] = 0.0                     # starting on the boundary
+    end[100:150, 0] = 0.5                    # ending on the boundary
+    end[150:160] = pos[150:160] + [0.07, 0.0]   # horizontal flights
+    f, c, L = chords(pos, end, EDGES, EDGES)
+    assert np.all(L > 0) and np.all((c >= 0) & (c < 100))
+    total = np.bincount(f, weights=L, minlength=len(pos))
+    assert np.allclose(total, np.linalg.norm(end - pos, axis=1), rtol=1e-12, atol=0)
+
+
+def test_chords_single_known_flight():
+    f, c, L = chords(np.array([[0.01, 0.01]]), np.array([[0.12, 0.01]]), EDGES, EDGES)
+    order = np.argsort(c)
+    assert np.array_equal(f, [0, 0, 0])
+    assert np.array_equal(c[order], [0, 1, 2])
+    assert np.allclose(L[order], [0.04, 0.05, 0.02], rtol=1e-12, atol=0)
+
+
+def test_cells_no_pump_uniform():
+    r = run_tpmc(BOX, zeta_pump=0.0, grid=(5, 5), n_particles=100_000, seed=11)
+    c = r["cells"]
+    assert c["n"].shape == (25,) and c["u"].shape == (25, 3)
+    assert len(c["x_edges"]) == 6 and len(c["y_edges"]) == 6
+    assert np.sum(np.abs(c["n"] - 1e19) < 4 * c["n_err"]) >= 24
+    assert np.sum(np.abs(c["T"] - 300.0) < 4 * c["T_err"]) >= 24
+    assert np.sum(np.abs(c["p"] - 1e19 * K_B * 300.0) < 4 * c["p_err"]) >= 24
+
+
+def test_cells_reproducible_and_flux_results_unchanged(mc):
+    a = run_tpmc(BOX, zeta_pump=0.3, gates=DRIFT, seed=7, grid=(4, 4), **SMALL)
+    b = run_tpmc(BOX, zeta_pump=0.3, gates=DRIFT, seed=7, grid=(4, 4), **SMALL)
+    for key in ("n", "u", "T", "p", "n_err", "u_err", "T_err", "p_err"):
+        assert np.array_equal(a["cells"][key], b["cells"][key], equal_nan=True), key
+    assert a["pumped_fraction"] == mc["pumped_fraction"]
+    assert np.array_equal(a["arriving"], mc["arriving"])
+    assert "cells" not in mc
+
+
+def test_cells_few_particles():
+    r = run_tpmc(BOX, zeta_pump=0.3, grid=(10, 10), n_particles=8, n_batches=4, seed=5)
+    c = r["cells"]
+    assert np.all(np.isfinite(c["n"])) and np.all(c["n"] >= 0)
+    empty = c["n"] == 0
+    assert empty.any()
+    assert np.all(np.isnan(c["u"][empty])) and np.all(np.isnan(c["T"][empty]))
+    assert np.all(c["p"][empty] == 0)
