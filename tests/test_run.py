@@ -259,3 +259,57 @@ def test_mesh_figure(tmp_path, monkeypatch):
     _forbid(monkeypatch, "run_model", "run_tpmc")
     out = run_case(case)
     assert list(out["figures"]) == ["mesh"]
+
+
+# ---- main: saving and the command line ----------------------------------------
+
+def _case_file(tmp_path, on, save):
+    """Case file in tmp_path at mesh size 0.05 with the switches in `on` (and save) set."""
+    text = _edit(BASE, ("mesh_size = 0.01", "mesh_size = 0.05"))
+    for s in SWITCHES:
+        text = re.sub(rf"^{s} = [01]", f"{s} = {int(s in on or (s == 'save' and save))}",
+                      text, flags=re.M)
+    return _write(tmp_path, text)
+
+
+def test_save_writes_folder(tmp_path, capsys):
+    path = _case_file(tmp_path, ("results", "moments"), save=True)
+    d = run.main([str(path)], root=tmp_path)
+    assert d.parent == tmp_path / "results"
+    assert {f.name for f in d.iterdir()} == {"case.toml", "results.png", "moments.png", "summary.txt"}
+    assert (d / "case.toml").read_bytes() == path.read_bytes()
+    summary = (d / "summary.txt").read_text(encoding="utf-8")
+    assert "pumped" in summary and "box centre" in summary
+    assert "pumped" in capsys.readouterr().out          # also printed to the screen
+
+
+def test_same_second_no_overwrite(tmp_path, monkeypatch):
+    from datetime import datetime
+    monkeypatch.setattr(run, "_now", lambda: datetime(2026, 12, 4, 15, 30, 12))
+    a, b = run.new_results_dir(tmp_path), run.new_results_dir(tmp_path)
+    assert a.name == "2026-12-04_153012" and b.name == "2026-12-04_153012_2"
+    assert a.is_dir() and b.is_dir()
+
+
+def test_no_save_no_folder(tmp_path, monkeypatch):
+    shown = []
+    monkeypatch.setattr(run.plt, "show", lambda: shown.append(1))
+    path = _case_file(tmp_path, ("results",), save=False)
+    assert run.main([str(path)], root=tmp_path) is None
+    assert shown == [1]
+    assert not (tmp_path / "results").exists()
+
+
+def test_bad_file_message(tmp_path):
+    path = _write(tmp_path, _edit(BASE, ("zeta =", "zetta =")))
+    with pytest.raises(ValueError, match=r"model\.zetta"):
+        run.main([str(path)], root=tmp_path)
+    assert not (tmp_path / "results").exists()
+
+
+def test_default_file(monkeypatch):
+    seen = []
+    monkeypatch.setattr(run, "run_case", lambda case: seen.append(case["path"]) or {"figures": {}})
+    monkeypatch.setattr(run.plt, "show", lambda: None)
+    run.main([])
+    assert seen == [ROOT / "case.toml"]

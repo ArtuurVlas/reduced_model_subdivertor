@@ -1,6 +1,9 @@
 """Run the model as described by one input file.
 
 Usage:  python run.py [case.toml]
+With save = 1 nothing is shown; instead results/YYYY-MM-DD_HHMMSS/ (next to this script)
+gets a copy of the input file, every figure as <output>.png and summary.txt with
+everything printed.
 Reads the input file (default: case.toml next to this script): which outputs to make
 (0/1 switches), mesh size, pump zeta, wall temperature, the Maxwellians at each gate and
 the Monte Carlo settings. Every key must be present; a missing, unknown or invalid key
@@ -9,7 +12,13 @@ The model runs once and the Monte Carlo at most once; every switched-on output u
 those results. Only existing functions of radiosity/, montecarlo/ and the show_*.py /
 compare.py scripts are called.
 """
+import argparse
+import contextlib
+import io
+import shutil
+import sys
 import tomllib
+from datetime import datetime
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -24,6 +33,7 @@ from radiosity.solver import run_model
 from show_mesh import plot_panels
 from show_results import plot_results
 
+HERE = Path(__file__).resolve().parent
 SWITCHES = ("mesh", "results", "moments", "compare", "compare_moments", "save")
 GATES = ("gate1", "gate2")
 SCHEMA = {  # section: {key: kind}
@@ -238,3 +248,65 @@ def run_case(case):
             print_moment_comparison(cells, mc["cells"])
             figs[name] = plot_moment_comparison(cells, mc["cells"])
     return out
+
+
+def _now():
+    """Current local time (a function, so tests can fix it)."""
+    return datetime.now()
+
+
+def new_results_dir(root):
+    """Create and return root/results/YYYY-MM-DD_HHMMSS, or with _2, _3, ... appended
+    if that folder already exists."""
+    stamp = _now().strftime("%Y-%m-%d_%H%M%S")
+    d, k = Path(root) / "results" / stamp, 1
+    while d.exists():
+        k += 1
+        d = Path(root) / "results" / f"{stamp}_{k}"
+    d.mkdir(parents=True)
+    return d
+
+
+class _Tee(io.TextIOBase):
+    """Text stream writing to the screen and to a buffer at the same time."""
+
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, text):
+        for s in self.streams:
+            s.write(text)
+        return len(text)
+
+
+def main(argv=None, root=None):
+    """Read the input file (argv[0], default case.toml next to this script) and run it.
+
+    root: folder for results/ (default: next to this script). Returns the results
+    folder when the file says save = 1, else None (figures are shown).
+    """
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("case", nargs="?", default=HERE / "case.toml", help="input file")
+    path = Path(ap.parse_args(argv).case)
+    root = HERE if root is None else Path(root)
+    case = load_case(path)                      # a bad file fails before anything is made
+    if not case["run"]["save"]:
+        run_case(case)
+        plt.show()
+        return None
+
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(_Tee(sys.stdout, buf)):
+        out = run_case(case)
+    d = new_results_dir(root)
+    shutil.copyfile(path, d / "case.toml")
+    (d / "summary.txt").write_text(buf.getvalue(), encoding="utf-8")
+    for name, fig in out["figures"].items():
+        fig.savefig(d / f"{name}.png", dpi=120)
+        plt.close(fig)
+    print(f"\nsaved to {d}")
+    return d
+
+
+if __name__ == "__main__":
+    main()
