@@ -173,13 +173,18 @@ def _close_figures():
     plt.close("all")
 
 
-def _case(tmp_path, on=(), text=None, *pairs):
-    """Case from BASE (or text) at mesh size 0.05 with only the switches in `on` set to 1."""
-    text = _edit(BASE if text is None else text, ("mesh_size = 0.01", "mesh_size = 0.05"), *pairs)
+def _case_file(tmp_path, on=(), text=None, edits=()):
+    """Case file from BASE (or text) at mesh size 0.05, with the (old, new) edits and only
+    the switches in `on` set to 1."""
+    text = _edit(BASE if text is None else text, ("mesh_size = 0.01", "mesh_size = 0.05"), *edits)
     for s in SWITCHES:
         text, k = re.subn(rf"^{s} = [01]", f"{s} = {int(s in on)}", text, flags=re.M)
         assert k == 1
-    return load_case(_write(tmp_path, text))
+    return _write(tmp_path, text)
+
+
+def _case(tmp_path, on=(), text=None, edits=()):
+    return load_case(_case_file(tmp_path, on, text, edits))
 
 
 def _forbid(monkeypatch, *names):
@@ -219,23 +224,24 @@ def test_results_and_moments(tmp_path, capsys):
 
 def test_T_wall_passed_through(tmp_path, monkeypatch):
     monkeypatch.setattr(show_moments, "T_WALL", 300.0)       # restored after the test
-    case = _case(tmp_path, ("moments",), None, ("T_wall = 300.0", "T_wall = 600.0"))
+    case = _case(tmp_path, ("moments",), edits=[("T_wall = 300.0", "T_wall = 600.0")])
     out = run_case(case)
     np.testing.assert_allclose(out["moments"]["T"], moments_on_mesh(out["det"], 600.0)["T"], rtol=1e-12)
     assert show_moments.T_WALL == 600.0
 
 
 def test_model_runs_once(tmp_path, monkeypatch):
-    case = _case(tmp_path, ("results", "moments", "compare", "compare_moments"), None,
-                 ("particles = 200000", "particles = 2000"), ("grid = 10", "grid = 4"))
+    case = _case(tmp_path, ("results", "moments", "compare", "compare_moments"),
+                 edits=[("particles = 200000", "particles = 2000"), ("grid = 10", "grid = 4")])
     calls = _count(monkeypatch, "run_model")
     run_case(case)
     assert len(calls) == 1
 
 
 def test_tpmc_runs_once(tmp_path, monkeypatch):
-    case = _case(tmp_path, ("compare", "compare_moments"), None, ("T_wall = 300.0", "T_wall = 450.0"),
-                 ("particles = 200000", "particles = 2000"), ("grid = 10", "grid = 4"))
+    case = _case(tmp_path, ("compare", "compare_moments"),
+                 edits=[("T_wall = 300.0", "T_wall = 450.0"),
+                        ("particles = 200000", "particles = 2000"), ("grid = 10", "grid = 4")])
     calls = _count(monkeypatch, "run_tpmc")
     out = run_case(case)
     assert len(calls) == 1
@@ -246,7 +252,7 @@ def test_tpmc_runs_once(tmp_path, monkeypatch):
 
 
 def test_compare_without_grid(tmp_path, monkeypatch):
-    case = _case(tmp_path, ("compare",), None, ("particles = 200000", "particles = 2000"))
+    case = _case(tmp_path, ("compare",), edits=[("particles = 200000", "particles = 2000")])
     calls = _count(monkeypatch, "run_tpmc")
     out = run_case(case)
     assert len(calls) == 1 and calls[0]["grid"] is None
@@ -268,17 +274,8 @@ def test_mesh_figure(tmp_path, monkeypatch):
 
 # ---- main: saving and the command line ----------------------------------------
 
-def _case_file(tmp_path, on, save):
-    """Case file in tmp_path at mesh size 0.05 with the switches in `on` (and save) set."""
-    text = _edit(BASE, ("mesh_size = 0.01", "mesh_size = 0.05"))
-    for s in SWITCHES:
-        text = re.sub(rf"^{s} = [01]", f"{s} = {int(s in on or (s == 'save' and save))}",
-                      text, flags=re.M)
-    return _write(tmp_path, text)
-
-
 def test_save_writes_folder(tmp_path, capsys):
-    path = _case_file(tmp_path, ("results", "moments"), save=True)
+    path = _case_file(tmp_path, ("results", "moments", "save"))
     d = run.main([str(path)], root=tmp_path)
     assert d.parent == tmp_path / "results"
     assert {f.name for f in d.iterdir()} == {"case.toml", "results.png", "moments.png", "summary.txt"}
@@ -299,7 +296,7 @@ def test_same_second_no_overwrite(tmp_path, monkeypatch):
 def test_no_save_no_folder(tmp_path, monkeypatch):
     shown = []
     monkeypatch.setattr(run.plt, "show", lambda: shown.append(1))
-    path = _case_file(tmp_path, ("results",), save=False)
+    path = _case_file(tmp_path, ("results",))
     assert run.main([str(path)], root=tmp_path) is None
     assert shown == [1]
     assert not (tmp_path / "results").exists()
@@ -321,7 +318,7 @@ def test_default_file(tmp_path, monkeypatch):
 
 
 def test_saved_copy_is_the_file_as_read(tmp_path, monkeypatch):
-    path = _case_file(tmp_path, ("results",), save=True)
+    path = _case_file(tmp_path, ("results", "save"))
     original = path.read_bytes()
 
     def edit_during_run(case):
@@ -336,7 +333,7 @@ def test_flow_arrows_use_T_wall(tmp_path, monkeypatch):
     from matplotlib.quiver import Quiver
     from radiosity.moments import moments
     monkeypatch.setattr(show_moments, "T_WALL", 300.0)
-    case = _case(tmp_path, ("moments",), None, ("T_wall = 300.0", "T_wall = 600.0"))
+    case = _case(tmp_path, ("moments",), edits=[("T_wall = 300.0", "T_wall = 600.0")])
     out = run_case(case)
     q = [c for ax in out["figures"]["moments"].axes for c in ax.collections if isinstance(c, Quiver)][0]
     expected = moments(np.column_stack([q.X, q.Y]), out["det"], 600.0)["u"]

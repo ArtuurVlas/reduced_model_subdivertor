@@ -1,9 +1,6 @@
 """Run the model as described by one input file.
 
 Usage:  python run.py [case.toml]
-With save = 1 nothing is shown; instead results/YYYY-MM-DD_HHMMSS/ (next to this script)
-gets a copy of the input file, every figure as <output>.png and summary.txt with
-everything printed.
 Reads the input file (default: case.toml next to this script): which outputs to make
 (0/1 switches), mesh size, pump zeta, wall temperature, the Maxwellians at each gate and
 the Monte Carlo settings. Every key must be present; a missing, unknown or invalid key
@@ -11,6 +8,9 @@ stops the run with a message naming it (e.g. "model.zeta").
 The model runs once and the Monte Carlo at most once; every switched-on output uses
 those results. Only existing functions of radiosity/, montecarlo/ and the show_*.py /
 compare.py scripts are called.
+With save = 1 nothing is shown; instead results/YYYY-MM-DD_HHMMSS/ (next to this script)
+gets a copy of the input file, every figure as <output>.png and summary.txt with
+everything printed.
 """
 import argparse
 import contextlib
@@ -33,7 +33,9 @@ from show_mesh import plot_panels
 from show_results import plot_results
 
 HERE = Path(__file__).resolve().parent
-SWITCHES = ("mesh", "results", "moments", "compare", "compare_moments", "save")
+OUTPUTS = ("mesh", "results", "moments", "compare", "compare_moments")   # made in this order
+SWITCHES = OUTPUTS + ("save",)
+CENTRE = np.array([[0.25, 0.25]])                                       # box centre [m]
 GATES = ("gate1", "gate2")
 SCHEMA = {  # section: {key: kind}
     "run": {k: "switch" for k in SWITCHES},
@@ -56,8 +58,8 @@ def _is_int(v):
 def _check_keys(where, have, want, errors):
     """Append 'where.key: missing / unknown key' for every difference to errors."""
     prefix = f"{where}." if where else ""
-    errors += [f"{prefix}{k}: missing" for k in want if k not in have]
-    errors += [f"{prefix}{k}: unknown key" for k in have if k not in want]
+    errors.extend(f"{prefix}{k}: missing" for k in want if k not in have)
+    errors.extend(f"{prefix}{k}: unknown key" for k in have if k not in want)
 
 
 def _check_value(name, kind, v, errors):
@@ -86,23 +88,22 @@ def _maxwellian(name, m, errors):
     if not isinstance(m, dict):
         errors.append(f"{name}: must be {{ n = ..., T = ..., V = [..] }}, got {m!r}")
         return None
-    n_err = len(errors)
-    _check_keys(name, m, MAXWELLIAN, errors)
-    if len(errors) > n_err:
+    problems = []
+    _check_keys(name, m, MAXWELLIAN, problems)
+    if problems:
+        errors.extend(problems)
         return None
-    n = _check_value(f"{name}.n", "float", m["n"], errors)
-    T = _check_value(f"{name}.T", "float", m["T"], errors)
+    n = _check_value(f"{name}.n", "float", m["n"], problems)
+    T = _check_value(f"{name}.T", "float", m["T"], problems)
     V = m["V"]
     if not (isinstance(V, list) and len(V) == 3 and all(_is_float(x) for x in V)):
-        errors.append(f"{name}.V: must be 3 numbers [V_x, V_y, V_z], got {V!r}")
-        V = None
+        problems.append(f"{name}.V: must be 3 numbers [V_x, V_y, V_z], got {V!r}")
     if n is not None and n < 0:
-        errors.append(f"{name}.n: must be >= 0, got {n}")
+        problems.append(f"{name}.n: must be >= 0, got {n}")
     if T is not None and T <= 0:
-        errors.append(f"{name}.T: must be > 0, got {T}")
-    if len(errors) > n_err:
-        return None
-    return {"n": n, "T": T, "V": np.array(V, dtype=float)}
+        problems.append(f"{name}.T: must be > 0, got {T}")
+    errors.extend(problems)
+    return None if problems else {"n": n, "T": T, "V": np.array(V, dtype=float)}
 
 
 def load_case(path):
@@ -154,10 +155,6 @@ def load_case(path):
         "particles": val["montecarlo", "particles"], "seed": val["montecarlo", "seed"],
         "grid": val["montecarlo", "grid"], "path": path,
     }
-
-
-OUTPUTS = ("mesh", "results", "moments", "compare", "compare_moments")   # order of [run]
-CENTRE = np.array([[0.25, 0.25]])                                       # box centre [m]
 
 
 def describe(case):
