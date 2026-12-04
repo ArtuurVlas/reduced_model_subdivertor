@@ -16,7 +16,8 @@ from radiosity.solver import run_model
 from run import SWITCHES, load_case, run_case
 
 ROOT = Path(__file__).resolve().parent.parent
-BASE = (ROOT / "case.toml").read_text(encoding="utf-8")
+REFERENCE = ROOT / "tests" / "case_reference.toml"   # frozen; case.toml is the user's to edit
+BASE = REFERENCE.read_text(encoding="utf-8")
 
 
 def _edit(text, *pairs):
@@ -49,13 +50,16 @@ def _fails(tmp_path, match, *pairs):
         _load(tmp_path, *pairs)
 
 
-def test_shipped_case_loads():
-    c = load_case(ROOT / "case.toml")
+def test_project_case_loads():
+    assert load_case(ROOT / "case.toml")["path"] == ROOT / "case.toml"
+
+
+def test_reference_case_loads():
+    c = load_case(REFERENCE)
     assert (c["mesh_size"], c["zeta"], c["T_wall"]) == (0.01, 0.3, 300.0)
     assert (c["particles"], c["seed"], c["grid"]) == (200000, 12345, 10)
     assert c["run"] == {"mesh": 0, "results": 1, "moments": 1, "compare": 0,
                         "compare_moments": 0, "save": 0}
-    assert c["path"] == ROOT / "case.toml"
     ref = default_gates()
     assert set(c["gates"]) == set(ref)
     for g in ref:
@@ -103,8 +107,9 @@ def test_V_needs_three_numbers(tmp_path):
     (("zeta = 0.3", "zeta = 1.5"), r"model\.zeta"),
     (("T_wall = 300.0", "T_wall = -1.0"), r"model\.T_wall"),
     (("particles = 200000", "particles = 0"), r"montecarlo\.particles"),
+    (("particles = 200000", "particles = 19"), r"montecarlo\.particles.*20 batches"),
     (("grid = 10", "grid = 0"), r"montecarlo\.grid"),
-], ids=["mesh_size", "zeta", "T_wall", "particles", "grid"])
+], ids=["mesh_size", "zeta", "T_wall", "particles", "particles-below-20", "grid"])
 def test_ranges(tmp_path, pair, key):
     _fails(tmp_path, key, pair)
 
@@ -307,9 +312,21 @@ def test_bad_file_message(tmp_path):
     assert not (tmp_path / "results").exists()
 
 
-def test_default_file(monkeypatch):
+def test_default_file(tmp_path, monkeypatch):
     seen = []
     monkeypatch.setattr(run, "run_case", lambda case: seen.append(case["path"]) or {"figures": {}})
     monkeypatch.setattr(run.plt, "show", lambda: None)
-    run.main([])
+    run.main([], root=tmp_path)
     assert seen == [ROOT / "case.toml"]
+
+
+def test_saved_copy_is_the_file_as_read(tmp_path, monkeypatch):
+    path = _case_file(tmp_path, ("results",), save=True)
+    original = path.read_bytes()
+
+    def edit_during_run(case):
+        path.write_text("edited while running", encoding="utf-8")
+        return {"figures": {}}
+    monkeypatch.setattr(run, "run_case", edit_during_run)
+    d = run.main([str(path)], root=tmp_path)
+    assert (d / "case.toml").read_bytes() == original

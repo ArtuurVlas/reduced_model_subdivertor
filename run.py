@@ -15,7 +15,6 @@ compare.py scripts are called.
 import argparse
 import contextlib
 import io
-import shutil
 import sys
 import tomllib
 from datetime import datetime
@@ -132,7 +131,7 @@ def load_case(path):
     ranges = [("model", "mesh_size", lambda x: x > 0, "> 0"),
               ("model", "zeta", lambda x: 0 <= x <= 1, "between 0 and 1"),
               ("model", "T_wall", lambda x: x > 0, "> 0"),
-              ("montecarlo", "particles", lambda x: x > 0, "> 0"),
+              ("montecarlo", "particles", lambda x: x >= 20, ">= 20 (the Monte Carlo runs 20 batches)"),
               ("montecarlo", "grid", lambda x: x > 0, "> 0")]
     for section, key, ok, text in ranges:
         x = val.get((section, key))
@@ -290,6 +289,7 @@ def main(argv=None, root=None):
     path = Path(ap.parse_args(argv).case)
     root = HERE if root is None else Path(root)
     case = load_case(path)                      # a bad file fails before anything is made
+    text = path.read_bytes()                    # saved as read, even if edited during the run
     if not case["run"]["save"]:
         run_case(case)
         plt.show()
@@ -299,7 +299,7 @@ def main(argv=None, root=None):
     with contextlib.redirect_stdout(_Tee(sys.stdout, buf)):
         out = run_case(case)
     d = new_results_dir(root)
-    shutil.copyfile(path, d / "case.toml")
+    (d / "case.toml").write_bytes(text)
     (d / "summary.txt").write_text(buf.getvalue(), encoding="utf-8")
     for name, fig in out["figures"].items():
         fig.savefig(d / f"{name}.png", dpi=120)

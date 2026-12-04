@@ -80,7 +80,8 @@ Checks on reading (a failed check stops the run with a message naming the key):
 - Both `gate1` and `gate2` present (the box has these two gates). Each Maxwellian has
   exactly `n >= 0`, `T > 0` and `V` with 3 numbers. At least one Maxwellian with n > 0
   over both gates (else "no inflow": the fractions would be 0/0).
-- `particles`, `grid` positive integers; `seed` an integer.
+- `particles` an integer >= 20 (the Monte Carlo runs 20 batches; fewer gives NaN), `grid` a
+  positive integer; `seed` an integer. *(after review)*
 
 ## 5. What `run.py` does
 
@@ -122,7 +123,9 @@ call them; `run_case` returns the computed results (det, moments, mc, cell avera
 figures) for testing.
 
 ## 6. Tests (`tests/test_run.py`, new)
-- The shipped `case.toml` loads, and gives the same `gates` dict as `default_gates()`.
+- `case.toml` loads. The tests edit a frozen copy, `tests/case_reference.toml`, which gives
+  the same `gates` dict as `default_gates()`: editing `case.toml` never breaks the tests.
+  *(after review)*
 - A missing key, an unknown key, a switch value of 2, a `V` with 2 numbers: each a
   `ValueError` naming the key.
 - Two Maxwellians in a gate → two components; an empty list → `[]` (open gate).
