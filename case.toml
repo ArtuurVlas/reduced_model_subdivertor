@@ -1,0 +1,29 @@
+# One run of the sub-divertor box model. Edit, then:  python run.py
+
+[run]                 # 1 = do it, 0 = skip
+mesh = 0              # boundary panels + interior triangle mesh
+results = 1           # pumped / leaving fractions, flux plots (show_results)
+moments = 1           # n, p, T, |u| maps (show_moments)
+compare = 0           # fractions and fluxes: deterministic vs Monte Carlo
+compare_moments = 0   # n, T, p, u per grid cell: deterministic vs Monte Carlo
+save = 0              # 1 = write everything to a new results folder
+
+[model]
+mesh_size = 0.01      # [m], gmsh rebuilds the mesh on every run
+zeta = 0.3            # pump capture probability [-]
+T_wall = 300.0        # [K], one temperature for all walls and the pump
+
+[gate1]               # one line per Maxwellian; empty list = open gate, no inflow
+maxwellians = [
+  { n = 1e19, T = 300.0, V = [0.0, 0.0, 0.0] },   # n [m^-3], T [K], V [m/s]
+]
+
+[gate2]
+maxwellians = [
+  { n = 1e19, T = 300.0, V = [0.0, 0.0, 0.0] },
+]
+
+[montecarlo]
+particles = 200000    # number of test particles
+seed = 12345          # same seed = identical MC result; change it for a new sample
+grid = 10             # compare_moments only: box cut into grid x grid square cells

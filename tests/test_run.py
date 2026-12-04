@@ -1,0 +1,152 @@
+import re
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from radiosity.gatesource import default_gates
+from run import load_case
+
+ROOT = Path(__file__).resolve().parent.parent
+BASE = (ROOT / "case.toml").read_text(encoding="utf-8")
+
+
+def _edit(text, *pairs):
+    """Replace each (old, new) in text; old must occur, so a test cannot silently edit nothing."""
+    for old, new in pairs:
+        assert old in text, f"{old!r} not in case text"
+        text = text.replace(old, new)
+    return text
+
+
+def _set_gate(text, gate, body):
+    """Replace everything in section [gate] (up to the next section) by body."""
+    new, k = re.subn(rf"\[{gate}\][^\n]*\n.*?(?=\n\[)", f"[{gate}]\n{body}\n", text, flags=re.S)
+    assert k == 1
+    return new
+
+
+def _write(tmp_path, text):
+    path = tmp_path / "case.toml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def _load(tmp_path, *pairs):
+    return load_case(_write(tmp_path, _edit(BASE, *pairs)))
+
+
+def _fails(tmp_path, match, *pairs):
+    with pytest.raises(ValueError, match=match):
+        _load(tmp_path, *pairs)
+
+
+def test_shipped_case_loads():
+    c = load_case(ROOT / "case.toml")
+    assert (c["mesh_size"], c["zeta"], c["T_wall"]) == (0.01, 0.3, 300.0)
+    assert (c["particles"], c["seed"], c["grid"]) == (200000, 12345, 10)
+    assert c["run"] == {"mesh": 0, "results": 1, "moments": 1, "compare": 0,
+                        "compare_moments": 0, "save": 0}
+    assert c["path"] == ROOT / "case.toml"
+    ref = default_gates()
+    assert set(c["gates"]) == set(ref)
+    for g in ref:
+        assert len(c["gates"][g]) == len(ref[g])
+        for comp, r in zip(c["gates"][g], ref[g]):
+            assert comp["n"] == r["n"] and comp["T"] == r["T"]
+            assert isinstance(comp["V"], np.ndarray) and np.array_equal(comp["V"], r["V"])
+
+
+def test_missing_key(tmp_path):
+    _fails(tmp_path, r"model\.zeta", ("zeta = 0.3", ""))
+
+
+def test_unknown_key(tmp_path):
+    _fails(tmp_path, r"model\.zetta", ("zeta =", "zetta ="))
+
+
+def test_unknown_section(tmp_path):
+    _fails(tmp_path, "gate3", ("[montecarlo]", "[gate3]\nmaxwellians = []\n\n[montecarlo]"))
+
+
+@pytest.mark.parametrize("value", ["2", "true", "1.0"])
+def test_switch_must_be_0_or_1(tmp_path, value):
+    _fails(tmp_path, r"run\.results", ("results = 1", f"results = {value}"))
+
+
+@pytest.mark.parametrize("pair, key", [
+    (("zeta = 0.3", 'zeta = "0.3"'), r"model\.zeta"),
+    (("particles = 200000", "particles = 2e5"), r"montecarlo\.particles"),
+    (("seed = 12345", "seed = true"), r"montecarlo\.seed"),
+    (("T_wall = 300.0", "T_wall = false"), r"model\.T_wall"),
+], ids=["string", "float-for-int", "bool-for-int", "bool-for-float"])
+def test_wrong_types(tmp_path, pair, key):
+    _fails(tmp_path, key, pair)
+
+
+def test_V_needs_three_numbers(tmp_path):
+    text = _set_gate(BASE, "gate1", "maxwellians = [ { n = 1e19, T = 300.0, V = [0.0, 0.0] } ]")
+    with pytest.raises(ValueError, match=r"gate1.*V"):
+        load_case(_write(tmp_path, text))
+
+
+@pytest.mark.parametrize("pair, key", [
+    (("mesh_size = 0.01", "mesh_size = 0"), r"model\.mesh_size"),
+    (("zeta = 0.3", "zeta = 1.5"), r"model\.zeta"),
+    (("T_wall = 300.0", "T_wall = -1.0"), r"model\.T_wall"),
+    (("particles = 200000", "particles = 0"), r"montecarlo\.particles"),
+    (("grid = 10", "grid = 0"), r"montecarlo\.grid"),
+], ids=["mesh_size", "zeta", "T_wall", "particles", "grid"])
+def test_ranges(tmp_path, pair, key):
+    _fails(tmp_path, key, pair)
+
+
+@pytest.mark.parametrize("body, key", [
+    ("maxwellians = [ { n = -1.0, T = 300.0, V = [0.0, 0.0, 0.0] } ]", "n"),
+    ("maxwellians = [ { n = 1e19, T = 0.0, V = [0.0, 0.0, 0.0] } ]", "T"),
+], ids=["n", "T"])
+def test_maxwellian_ranges(tmp_path, body, key):
+    with pytest.raises(ValueError, match=rf"gate1.*{key}"):
+        load_case(_write(tmp_path, _set_gate(BASE, "gate1", body)))
+
+
+def test_ints_accepted_as_floats(tmp_path):
+    text = _set_gate(_edit(BASE, ("mesh_size = 0.01", "mesh_size = 1")), "gate1",
+                     "maxwellians = [ { n = 1e19, T = 300, V = [0, 0, 0] } ]")
+    c = load_case(_write(tmp_path, text))
+    comp = c["gates"]["gate1"][0]
+    assert isinstance(c["mesh_size"], float) and c["mesh_size"] == 1.0
+    assert isinstance(comp["T"], float) and comp["T"] == 300.0
+    assert comp["V"].dtype == float and np.array_equal(comp["V"], [0.0, 0.0, 0.0])
+
+
+def test_two_maxwellians_and_empty_gate(tmp_path):
+    text = _set_gate(BASE, "gate1", "maxwellians = [\n"
+                     "  { n = 1e19, T = 300.0, V = [0.0, 0.0, 0.0] },\n"
+                     "  { n = 5e18, T = 2000.0, V = [0.0, -1e4, 0.0] },\n]")
+    text = _set_gate(text, "gate2", "maxwellians = []")
+    c = load_case(_write(tmp_path, text))
+    assert len(c["gates"]["gate1"]) == 2
+    second = c["gates"]["gate1"][1]
+    assert second["n"] == 5e18 and second["T"] == 2000.0
+    assert np.array_equal(second["V"], [0.0, -1e4, 0.0])
+    assert c["gates"]["gate2"] == []
+
+
+@pytest.mark.parametrize("body, key", [
+    ("maxwellians = [ { n = 1e19, T = 300.0, V = [0.0, 0.0, 0.0], m = 1 } ]", "m"),
+    ("maxwellians = [ { n = 1e19, V = [0.0, 0.0, 0.0] } ]", "T"),
+], ids=["extra-key", "missing-T"])
+def test_maxwellian_keys_strict(tmp_path, body, key):
+    with pytest.raises(ValueError, match=rf"gate1.*\b{key}\b"):
+        load_case(_write(tmp_path, _set_gate(BASE, "gate1", body)))
+
+
+@pytest.mark.parametrize("body", [
+    "maxwellians = []",
+    "maxwellians = [ { n = 0.0, T = 300.0, V = [0.0, 0.0, 0.0] } ]",
+], ids=["empty", "zero-density"])
+def test_no_inflow(tmp_path, body):
+    text = _set_gate(_set_gate(BASE, "gate1", body), "gate2", body)
+    with pytest.raises(ValueError, match="no inflow"):
+        load_case(_write(tmp_path, text))
