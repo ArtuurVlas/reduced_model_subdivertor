@@ -330,3 +330,15 @@ def test_saved_copy_is_the_file_as_read(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "run_case", edit_during_run)
     d = run.main([str(path)], root=tmp_path)
     assert (d / "case.toml").read_bytes() == original
+
+
+def test_flow_arrows_use_T_wall(tmp_path, monkeypatch):
+    from matplotlib.quiver import Quiver
+    from radiosity.moments import moments
+    monkeypatch.setattr(show_moments, "T_WALL", 300.0)
+    case = _case(tmp_path, ("moments",), None, ("T_wall = 300.0", "T_wall = 600.0"))
+    out = run_case(case)
+    q = [c for ax in out["figures"]["moments"].axes for c in ax.collections if isinstance(c, Quiver)][0]
+    expected = moments(np.column_stack([q.X, q.Y]), out["det"], 600.0)["u"]
+    np.testing.assert_allclose(q.U, expected[:, 0], rtol=1e-12)
+    np.testing.assert_allclose(q.V, expected[:, 1], rtol=1e-12)

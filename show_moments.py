@@ -62,7 +62,7 @@ def plot_moments(r, m, n_arrows=10):
     # flow arrows at the centres of an n_arrows x n_arrows grid
     c = (np.arange(n_arrows) + 0.5) / n_arrows * 0.5
     X, Y = np.meshgrid(c, c)
-    q = moments(np.column_stack([X.ravel(), Y.ravel()]), r)
+    q = moments(np.column_stack([X.ravel(), Y.ravel()]), r, T_WALL)
     axes[1, 1].quiver(X.ravel(), Y.ravel(), q["u"][:, 0], q["u"][:, 1], color="#222222",
                       angles="xy", pivot="mid", width=0.004)
     return fig
