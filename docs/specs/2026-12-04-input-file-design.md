@@ -5,7 +5,9 @@ be changed.
 Status: implemented on branch input-file and merged into master (2026-12-04). After the
 final review the user allowed one change to an existing file: `show_moments.plot_moments`
 computes the flow arrows at `T_WALL` (it used 300 K, so arrow lengths were off for
-another wall temperature).
+another wall temperature). The remaining review minors were fixed too: non-finite numbers
+rejected, a section written as a plain value named, input errors printed without a
+traceback (`CaseError`), and a run with all switches at 0 says so.
 
 ## 1. Intent
 

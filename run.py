@@ -15,6 +15,7 @@ everything printed.
 import argparse
 import contextlib
 import io
+import math
 import sys
 import tomllib
 from datetime import datetime
@@ -46,6 +47,10 @@ SCHEMA = {  # section: {key: kind}
 MAXWELLIAN = ("n", "T", "V")
 
 
+class CaseError(ValueError):
+    """A problem in the input file (printed without a traceback by python run.py)."""
+
+
 def _is_float(v):
     """int or float, but not bool (bool is a subclass of int in Python)."""
     return isinstance(v, (int, float)) and not isinstance(v, bool)
@@ -69,9 +74,9 @@ def _check_value(name, kind, v, errors):
             return v
         errors.append(f"{name}: must be 0 or 1, got {v!r}")
     elif kind == "float":
-        if _is_float(v):
+        if _is_float(v) and math.isfinite(v):
             return float(v)
-        errors.append(f"{name}: must be a number, got {v!r}")
+        errors.append(f"{name}: must be a finite number, got {v!r}")
     elif kind == "int":
         if _is_int(v):
             return v
@@ -96,8 +101,8 @@ def _maxwellian(name, m, errors):
     n = _check_value(f"{name}.n", "float", m["n"], problems)
     T = _check_value(f"{name}.T", "float", m["T"], problems)
     V = m["V"]
-    if not (isinstance(V, list) and len(V) == 3 and all(_is_float(x) for x in V)):
-        problems.append(f"{name}.V: must be 3 numbers [V_x, V_y, V_z], got {V!r}")
+    if not (isinstance(V, list) and len(V) == 3 and all(_is_float(x) and math.isfinite(x) for x in V)):
+        problems.append(f"{name}.V: must be 3 finite numbers [V_x, V_y, V_z], got {V!r}")
     if n is not None and n < 0:
         problems.append(f"{name}.n: must be >= 0, got {n}")
     if T is not None and T <= 0:
@@ -112,17 +117,22 @@ def load_case(path):
     Keys: "run" (switch name -> 0/1), "mesh_size" [m], "zeta" [-], "T_wall" [K],
     "gates" (label -> list of {"n" [m^-3], "T" [K], "V" (3,) [m/s]}, the input of
     run_model and run_tpmc), "particles", "seed", "grid" (int), "path" (the file read).
-    Raises ValueError listing every problem, each named as section.key.
+    Raises CaseError (a ValueError) listing every problem, each named as section.key.
     """
     path = Path(path)
     with open(path, "rb") as f:
-        raw = tomllib.load(f)
+        try:
+            raw = tomllib.load(f)
+        except tomllib.TOMLDecodeError as e:
+            raise CaseError(f"{path}: not valid TOML: {e}") from None
 
     errors = []
     _check_keys("", raw, SCHEMA, errors)
     val = {}
     for section, keys in SCHEMA.items():
         if not isinstance(raw.get(section), dict):
+            if section in raw:
+                errors.append(f"{section}: must be a [{section}] section, got {raw[section]!r}")
             continue
         _check_keys(section, raw[section], keys, errors)
         for key, kind in keys.items():
@@ -147,7 +157,7 @@ def load_case(path):
         errors.append("gates: no inflow (no Maxwellian with n > 0 at any gate)")
 
     if errors:
-        raise ValueError(f"problems in {path}:\n  " + "\n  ".join(errors))
+        raise CaseError(f"problems in {path}:\n  " + "\n  ".join(errors))
     return {
         "run": {k: val["run", k] for k in SWITCHES},
         "mesh_size": val["model", "mesh_size"], "zeta": val["model", "zeta"],
@@ -206,6 +216,7 @@ def run_case(case):
     on = {k for k in OUTPUTS if case["run"][k]}
     out = {"figures": {}}
     if not on:
+        print("nothing switched on in [run]")
         return out
     print(describe(case))
     T_wall, grid = case["T_wall"], case["grid"]
@@ -306,4 +317,7 @@ def main(argv=None, root=None):
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except CaseError as e:
+        sys.exit(str(e))

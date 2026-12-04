@@ -339,3 +339,50 @@ def test_flow_arrows_use_T_wall(tmp_path, monkeypatch):
     expected = moments(np.column_stack([q.X, q.Y]), out["det"], 600.0)["u"]
     np.testing.assert_allclose(q.U, expected[:, 0], rtol=1e-12)
     np.testing.assert_allclose(q.V, expected[:, 1], rtol=1e-12)
+
+
+# ---- review minors ----------------------------------------------------------
+
+@pytest.mark.parametrize("pair, key", [
+    (("T_wall = 300.0", "T_wall = nan"), r"model\.T_wall"),
+    (("mesh_size = 0.01", "mesh_size = inf"), r"model\.mesh_size"),
+], ids=["nan", "inf"])
+def test_not_finite_rejected(tmp_path, pair, key):
+    _fails(tmp_path, rf"{key}.*finite", pair)
+
+
+@pytest.mark.parametrize("body, key", [
+    ("maxwellians = [ { n = nan, T = 300.0, V = [0.0, 0.0, 0.0] } ]", r"\.n"),
+    ("maxwellians = [ { n = 1e19, T = inf, V = [0.0, 0.0, 0.0] } ]", r"\.T"),
+    ("maxwellians = [ { n = 1e19, T = 300.0, V = [nan, 0.0, 0.0] } ]", r"\.V"),
+], ids=["n", "T", "V"])
+def test_maxwellian_not_finite_rejected(tmp_path, body, key):
+    with pytest.raises(ValueError, match=rf"gate1.*{key}"):
+        load_case(_write(tmp_path, _set_gate(BASE, "gate1", body)))
+
+
+def test_section_as_plain_value(tmp_path):
+    text = re.sub(r"\[model\]\n.*?(?=\n\[)", "", BASE, flags=re.S)
+    with pytest.raises(ValueError, match=r"model: must be a \[model\] section"):
+        load_case(_write(tmp_path, "model = 1\n" + text))
+
+
+def test_toml_syntax_error_names_file(tmp_path):
+    path = _write(tmp_path, BASE.replace("zeta = 0.3", "zeta = = 0.3"))
+    with pytest.raises(ValueError, match=r"case\.toml.*not valid TOML"):
+        load_case(path)
+
+
+def test_bad_file_no_traceback(tmp_path):
+    import subprocess
+    import sys
+    path = _write(tmp_path, _edit(BASE, ("zeta =", "zetta =")))
+    p = subprocess.run([sys.executable, str(ROOT / "run.py"), str(path)],
+                       capture_output=True, text=True)
+    assert p.returncode == 1
+    assert "model.zetta" in p.stderr and "Traceback" not in p.stderr
+
+
+def test_all_off_says_so(tmp_path, capsys):
+    run_case(_case(tmp_path))
+    assert "nothing switched on in [run]" in capsys.readouterr().out
