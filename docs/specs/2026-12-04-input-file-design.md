@@ -2,6 +2,10 @@
 
 Date: 2026-12-04. Items marked **[builder call]** were not decided by the user and may
 be changed.
+Status: implemented on branch input-file and merged into master (2026-12-04). After the
+final review the user allowed one change to an existing file: `show_moments.plot_moments`
+computes the flow arrows at `T_WALL` (it used 300 K, so arrow lengths were off for
+another wall temperature).
 
 ## 1. Intent
 
