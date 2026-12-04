@@ -10,10 +10,10 @@ from math import erf, pi, sqrt
 
 import numpy as np
 
-from constants import K_B, M_D2
+from radiosity.constants import K_B, M_D2
 # Only the gate input data and the analytic inflow formula (checked against brute-force
 # integration in the tests) are shared; no view factors, H(alpha) or solver.
-from gatesource import complete_gates, default_gates, inflow_per_length
+from radiosity.gatesource import complete_gates, default_gates, inflow_per_length
 
 
 def _beta(T):

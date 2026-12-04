@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
 
-from constants import K_B, M_D2
-from gatesource import default_gates
-from mesh import build_box_panels
-from solver import panel_zeta, run_model, solve_radiosity
-from viewfactors import view_factor_matrix
+from radiosity.constants import K_B, M_D2
+from radiosity.gatesource import default_gates
+from radiosity.mesh import build_box_panels
+from radiosity.solver import panel_zeta, run_model, solve_radiosity
+from radiosity.viewfactors import view_factor_matrix
 
 DRIFT = {"gate1": [{"n": 1e19, "T": 300.0, "V": np.array([600.0, -600.0, 300.0])}],
          "gate2": [{"n": 1e19, "T": 300.0, "V": np.array([600.0, -600.0, 300.0])}]}

@@ -4,9 +4,9 @@ All rates are per metre of depth [s^-1 m^-1]; fluxes per unit area [m^-2 s^-1].
 """
 import numpy as np
 
-from gatesource import complete_gates, default_gates, gate_arrival_rates
-from mesh import build_box_panels
-from viewfactors import view_factor_matrix
+from radiosity.gatesource import complete_gates, default_gates, gate_arrival_rates
+from radiosity.mesh import build_box_panels
+from radiosity.viewfactors import view_factor_matrix
 
 
 def panel_zeta(panels, zeta_pump):

@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from mesh import build_box_panels, panels_from_segments
-from viewfactors import view_factor_matrix
+from radiosity.mesh import build_box_panels, panels_from_segments
+from radiosity.viewfactors import view_factor_matrix
 
 
 @pytest.fixture(scope="module")

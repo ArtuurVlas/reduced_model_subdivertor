@@ -14,7 +14,7 @@ import numpy as np
 from matplotlib.collections import LineCollection
 from matplotlib.colors import Normalize
 
-from solver import run_model
+from radiosity.solver import run_model
 
 
 SIDES = {  # name: (which end-point coordinate is fixed, its value as fraction of box, axis label)

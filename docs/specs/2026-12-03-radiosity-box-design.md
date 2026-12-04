@@ -235,15 +235,17 @@ Shares only the panel arrays (for tallying hits). Own sampling, own ray tracing.
 ## 7. Files
 ```
 reduced_model_subdivertor/
-  derivation.md            (copy of the user's derivation)
-  constants.py             k_B, u, m_D2
-  mesh.py  viewfactors.py  gatesource.py  solver.py  tpmc.py  compare.py
-  show_mesh.py  show_results.py   (plotting scripts)
+  derivation.md            the user's derivation
+  show_mesh.py  show_results.py  show_moments.py  compare.py   (scripts to run)
+  radiosity/               deterministic model: constants.py (k_B, u, m_D2), mesh.py,
+                           viewfactors.py, gatesource.py, solver.py, moments.py
+  montecarlo/              independent check: tpmc.py
   tests/test_*.py, pytest.ini (registers the slow marker; run it with -m slow)
-  docs/superpowers/specs/  this document
-  docs/superpowers/plans/  the implementation plan
-  docs/moments-2d-draft.md (draft derivation for the next step: density, flow, T, p)
+  docs/specs/              this document and the moments design
+  docs/plans/              the implementation plans
 ```
+*(as built)* Reorganised into these folders on 2026-12-04 (no code changes); imports
+read e.g. `from radiosity.solver import run_model`, `from montecarlo.tpmc import run_tpmc`.
 
 ## 8. Left to the builder
 Function signatures, quadrature and table sizes (chosen to meet the tests), the

@@ -11,7 +11,7 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 
-from mesh import build_box_mesh
+from radiosity.mesh import build_box_mesh
 
 # Fixed colour per label (wall neutral, the rest in categorical order)
 COLOURS = {"pump": "#257de0", "gate1": "#f47230", "gate2": "#00b894", "wall": "#8c8c8c"}

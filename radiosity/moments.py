@@ -12,8 +12,8 @@ M = m <v v> [kg m^-1 s^-2 = Pa].
 import numpy as np
 from scipy.special import erfc
 
-from constants import K_B, M_D2
-from mesh import build_box_mesh
+from radiosity.constants import K_B, M_D2
+from radiosity.mesh import build_box_mesh
 
 
 def direction_kernels(e, comp):

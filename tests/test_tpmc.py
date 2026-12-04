@@ -3,8 +3,8 @@ import pytest
 from scipy.integrate import quad
 from scipy.stats import kstest
 
-from constants import K_B, M_D2
-from tpmc import sample_diffuse, sample_gate_inflow
+from radiosity.constants import K_B, M_D2
+from montecarlo.tpmc import sample_diffuse, sample_gate_inflow
 
 T = 300.0
 K = 200_000
@@ -43,7 +43,7 @@ def test_gate_vn_mean(s):
 
 
 def test_gate_angles_match_emission_law():
-    from gatesource import emission_cdf          # test only: tpmc itself stays independent
+    from radiosity.gatesource import emission_cdf          # test only: tpmc itself stays independent
     normal, tangent = np.array([0.0, -1.0]), np.array([-1.0, 0.0])
     V = np.array([600.0, -600.0, 300.0])
     U_n, U_t = V[:2] @ normal, V[:2] @ tangent
@@ -66,8 +66,8 @@ def test_gate_vn_distribution(s):
 
 # ---- Task 7: transport and tallies --------------------------------------------------
 
-from mesh import build_box_panels
-from tpmc import run_tpmc
+from radiosity.mesh import build_box_panels
+from montecarlo.tpmc import run_tpmc
 
 BOX = build_box_panels(0.05)
 DRIFT = {"gate1": [{"n": 1e19, "T": 300.0, "V": np.array([600.0, -600.0, 300.0])}],
@@ -136,7 +136,7 @@ def test_unknown_gate_label_raises():
 
 # ---- moments step, Task 4: per-cell tallies ------------------------------------------
 
-from tpmc import chords
+from montecarlo.tpmc import chords
 
 EDGES = np.linspace(0.0, 0.5, 11)
 

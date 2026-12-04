@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from mesh import build_box_mesh, build_box_panels, panels_from_segments
+from radiosity.mesh import build_box_mesh, build_box_panels, panels_from_segments
 
 
 @pytest.fixture(scope="module")

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.13 (WinPython), numpy, scipy (only where simpler), gmsh 4.15.2 Python API, matplotlib, pytest.
 
-**Spec:** `docs/superpowers/specs/2026-12-03-radiosity-box-design.md` (physics: `derivation.md`, incl. section "Gate source in 2D for drifting Maxwellians").
+**Spec:** `docs/specs/2026-12-03-radiosity-box-design.md` (physics: `derivation.md`, incl. section "Gate source in 2D for drifting Maxwellians").
 
 ## Global Constraints
 

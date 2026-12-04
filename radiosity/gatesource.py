@@ -13,7 +13,7 @@ import numpy as np
 from scipy.integrate import cumulative_trapezoid
 from scipy.special import erfc
 
-from constants import K_B, M_D2
+from radiosity.constants import K_B, M_D2
 
 
 def _beta(comp):

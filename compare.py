@@ -12,10 +12,10 @@ rms and max of (det - MC)/sigma for n, T, p, u_x, u_y and plots MC against deter
 import matplotlib.pyplot as plt
 import numpy as np
 
-from moments import cell_average
+from montecarlo.tpmc import run_tpmc
+from radiosity.moments import cell_average
+from radiosity.solver import run_model
 from show_results import case_parser, describe_case, gates_from_args, plot_results
-from solver import run_model
-from tpmc import run_tpmc
 
 
 def compare_case(mesh_size, zeta_pump, gates, n_particles, seed):

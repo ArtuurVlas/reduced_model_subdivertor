@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 from scipy.integrate import quad
 
-from constants import K_B, M_D2
-from gatesource import G_alpha, default_gates, emission_cdf, inflow_per_length
+from radiosity.constants import K_B, M_D2
+from radiosity.gatesource import G_alpha, default_gates, emission_cdf, inflow_per_length
 
 # Top-gate frame: inward normal points down, tangent runs counter-clockwise (to -x)
 NORMAL = np.array([0.0, -1.0])
@@ -104,9 +104,9 @@ def test_default_gates():
 
 # ---- Task 4: adapted gate view factors and gate source Y -------------------------
 
-from gatesource import gate_arrival_rates, gate_view_factors
-from mesh import build_box_panels
-from viewfactors import view_factor_matrix
+from radiosity.gatesource import gate_arrival_rates, gate_view_factors
+from radiosity.mesh import build_box_panels
+from radiosity.viewfactors import view_factor_matrix
 
 BOX = build_box_panels(0.02)
 DRIFT = (600.0, -600.0, 300.0)

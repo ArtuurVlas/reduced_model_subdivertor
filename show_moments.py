@@ -12,9 +12,9 @@ import numpy as np
 from matplotlib.colors import TwoSlopeNorm
 from matplotlib.tri import Triangulation
 
-from moments import moments, moments_on_mesh
+from radiosity.moments import moments, moments_on_mesh
+from radiosity.solver import run_model
 from show_results import case_parser, describe_case, gates_from_args
-from solver import run_model
 
 T_WALL = 300.0
 

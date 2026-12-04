@@ -5,7 +5,8 @@ Builds on version 1 (`2026-12-03-radiosity-box-design.md`). Items marked
 **[builder call]** were not decided by the user and may be changed.
 Status: implemented on branch moments-v1 and merged into master (2026-12-03). Updated
 after implementation and the final review to match the code; changes are marked
-*(as built)*.
+*(as built)*. Since 2026-12-04 the modules live in `radiosity/` (mesh, moments, ...)
+and `montecarlo/` (tpmc); the scripts stay at the top level (see the v1 spec, section 7).
 
 ## 1. Intent
 

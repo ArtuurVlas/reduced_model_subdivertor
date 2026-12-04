@@ -2,9 +2,9 @@ import numpy as np
 import pytest
 from scipy.integrate import dblquad
 
-from constants import K_B, M_D2
-from mesh import build_box_panels, panels_from_segments
-from moments import direction_kernels, gate_moments, wall_moments
+from radiosity.constants import K_B, M_D2
+from radiosity.mesh import build_box_panels, panels_from_segments
+from radiosity.moments import direction_kernels, gate_moments, wall_moments
 
 T = 300.0
 N_DENS = 1e19
@@ -101,7 +101,7 @@ def test_strong_drift_near_gate():
 
 def test_flux_kernel_equals_gate_source_G():
     # A K_2 is the speed-integrated distribution G(alpha) of the gate source (gatesource.py)
-    from gatesource import G_alpha
+    from radiosity.gatesource import G_alpha
     normal, tangent = np.array([0.0, -1.0]), np.array([-1.0, 0.0])
     c = comp((700.0, -400.0, 250.0))
     alpha = np.linspace(-1.5, 1.5, 9)
@@ -112,8 +112,8 @@ def test_flux_kernel_equals_gate_source_G():
 
 # ---- Task 3: moments at points, on the mesh, per cell ---------------------------------
 
-from moments import cell_average, moments, moments_on_mesh
-from solver import run_model
+from radiosity.moments import cell_average, moments, moments_on_mesh
+from radiosity.solver import run_model
 
 DRIFT = {"gate1": [comp((600.0, -600.0, 300.0))], "gate2": [comp((600.0, -600.0, 300.0))]}
 INSIDE = np.array([[0.25, 0.25], [0.05, 0.45], [0.4, 0.1], [0.45, 0.48], [0.1, 0.02]])
