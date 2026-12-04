@@ -5,11 +5,24 @@ Reads the input file (default: case.toml next to this script): which outputs to 
 (0/1 switches), mesh size, pump zeta, wall temperature, the Maxwellians at each gate and
 the Monte Carlo settings. Every key must be present; a missing, unknown or invalid key
 stops the run with a message naming it (e.g. "model.zeta").
+The model runs once and the Monte Carlo at most once; every switched-on output uses
+those results. Only existing functions of radiosity/, montecarlo/ and the show_*.py /
+compare.py scripts are called.
 """
 import tomllib
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
+
+import show_moments
+from compare import plot_moment_comparison, print_comparison, print_moment_comparison
+from montecarlo.tpmc import run_tpmc
+from radiosity.mesh import build_box_mesh
+from radiosity.moments import cell_average, moments, moments_on_mesh
+from radiosity.solver import run_model
+from show_mesh import plot_panels
+from show_results import plot_results
 
 SWITCHES = ("mesh", "results", "moments", "compare", "compare_moments", "save")
 GATES = ("gate1", "gate2")
@@ -132,3 +145,96 @@ def load_case(path):
         "particles": val["montecarlo", "particles"], "seed": val["montecarlo", "seed"],
         "grid": val["montecarlo", "grid"], "path": path,
     }
+
+
+OUTPUTS = ("mesh", "results", "moments", "compare", "compare_moments")   # order of [run]
+CENTRE = np.array([[0.25, 0.25]])                                       # box centre [m]
+
+
+def describe(case):
+    """Header text of a run: model inputs, each gate's Maxwellians, MC settings if used."""
+    lines = [f"mesh {case['mesh_size']:g} m, zeta {case['zeta']:g}, T_wall {case['T_wall']:g} K"]
+    for g, comps in case["gates"].items():
+        if not comps:
+            lines.append(f"{g}: no inflow (open gate)")
+        for c in comps:
+            lines.append(f"{g}: n {c['n']:g} m^-3, T {c['T']:g} K, V {c['V'].tolist()} m/s")
+    on = case["run"]
+    if on["compare"] or on["compare_moments"]:
+        mc = f"Monte Carlo: {case['particles']} particles, seed {case['seed']}"
+        if on["compare_moments"]:
+            mc += f", {case['grid']} x {case['grid']} cells"
+        lines.append(mc)
+    return "\n".join(lines)
+
+
+def print_fractions(r):
+    """Inflow, pumped and leaving rates [1/(s m)] and fractions (as show_results.py)."""
+    total = sum(r["inflow"].values())
+    print(f"{'':10s}{'rate [1/(s m)]':>16s}{'fraction':>10s}")
+    print(f"{'inflow':10s}{total:16.4e}{1.0:10.4f}")
+    print(f"{'pumped':10s}{r['pumped']:16.4e}{r['pumped_fraction']:10.4f}")
+    for g in r["leaving"]:
+        print(f"{'out ' + g:10s}{r['leaving'][g]:16.4e}{r['leaving_fraction'][g]:10.4f}")
+
+
+def mesh_figure(mesh_size):
+    """Boundary panels and interior triangle mesh (as show_mesh.py)."""
+    panels, nodes, triangles, _ = build_box_mesh(mesh_size)
+    fig, ax = plt.subplots(figsize=(6, 6))
+    ax.triplot(nodes[:, 0], nodes[:, 1], triangles, color="#d0d0d0", lw=0.6)
+    plot_panels(panels, ax)
+    ax.set_title(f"mesh size {mesh_size} m: {len(panels['length'])} panels, "
+                 f"{len(triangles)} triangles")
+    fig.tight_layout()
+    return fig
+
+
+def run_case(case):
+    """Make every switched-on output of a load_case dict; print the tables.
+
+    Returns a dict with "figures" (output name -> Figure, in the order of [run]) and,
+    when computed: "det" (run_model result), "moments" (moments_on_mesh dict), "mc"
+    (run_tpmc result), "cells" (cell_average dict). Never shows the figures.
+    """
+    on = {k for k in OUTPUTS if case["run"][k]}
+    out = {"figures": {}}
+    if not on:
+        return out
+    print(describe(case))
+    T_wall, grid = case["T_wall"], case["grid"]
+    if on - {"mesh"}:
+        out["det"] = det = run_model(case["mesh_size"], case["zeta"], case["gates"])
+    if on & {"compare", "compare_moments"}:
+        out["mc"] = mc = run_tpmc(det["panels"], case["zeta"], case["gates"],
+                                  n_particles=case["particles"], seed=case["seed"],
+                                  T_wall=T_wall,
+                                  grid=(grid, grid) if "compare_moments" in on else None)
+    figs = out["figures"]
+    for name in OUTPUTS:
+        if name not in on:
+            continue
+        print(f"\n--- {name} ---")
+        if name == "mesh":
+            figs[name] = mesh_figure(case["mesh_size"])
+        elif name == "results":
+            print(f"panels: {len(det['J'])}")
+            print_fractions(det)
+            figs[name] = plot_results(det)
+        elif name == "moments":
+            out["moments"] = m = moments_on_mesh(det, T_wall)
+            c = moments(CENTRE, det, T_wall)
+            u = c["u"][0]
+            print(f"mesh nodes {len(m['nodes'])}")
+            print(f"box centre: n {c['n'][0]:.4e} m^-3, u ({u[0]:.1f}, {u[1]:.1f}, {u[2]:.1f}) m/s, "
+                  f"T {c['T'][0]:.2f} K, p {c['p'][0]:.4e} Pa")
+            show_moments.T_WALL = T_wall      # temperature colours centred on this case's T_wall
+            figs[name] = show_moments.plot_moments(det, m)
+        elif name == "compare":
+            print_comparison(det, mc)
+            figs[name] = plot_results(det, mc)
+        elif name == "compare_moments":
+            out["cells"] = cells = cell_average(det, grid, grid, T_wall=T_wall)
+            print_moment_comparison(cells, mc["cells"])
+            figs[name] = plot_moment_comparison(cells, mc["cells"])
+    return out

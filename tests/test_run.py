@@ -1,11 +1,19 @@
 import re
 from pathlib import Path
 
+import matplotlib
+
+matplotlib.use("Agg")    # no windows in tests
+import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
+import run
+import show_moments
 from radiosity.gatesource import default_gates
-from run import load_case
+from radiosity.moments import moments_on_mesh
+from radiosity.solver import run_model
+from run import SWITCHES, load_case, run_case
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = (ROOT / "case.toml").read_text(encoding="utf-8")
@@ -150,3 +158,104 @@ def test_no_inflow(tmp_path, body):
     text = _set_gate(_set_gate(BASE, "gate1", body), "gate2", body)
     with pytest.raises(ValueError, match="no inflow"):
         load_case(_write(tmp_path, text))
+
+
+# ---- run_case ---------------------------------------------------------------
+
+@pytest.fixture(autouse=True)
+def _close_figures():
+    yield
+    plt.close("all")
+
+
+def _case(tmp_path, on=(), text=None, *pairs):
+    """Case from BASE (or text) at mesh size 0.05 with only the switches in `on` set to 1."""
+    text = _edit(BASE if text is None else text, ("mesh_size = 0.01", "mesh_size = 0.05"), *pairs)
+    for s in SWITCHES:
+        text, k = re.subn(rf"^{s} = [01]", f"{s} = {int(s in on)}", text, flags=re.M)
+        assert k == 1
+    return load_case(_write(tmp_path, text))
+
+
+def _forbid(monkeypatch, *names):
+    """Make run.<name> raise, to prove run_case does not call it."""
+    def boom(*a, **k):
+        raise AssertionError("must not be called")
+    for name in names:
+        monkeypatch.setattr(run, name, boom)
+
+
+def _count(monkeypatch, name):
+    """Wrap run.<name>; returns the list of keyword-argument dicts of its calls."""
+    calls, orig = [], getattr(run, name)
+
+    def wrapped(*a, **k):
+        calls.append(k)
+        return orig(*a, **k)
+    monkeypatch.setattr(run, name, wrapped)
+    return calls
+
+
+def test_all_off_computes_nothing(tmp_path, monkeypatch):
+    case = _case(tmp_path)
+    _forbid(monkeypatch, "run_model", "build_box_mesh", "run_tpmc")
+    assert run_case(case) == {"figures": {}}
+
+
+def test_results_and_moments(tmp_path, capsys):
+    case = _case(tmp_path, ("results", "moments"))
+    out = run_case(case)
+    assert list(out["figures"]) == ["results", "moments"]
+    text = capsys.readouterr().out
+    assert "pumped" in text and "box centre" in text and "zeta 0.3" in text
+    ref = run_model(0.05, 0.3, case["gates"])
+    assert out["det"]["pumped_fraction"] == pytest.approx(ref["pumped_fraction"], rel=1e-12)
+
+
+def test_T_wall_passed_through(tmp_path, monkeypatch):
+    monkeypatch.setattr(show_moments, "T_WALL", 300.0)       # restored after the test
+    case = _case(tmp_path, ("moments",), None, ("T_wall = 300.0", "T_wall = 600.0"))
+    out = run_case(case)
+    np.testing.assert_allclose(out["moments"]["T"], moments_on_mesh(out["det"], 600.0)["T"], rtol=1e-12)
+    assert show_moments.T_WALL == 600.0
+
+
+def test_model_runs_once(tmp_path, monkeypatch):
+    case = _case(tmp_path, ("results", "moments", "compare", "compare_moments"), None,
+                 ("particles = 200000", "particles = 2000"), ("grid = 10", "grid = 4"))
+    calls = _count(monkeypatch, "run_model")
+    run_case(case)
+    assert len(calls) == 1
+
+
+def test_tpmc_runs_once(tmp_path, monkeypatch):
+    case = _case(tmp_path, ("compare", "compare_moments"), None, ("T_wall = 300.0", "T_wall = 450.0"),
+                 ("particles = 200000", "particles = 2000"), ("grid = 10", "grid = 4"))
+    calls = _count(monkeypatch, "run_tpmc")
+    out = run_case(case)
+    assert len(calls) == 1
+    assert calls[0]["T_wall"] == 450.0 and calls[0]["grid"] == (4, 4)
+    assert calls[0]["n_particles"] == 2000 and calls[0]["seed"] == 12345
+    assert out["cells"]["n"].shape == (16,) and out["mc"]["cells"]["n"].shape == (16,)
+    assert list(out["figures"]) == ["compare", "compare_moments"]
+
+
+def test_compare_without_grid(tmp_path, monkeypatch):
+    case = _case(tmp_path, ("compare",), None, ("particles = 200000", "particles = 2000"))
+    calls = _count(monkeypatch, "run_tpmc")
+    out = run_case(case)
+    assert len(calls) == 1 and calls[0]["grid"] is None
+    assert "cells" not in out
+
+
+def test_empty_gate_runs(tmp_path):
+    case = _case(tmp_path, ("results", "moments"), _set_gate(BASE, "gate2", "maxwellians = []"))
+    out = run_case(case)
+    assert out["det"]["leaving"]["gate2"] > 0          # gas from gate1 leaves through gate2
+
+
+def test_mesh_figure(tmp_path, monkeypatch):
+    case = _case(tmp_path, ("mesh",))
+    _forbid(monkeypatch, "run_model", "run_tpmc")
+    out = run_case(case)
+    assert list(out["figures"]) == ["mesh"]
