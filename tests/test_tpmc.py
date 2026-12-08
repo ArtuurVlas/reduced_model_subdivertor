@@ -191,3 +191,36 @@ def test_cells_few_particles():
     assert empty.any()
     assert np.all(np.isnan(c["u"][empty])) and np.all(np.isnan(c["T"][empty]))
     assert np.all(c["p"][empty] == 0)
+
+
+# ---- wall temperature per segment ---------------------------------------------
+
+from radiosity.walls import wall_segments
+
+MIXED = {"pump": 77.0, "right": 450.0, "top": 300.0, "left": 300.0}
+
+
+def test_diffuse_per_particle_temperature():
+    rng = np.random.default_rng(3)
+    T_k = np.r_[np.full(K, 100.0), np.full(K, 900.0)]
+    _, v_t, _ = sample_diffuse(rng, 2 * K, T_k)
+    for half, t in ((v_t[:K], 100.0), (v_t[K:], 900.0)):
+        assert half.std() == pytest.approx(np.sqrt(K_B * t / M_D2), rel=0.01)
+
+
+def test_tpmc_uniform_table_same_as_number():
+    kw = dict(n_particles=2000, seed=1, grid=(2, 2))
+    a = run_tpmc(BOX, 0.3, None, T_wall=450.0, **kw)["cells"]
+    b = run_tpmc(BOX, 0.3, None, T_wall={s: 450.0 for s in wall_segments(BOX)}, **kw)["cells"]
+    for key in ("n", "T", "u"):
+        np.testing.assert_array_equal(a[key], b[key])
+
+
+def test_tpmc_mixed_walls_finite_cells():
+    c = run_tpmc(BOX, 0.3, None, n_particles=2000, seed=1, T_wall=MIXED, grid=(2, 2))["cells"]
+    assert np.all(np.isfinite(c["n"])) and np.all(np.isfinite(c["T"]))
+
+
+def test_tpmc_rejects_bad_T_wall():
+    with pytest.raises(ValueError, match="T_wall"):
+        run_tpmc(BOX, T_wall={"pump": 77.0})

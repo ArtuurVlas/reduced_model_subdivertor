@@ -13,6 +13,17 @@ def _gates(V):
 @pytest.mark.parametrize("V", [(0.0, 0.0, 0.0), (600.0, -600.0, 300.0)], ids=["rest", "drift"])
 def test_cell_moments_match_tpmc(V):
     det, mc = compare_moments(0.01, 0.3, _gates(V), 200_000, 12345)
+    _assert_agree(det, mc)
+
+
+@pytest.mark.slow
+def test_cell_moments_match_tpmc_mixed_walls():
+    T_wall = {"pump": 77.0, "right": 600.0, "top": 300.0, "left": 450.0}
+    det, mc = compare_moments(0.01, 0.3, _gates((0.0, 0.0, 0.0)), 200_000, 12345, T_wall=T_wall)
+    _assert_agree(det, mc)
+
+
+def _assert_agree(det, mc):
     # per cell z = (det - MC) / sigma; pure noise gives rms ~1.06 (Student-t, 19 dof)
     for key, a, b, e in (("n", det["n"], mc["n"], mc["n_err"]),
                          ("T", det["T"], mc["T"], mc["T_err"]),

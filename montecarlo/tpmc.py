@@ -11,9 +11,11 @@ from math import erf, pi, sqrt
 import numpy as np
 
 from radiosity.constants import K_B, M_D2
-# Only the gate input data and the analytic inflow formula (checked against brute-force
-# integration in the tests) are shared; no view factors, H(alpha) or solver.
+# Only the gate input data, the analytic inflow formula (checked against brute-force
+# integration in the tests) and the T_wall input per panel are shared; no view factors,
+# H(alpha) or solver.
 from radiosity.gatesource import complete_gates, default_gates, inflow_per_length
+from radiosity.walls import panel_temperatures
 
 
 def _beta(T):
@@ -22,7 +24,8 @@ def _beta(T):
 
 
 def sample_diffuse(rng, k, T):
-    """k velocities (v_n, v_t, v_z) [m/s] re-emitted diffusely by a wall at T [K].
+    """k velocities (v_n, v_t, v_z) [m/s] re-emitted diffusely by a wall at T [K]
+    (one value, or (k,) per particle).
 
     Diffuse emission with full accommodation is the flux-weighted half-Maxwellian
     (derivation.md Step 2): f ∝ v_n exp(-beta v^2) for v_n > 0. Its three components are
@@ -165,8 +168,9 @@ def chords(pos, end, x_edges, y_edges):
     return flight[keep], (iy * nx + ix)[keep], piece[keep]
 
 
-def _run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_wall, max_flights, grid=None):
+def _run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_panel, max_flights, grid=None):
     """Track k particles until they are pumped or leave; return per-batch counts.
+    T_panel (N,) [K]: re-emission temperature of each panel.
 
     With grid = (x_edges, y_edges) also the per-cell track-length sums over all flights:
     sum tau, sum tau v (C, 3), sum tau v v (C, 3, 3), tau = chord / in-plane speed [s].
@@ -215,7 +219,7 @@ def _run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_wall, max_flights,
         alive = ~gate & ~caught
         i = i[alive]
         emitted += np.bincount(i, minlength=N)
-        v_n, v_t, vz = sample_diffuse(rng, len(i), T_wall)
+        v_n, v_t, vz = sample_diffuse(rng, len(i), T_panel[i])
         v = v_n[:, None] * panels["normal"][i] + v_t[:, None] * panels["tangent"][i]
         pos, d = hit[alive], v / np.linalg.norm(v, axis=1)[:, None]
     else:
@@ -258,8 +262,9 @@ def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=2
     """Test-particle Monte Carlo of the box; returns a dict of tallies with error bars.
 
     panels: panel dict (geometry only); zeta_pump [-]; gates: dict label -> list of
-    Maxwellian components (default: default_gates()); T_wall [K] (wall re-emission; does
-    not affect the flux tallies). Rates are per metre depth [s^-1 m^-1], scaled by the
+    Maxwellian components (default: default_gates()); T_wall [K]: wall and pump
+    re-emission temperature, one number or a dict segment -> T (radiosity.walls); it
+    does not affect the flux tallies. Rates are per metre depth [s^-1 m^-1], scaled by the
     total gate inflow. Error bars: standard deviation of the n_batches batch means /
     sqrt(n_batches).
 
@@ -268,6 +273,7 @@ def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=2
     with its batch error (key + "_err"), and x_edges, y_edges [m]. Cell c = iy * nx + ix.
     u, T, p are derived per batch, then averaged over the batches that visited the cell.
     """
+    _, T_panel = panel_temperatures(panels, T_wall)
     gates = complete_gates(panels, default_gates() if gates is None else gates)
     rng = np.random.default_rng(seed)
     inflow = {}
@@ -286,7 +292,7 @@ def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=2
         ends = np.concatenate([panels["p0"], panels["p1"]])
         edges = (np.linspace(ends[:, 0].min(), ends[:, 0].max(), grid[0] + 1),
                  np.linspace(ends[:, 1].min(), ends[:, 1].max(), grid[1] + 1))
-    batches = [_run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_wall, max_flights, edges)
+    batches = [_run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_panel, max_flights, edges)
                for _ in range(n_batches)]
     pumped = np.array([b[0] for b in batches]) / k
     leaving = np.array([b[1] for b in batches]) / k
