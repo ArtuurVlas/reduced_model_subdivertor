@@ -148,3 +148,5 @@ figures) for testing.
 ## 7. Left to the builder
 - Exact wording of error messages and the header line.
 - Figure sizes and titles: as the existing scripts make them.
+
+Superseded 2026-12-08: T_wall is stored in the run_model result; moments, cell_average and plot_moments read it there (docs/plans/2026-12-08-t-wall-in-result.md).

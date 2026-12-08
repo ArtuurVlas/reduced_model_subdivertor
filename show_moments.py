@@ -4,7 +4,7 @@ Usage:  python show_moments.py [--mesh 0.01] [--zeta 0.3] [--n 1e19] [--T 300]
                                [--V 600 -600 300] [--save moments.png]
 Same options as show_results.py. Prints n, u, T, p at the box centre and draws four
 maps on the interior mesh: density n [m^-3], pressure p = n k T [Pa], kinetic
-temperature T [K] (colours centred on the 300 K wall temperature) and flow speed |u|
+temperature T [K] (colours centred on the wall temperature) and flow speed |u|
 [m/s] with arrows for the in-plane flow direction.
 """
 import matplotlib.pyplot as plt
@@ -15,8 +15,6 @@ from matplotlib.tri import Triangulation
 from radiosity.moments import moments, moments_on_mesh
 from radiosity.solver import run_model
 from show_results import case_parser, describe_case, gates_from_args
-
-T_WALL = 300.0
 
 
 def draw_box(ax, panels):
@@ -53,8 +51,9 @@ def plot_moments(r, m, n_arrows=10):
     for ax, val, title, cmap, _ in maps:
         norm = None
         if cmap == "RdBu_r":                 # centred on the wall temperature
-            span = max(np.abs(val - T_WALL).max(), 1e-3)
-            norm = TwoSlopeNorm(T_WALL, T_WALL - span, T_WALL + span)
+            t0 = r["T_wall"]
+            span = max(np.abs(val - t0).max(), 1e-3)
+            norm = TwoSlopeNorm(t0, t0 - span, t0 + span)
         cs = ax.tricontourf(tri, val, levels=20, cmap=cmap, norm=norm)
         fig.colorbar(cs, ax=ax, shrink=0.8)
         draw_box(ax, r["panels"])
@@ -62,7 +61,7 @@ def plot_moments(r, m, n_arrows=10):
     # flow arrows at the centres of an n_arrows x n_arrows grid
     c = (np.arange(n_arrows) + 0.5) / n_arrows * 0.5
     X, Y = np.meshgrid(c, c)
-    q = moments(np.column_stack([X.ravel(), Y.ravel()]), r, T_WALL)
+    q = moments(np.column_stack([X.ravel(), Y.ravel()]), r)
     axes[1, 1].quiver(X.ravel(), Y.ravel(), q["u"][:, 0], q["u"][:, 1], color="#222222",
                       angles="xy", pivot="mid", width=0.004)
     return fig

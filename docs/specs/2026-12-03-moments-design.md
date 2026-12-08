@@ -160,3 +160,5 @@ flow. TPMC vs deterministic per cell (10 x 10 cells, 200 000 particles), rms / m
 - At points where J jumps (pump/wall corners, gate edges) the boundary value depends
   on the direction of approach (derivation item 7); "toward the centre" is used.
 - `run_tpmc` with fewer particles than batches returns NaN without an error (v1).
+
+Superseded 2026-12-08: T_wall is stored in the run_model result; moments, cell_average and plot_moments read it there (docs/plans/2026-12-08-t-wall-in-result.md).

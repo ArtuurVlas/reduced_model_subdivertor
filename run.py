@@ -15,13 +15,13 @@ from pathlib import Path                # handles paths
 import matplotlib.pyplot as plt         # plotting
 import numpy as np                      # numpy arrays and math
 
-import show_moments
 from compare import plot_moment_comparison, print_comparison, print_moment_comparison
 from montecarlo.tpmc import run_tpmc
 from radiosity.mesh import build_box_mesh
 from radiosity.moments import cell_average, moments, moments_on_mesh
 from radiosity.solver import run_model
 from show_mesh import plot_panels
+from show_moments import plot_moments
 from show_results import plot_results
 
 HERE = Path(__file__).resolve().parent
@@ -210,13 +210,14 @@ def run_case(case):
         print("nothing switched on in [run]")
         return out
     print(describe(case))
-    T_wall, grid = case["T_wall"], case["grid"]
+    grid = case["grid"]
     if on - {"mesh"}:
-        out["det"] = det = run_model(case["mesh_size"], case["zeta"], case["gates"])
+        out["det"] = det = run_model(case["mesh_size"], case["zeta"], case["gates"],
+                                     T_wall=case["T_wall"])
     if on & {"compare", "compare_moments"}:
         out["mc"] = mc = run_tpmc(det["panels"], case["zeta"], case["gates"],
                                   n_particles=case["particles"], seed=case["seed"],
-                                  T_wall=T_wall,
+                                  T_wall=case["T_wall"],
                                   grid=(grid, grid) if "compare_moments" in on else None)
     figs = out["figures"]
     for name in OUTPUTS:
@@ -230,19 +231,18 @@ def run_case(case):
             print_fractions(det)
             figs[name] = plot_results(det)
         elif name == "moments":
-            out["moments"] = m = moments_on_mesh(det, T_wall)
-            c = moments(CENTRE, det, T_wall)
+            out["moments"] = m = moments_on_mesh(det)
+            c = moments(CENTRE, det)
             u = c["u"][0]
             print(f"mesh nodes {len(m['nodes'])}")
             print(f"box centre: n {c['n'][0]:.4e} m^-3, u ({u[0]:.1f}, {u[1]:.1f}, {u[2]:.1f}) m/s, "
                   f"T {c['T'][0]:.2f} K, p {c['p'][0]:.4e} Pa")
-            show_moments.T_WALL = T_wall      # temperature colours centred on this case's T_wall
-            figs[name] = show_moments.plot_moments(det, m)
+            figs[name] = plot_moments(det, m)
         elif name == "compare":
             print_comparison(det, mc)
             figs[name] = plot_results(det, mc)
         elif name == "compare_moments":
-            out["cells"] = cells = cell_average(det, grid, grid, T_wall=T_wall)
+            out["cells"] = cells = cell_average(det, grid, grid)
             print_moment_comparison(cells, mc["cells"])
             figs[name] = plot_moment_comparison(cells, mc["cells"])
     return out

@@ -222,12 +222,21 @@ def test_results_and_moments(tmp_path, capsys):
     assert out["det"]["pumped_fraction"] == pytest.approx(ref["pumped_fraction"], rel=1e-12)
 
 
-def test_T_wall_passed_through(tmp_path, monkeypatch):
-    monkeypatch.setattr(show_moments, "T_WALL", 300.0)       # restored after the test
+def test_T_wall_passed_through(tmp_path):
     case = _case(tmp_path, ("moments",), edits=[("T_wall = 300.0", "T_wall = 600.0")])
     out = run_case(case)
-    np.testing.assert_allclose(out["moments"]["T"], moments_on_mesh(out["det"], 600.0)["T"], rtol=1e-12)
-    assert show_moments.T_WALL == 600.0
+    np.testing.assert_allclose(out["moments"]["T"], moments_on_mesh(out["det"])["T"], rtol=1e-12)
+    assert out["det"]["T_wall"] == 600.0
+
+
+def test_moments_figure_centred_on_T_wall(tmp_path):
+    from matplotlib.colors import TwoSlopeNorm
+    case = _case(tmp_path, ("moments",), edits=[("T_wall = 300.0", "T_wall = 600.0")])
+    out = run_case(case)
+    norms = [c.norm for ax in out["figures"]["moments"].axes for c in ax.collections
+             if isinstance(c.norm, TwoSlopeNorm)]
+    assert norms and all(nm.vcenter == 600.0 for nm in norms)   # contour (+ its colour bar)
+    assert not hasattr(show_moments, "T_WALL")
 
 
 def test_model_runs_once(tmp_path, monkeypatch):
@@ -236,6 +245,7 @@ def test_model_runs_once(tmp_path, monkeypatch):
     calls = _count(monkeypatch, "run_model")
     run_case(case)
     assert len(calls) == 1
+    assert calls[0]["T_wall"] == 300.0
 
 
 def test_tpmc_runs_once(tmp_path, monkeypatch):
@@ -329,14 +339,13 @@ def test_saved_copy_is_the_file_as_read(tmp_path, monkeypatch):
     assert (d / "case.toml").read_bytes() == original
 
 
-def test_flow_arrows_use_T_wall(tmp_path, monkeypatch):
+def test_flow_arrows_use_T_wall(tmp_path):
     from matplotlib.quiver import Quiver
     from radiosity.moments import moments
-    monkeypatch.setattr(show_moments, "T_WALL", 300.0)
     case = _case(tmp_path, ("moments",), edits=[("T_wall = 300.0", "T_wall = 600.0")])
     out = run_case(case)
     q = [c for ax in out["figures"]["moments"].axes for c in ax.collections if isinstance(c, Quiver)][0]
-    expected = moments(np.column_stack([q.X, q.Y]), out["det"], 600.0)["u"]
+    expected = moments(np.column_stack([q.X, q.Y]), out["det"])["u"]
     np.testing.assert_allclose(q.U, expected[:, 0], rtol=1e-12)
     np.testing.assert_allclose(q.V, expected[:, 1], rtol=1e-12)
 
