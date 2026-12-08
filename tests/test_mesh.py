@@ -108,3 +108,38 @@ def test_interior_mesh_same_panels(interior):
     ref = build_box_panels(0.05)
     for key in ref:
         assert np.array_equal(panels[key], ref[key]), key
+
+
+# ---- segments ----------------------------------------------------------------
+
+def test_segments_in_right_place():
+    p = build_box_panels(0.05)
+    seg, a, b = p["segment"], p["p0"], p["p1"]
+    at = lambda xy, value: np.all(np.abs(xy - value) < 1e-12)
+    for name, axis, value in (("right", 0, 0.5), ("left", 0, 0.0), ("pump", 1, 0.0), ("top", 1, 0.5)):
+        on = seg == name
+        assert on.any() and at(a[on, axis], value) and at(b[on, axis], value), name
+    top = seg == "top"
+    assert np.all((a[top, 0] > 0.15 - 1e-12) & (a[top, 0] < 0.35 + 1e-12))
+    wall = np.isin(seg, ["left", "right", "top"])
+    assert np.all(p["label"][wall] == "wall") and np.all(p["label"][~wall] == seg[~wall])
+
+
+def test_segment_lengths():
+    p = build_box_panels(0.05)
+    L = lambda name: p["length"][p["segment"] == name].sum()
+    assert [L(s) for s in ("pump", "right", "top", "left")] == pytest.approx([0.5, 0.5, 0.2, 0.5], abs=1e-12)
+
+
+def test_top_in_two_pieces_shares_name():
+    p = build_box_panels(0.05, gate1=(0.1, 0.2), gate2=(0.3, 0.4))
+    assert p["length"][p["segment"] == "top"].sum() == pytest.approx(0.3, abs=1e-12)
+
+
+def test_segment_names_do_not_depend_on_mesh():
+    assert set(build_box_panels(0.01)["segment"]) == set(build_box_panels(0.05)["segment"])
+
+
+def test_panels_from_segments_default_segment():
+    p = panels_from_segments(np.array([[0.0, 0.0]]), np.array([[0.3, 0.0]]), ["pump"])
+    assert p["segment"].tolist() == ["pump"]

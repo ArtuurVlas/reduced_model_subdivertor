@@ -7,14 +7,17 @@ A panel set is a plain dict of numpy arrays (N = number of panels):
     normal   (N, 2)  left normal (-t_y, t_x) [-]; points into the gas when the
                      boundary runs counter-clockwise
     label    (N,)    "wall", "pump", "gate1" or "gate2"
+    segment  (N,)    name of the boundary segment the panel belongs to; for the box
+                     "pump", "right", "top", "left", "gate1" or "gate2"
     s0, s1   (N,)    arc length along the boundary at panel start / end [m]
 """
 import gmsh
 import numpy as np
 
 
-def panels_from_segments(p0, p1, label):
-    """Build the panel dict from end points p0, p1 (N, 2) [m] and labels (N,).
+def panels_from_segments(p0, p1, label, segment=None):
+    """Build the panel dict from end points p0, p1 (N, 2) [m], labels (N,) and segment
+    names (N,; default: the labels).
 
     Panels are kept in the given order; s0, s1 accumulate their lengths [m].
     """
@@ -26,7 +29,8 @@ def panels_from_segments(p0, p1, label):
     normal = np.column_stack([-tangent[:, 1], tangent[:, 0]])
     s1 = np.cumsum(length)
     return {"p0": p0, "p1": p1, "length": length, "tangent": tangent,
-            "normal": normal, "label": np.asarray(label), "s0": s1 - length, "s1": s1}
+            "normal": normal, "label": np.asarray(label),
+            "segment": np.array(label if segment is None else segment), "s0": s1 - length, "s1": s1}
 
 
 def _arc_position(xy, width, height):
@@ -67,17 +71,18 @@ def _mesh_box(mesh_size, width, height, gate1, gate2, interior):
     # Top wall break points, right to left (counter-clockwise), duplicates removed
     top_x = sorted({0.0, width, *gate1, *gate2}, reverse=True)
 
-    def top_label(xa, xb):
+    def top_segment(xa, xb):
         xm = 0.5 * (xa + xb)
         if gate1[0] <= xm <= gate1[1]:
             return "gate1"
         if gate2[0] <= xm <= gate2[1]:
             return "gate2"
-        return "wall"
+        return "top"
 
-    # Boundary as a closed counter-clockwise chain of labelled straight lines
+    # Boundary as a closed counter-clockwise chain of named straight lines
     corners = [(0.0, 0.0), (width, 0.0)] + [(x, height) for x in top_x]
-    labels = ["pump", "wall"] + [top_label(a, b) for a, b in zip(top_x[:-1], top_x[1:])] + ["wall"]
+    segments = ["pump", "right"] + [top_segment(a, b) for a, b in zip(top_x[:-1], top_x[1:])] + ["left"]
+    label_of = {s: s if s in ("pump", "gate1", "gate2") else "wall" for s in segments}
 
     gmsh.initialize()
     try:
@@ -88,16 +93,15 @@ def _mesh_box(mesh_size, width, height, gate1, gate2, interior):
         if interior:
             surface = gmsh.model.geo.addPlaneSurface([gmsh.model.geo.addCurveLoop(lines)])
         gmsh.model.geo.synchronize()
-        for name in ("wall", "pump", "gate1", "gate2"):
-            tags = [ln for ln, lab in zip(lines, labels) if lab == name]
-            if tags:
-                gmsh.model.addPhysicalGroup(1, tags, name=name)
+        for name in dict.fromkeys(segments):                 # one physical group per segment
+            tags = [ln for ln, seg in zip(lines, segments) if seg == name]
+            gmsh.model.addPhysicalGroup(1, tags, name=name)
         gmsh.model.mesh.generate(2 if interior else 1)
 
         # Read the 2-node line elements of each physical group
         node_tags, coords, _ = gmsh.model.mesh.getNodes()
         xyz = dict(zip(node_tags, coords.reshape(-1, 3)[:, :2]))
-        p0, p1, lab = [], [], []
+        p0, p1, seg = [], [], []
         for dim, tag in gmsh.model.getPhysicalGroups(1):
             name = gmsh.model.getPhysicalName(dim, tag)
             for ent in gmsh.model.getEntitiesForPhysicalGroup(dim, tag):
@@ -108,7 +112,7 @@ def _mesh_box(mesh_size, width, height, gate1, gate2, interior):
                     for a, b in en.reshape(-1, 2):
                         p0.append(xyz[a])
                         p1.append(xyz[b])
-                        lab.append(name)
+                        seg.append(name)
 
         # Interior: all nodes and the 3-node triangles of the surface
         if interior:
@@ -120,7 +124,8 @@ def _mesh_box(mesh_size, width, height, gate1, gate2, interior):
     finally:
         gmsh.finalize()
 
-    p0, p1, lab = np.array(p0), np.array(p1), np.array(lab)
+    p0, p1, seg = np.array(p0), np.array(p1), np.array(seg)
+    lab = np.array([label_of[s] for s in seg])
 
     # Orient every panel counter-clockwise (left normal points to the box centre)
     mid = 0.5 * (p0 + p1)
@@ -131,7 +136,7 @@ def _mesh_box(mesh_size, width, height, gate1, gate2, interior):
 
     # Order along the boundary, starting at the origin
     order = np.argsort(_arc_position(0.5 * (p0 + p1), width, height))
-    panels = panels_from_segments(p0[order], p1[order], lab[order])
+    panels = panels_from_segments(p0[order], p1[order], lab[order], seg[order])
     if not interior:
         return panels, None, None, None
 
