@@ -91,3 +91,21 @@ def test_run_model_returns_gates_and_mesh_size():
     assert set(r["gates"]) == {"gate1", "gate2"}
     assert r["gates"]["gate2"] == []
     assert r["mesh_size"] == 0.05
+
+
+def test_run_model_stores_T_wall():
+    assert run_model(0.05)["T_wall"] == 300.0
+    assert run_model(0.05, 0.3, T_wall=450.0)["T_wall"] == 450.0
+
+
+@pytest.mark.parametrize("T", [0.0, -1.0, float("nan"), float("inf")])
+def test_run_model_rejects_bad_T_wall(T):
+    with pytest.raises(ValueError, match="T_wall"):
+        run_model(0.05, 0.3, T_wall=T)
+
+
+def test_T_wall_leaves_fluxes_unchanged():
+    a, b = run_model(0.05, 0.3, DRIFT, T_wall=300.0), run_model(0.05, 0.3, DRIFT, T_wall=600.0)
+    for key in ("J", "Phi", "Y", "emitted", "arriving"):
+        assert np.array_equal(a[key], b[key])
+    assert a["pumped_fraction"] == b["pumped_fraction"]

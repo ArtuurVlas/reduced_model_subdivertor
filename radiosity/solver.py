@@ -30,12 +30,16 @@ def solve_radiosity(F, Y, zeta):
     return np.linalg.solve(A, D * Y)
 
 
-def run_model(mesh_size=0.01, zeta_pump=0.3, gates=None):
+def run_model(mesh_size=0.01, zeta_pump=0.3, gates=None, T_wall=300.0):
     """Mesh, view factors, gate source and radiosity solve; returns a dict of results.
 
     mesh_size [m]; zeta_pump [-]; gates: dict label -> list of Maxwellian components
-    (default: default_gates()). Rates per metre depth [s^-1 m^-1], fluxes [m^-2 s^-1].
+    (default: default_gates()); T_wall [K]: wall and pump temperature, stored in the
+    result for the moments (the fluxes do not depend on it).
+    Rates per metre depth [s^-1 m^-1], fluxes [m^-2 s^-1].
     """
+    if not (np.isfinite(T_wall) and T_wall > 0):
+        raise ValueError(f"T_wall must be a finite temperature > 0 [K], got {T_wall}")
     panels = build_box_panels(mesh_size)
     gates = complete_gates(panels, default_gates() if gates is None else gates)
     F = view_factor_matrix(panels)
@@ -52,7 +56,7 @@ def run_model(mesh_size=0.01, zeta_pump=0.3, gates=None):
     pumped = (zeta[pump] * A[pump]).sum()          # Step 7
     return {
         "panels": panels, "F": F, "Y": Y, "zeta": zeta,
-        "gates": gates, "mesh_size": mesh_size,
+        "gates": gates, "mesh_size": mesh_size, "T_wall": float(T_wall),
         "emitted": N, "arriving": A, "J": N / L, "Phi": A / L,
         "inflow": inflow, "pumped": pumped, "leaving": leaving,
         "pumped_fraction": pumped / total_in,

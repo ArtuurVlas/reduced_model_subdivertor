@@ -2,9 +2,9 @@
 
 Implements derivation.md, "Moments in 2D" (items 1-7). Every source is a Maxwellian
 restricted to the directions leaving the boundary: gate components (drifting) and wall /
-pump panels (at rest at T_wall, density n_w = 2 sqrt(pi beta) J). A moment at a point x
-is an integral over the in-plane direction of motion e_phi of closed-form speed
-integrals.
+pump panels (at rest at the run_model result's T_wall, density n_w = 2 sqrt(pi beta) J).
+A moment at a point x is an integral over the in-plane direction of motion e_phi of
+closed-form speed integrals.
 
 Units: points [m]; n [m^-3]; particle flux n u [m^-2 s^-1]; momentum flux
 M = m <v v> [kg m^-1 s^-2 = Pa].
@@ -119,9 +119,9 @@ def gate_moments(points, panels, gates, n_gauss=64):
     return n, nu, Mom
 
 
-def _sums(points, result, T_wall, n_gauss):
-    """n, n u and M at points: wall/pump panels plus gates (linear in the sources)."""
-    wn, wnu, wM = wall_moments(points, result["panels"], result["J"], T_wall)
+def _sums(points, result, n_gauss):
+    """n, n u and M at points: wall/pump panels (at result["T_wall"]) plus gates."""
+    wn, wnu, wM = wall_moments(points, result["panels"], result["J"], result["T_wall"])
     gn, gnu, gM = gate_moments(points, result["panels"], result["gates"], n_gauss)
     return wn + gn, wnu + gnu, wM + gM
 
@@ -152,30 +152,30 @@ def _inside(points, panels, tol=1e-12, nudge=1e-9):
     return pts
 
 
-def moments(points, result, T_wall=300.0, n_gauss=64):
+def moments(points, result, *, n_gauss=64):
     """Moments at points (M, 2) [m] inside the box (boundary included, as the limit
-    from inside) from a run_model result (uses panels, J, gates).
+    from inside) from a run_model result (uses panels, J, gates, T_wall).
 
     Returns a dict: n [m^-3], nu [m^-2 s^-1] (M, 3), u [m/s] (M, 3), M and P [Pa]
     (M, 3, 3), T [K] (kinetic temperature tr(P)/(3 n k)), p = n k T [Pa].
     """
     pts = _inside(points, result["panels"])
-    return _derive(*_sums(pts, result, T_wall, n_gauss))
+    return _derive(*_sums(pts, result, n_gauss))
 
 
-def moments_on_mesh(result, T_wall=300.0):
+def moments_on_mesh(result):
     """Moments at the nodes of the interior triangle mesh (same mesh size as the panels).
 
     Boundary nodes are evaluated as the limit from inside (see moments). Returns the
     moments dict plus "nodes" (M, 2) and "triangles".
     """
     _, nodes, triangles, _ = build_box_mesh(result["mesh_size"])
-    out = moments(nodes, result, T_wall)
+    out = moments(nodes, result)
     out.update(nodes=nodes, triangles=triangles)
     return out
 
 
-def cell_average(result, nx=10, ny=10, n_q=4, T_wall=300.0):
+def cell_average(result, nx=10, ny=10, n_q=4):
     """Moments averaged over the cells of an nx x ny square grid over the box.
 
     n, n u and M are averaged with n_q x n_q Gauss-Legendre points per cell; u, T, p are
@@ -195,7 +195,7 @@ def cell_average(result, nx=10, ny=10, n_q=4, T_wall=300.0):
     Y = cy.T[:, None, None, :] * np.ones((1, nx, n_q, 1))
     pts = np.stack([X, Y], axis=-1).reshape(-1, 2)
     w = (np.outer(wq, wq) / 4).ravel()
-    n, nu, Mom = _sums(pts, result, T_wall, 64)
+    n, nu, Mom = _sums(pts, result, 64)
     Q = n_q * n_q
     avg = lambda a: np.einsum("cq...,q->c...", a.reshape(nx * ny, Q, *a.shape[1:]), w)
     out = _derive(avg(n), avg(nu), avg(Mom))

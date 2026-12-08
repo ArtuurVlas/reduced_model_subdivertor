@@ -186,3 +186,34 @@ def test_boundary_point_equals_point_just_inside_with_strong_drift():
 def test_points_outside_box_raise():
     with pytest.raises(ValueError, match="outside"):
         moments(np.array([[0.25, 0.25], [0.6, 0.25]]), run_model(0.05))
+
+
+def test_moments_use_result_T_wall():
+    r = run_model(0.05, 0.3, DRIFT, T_wall=600.0)
+    m = moments(INSIDE, r)
+    wn = wall_moments(INSIDE, r["panels"], r["J"], 600.0)[0]
+    gn = gate_moments(INSIDE, r["panels"], r["gates"])[0]
+    np.testing.assert_allclose(m["n"], wn + gn, rtol=1e-12)
+
+
+def test_uniform_maxwellian_at_600K():
+    # no pump, gates at rest at T_wall: a uniform Maxwellian at 600 K everywhere (item 6, check 2)
+    g = {"n": 1e19, "T": 600.0, "V": np.zeros(3)}
+    gates = {"gate1": [g], "gate2": [dict(g)]}
+    r = run_model(0.02, 0.0, gates, T_wall=600.0)
+    m = moments(INSIDE, r)
+    assert np.allclose(m["n"], 1e19, rtol=1e-6, atol=0)
+    assert np.allclose(m["T"], 600.0, rtol=1e-8, atol=0)
+    assert np.allclose(cell_average(r, nx=2, ny=2)["T"], 600.0, rtol=1e-6, atol=0)
+    mesh = moments_on_mesh(run_model(0.05, 0.0, gates, T_wall=600.0))
+    assert np.allclose(mesh["T"], 600.0, rtol=1e-6, atol=0)
+
+
+def test_old_T_wall_arguments_fail_loudly():
+    r = run_model(0.05)
+    with pytest.raises(TypeError):
+        moments(INSIDE, r, 600.0)
+    with pytest.raises(TypeError):
+        moments_on_mesh(r, 600.0)
+    with pytest.raises(TypeError):
+        cell_average(r, 4, 4, 4, 600.0)
