@@ -1,7 +1,7 @@
 """Run the deterministic model and show the results.
 
 Usage:  python show_results.py [--mesh 0.01] [--zeta 0.3] [--n 1e19] [--T 300]
-                               [--V 600 -600 300] [--save results.png]
+                               [--V 600 -600 300] [--T_wall 300] [--save results.png]
 The same gate Maxwellian (n [m^-3], T [K], drift V [m/s]) is used at both gates.
 Prints the pumped and leaving fractions. Plots the arriving flux Phi and the emitted
 flux J [m^-2 s^-1]: left, drawn on the box outline (colour = flux); right, one plot
@@ -118,6 +118,7 @@ def case_parser(description=None):
     ap.add_argument("--n", type=float, default=1e19, help="gate density [m^-3]")
     ap.add_argument("--T", type=float, default=300.0, help="gate temperature [K]")
     ap.add_argument("--V", type=float, nargs=3, default=[0.0, 0.0, 0.0], help="gate drift [m/s]")
+    ap.add_argument("--T_wall", type=float, default=300.0, help="wall and pump temperature [K]")
     ap.add_argument("--save", help="save the figure to this file instead of showing it")
     return ap
 
@@ -129,13 +130,14 @@ def gates_from_args(a):
 
 
 def describe_case(a, n_panels):
-    return (f"panels: {n_panels}, mesh {a.mesh} m, zeta {a.zeta}, gate n {a.n:g} m^-3, "
+    return (f"panels: {n_panels}, mesh {a.mesh} m, zeta {a.zeta}, T_wall {a.T_wall:g} K, "
+            f"gate n {a.n:g} m^-3, "
             f"T {a.T:g} K, V {a.V} m/s")
 
 
 if __name__ == "__main__":
     a = case_parser().parse_args()
-    r = run_model(a.mesh, a.zeta, gates_from_args(a))
+    r = run_model(a.mesh, a.zeta, gates_from_args(a), T_wall=a.T_wall)
 
     total = sum(r["inflow"].values())
     print(describe_case(a, len(r["J"])))

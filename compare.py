@@ -1,7 +1,7 @@
 """Deterministic radiosity model vs test-particle Monte Carlo, side by side.
 
 Usage:  python compare.py [--mesh 0.01] [--zeta 0.3] [--n 1e19] [--T 300]
-                          [--V 600 -600 300] [--particles 200000] [--seed 12345]
+                          [--V 600 -600 300] [--T_wall 300] [--particles 200000] [--seed 12345]
                           [--moments [--cells 10]] [--save compare.png]
 Same options as show_results.py, plus the number of MC particles and the seed.
 Default: prints pumped and gate fractions (deterministic, MC +- 1 sigma, difference in
@@ -18,23 +18,27 @@ from radiosity.solver import run_model
 from show_results import case_parser, describe_case, gates_from_args, plot_results
 
 
-def compare_case(mesh_size, zeta_pump, gates, n_particles, seed):
-    """Run both models on the same panels. Returns (det, mc): the run_model and
-    run_tpmc result dicts (rates per metre depth [s^-1 m^-1])."""
-    det = run_model(mesh_size, zeta_pump, gates)
-    mc = run_tpmc(det["panels"], zeta_pump, gates, n_particles=n_particles, seed=seed)
+def compare_case(mesh_size, zeta_pump, gates, n_particles, seed, T_wall=300.0):
+    """Run both models on the same panels, both at wall temperature T_wall [K].
+    Returns (det, mc): the run_model and run_tpmc result dicts (rates per metre depth
+    [s^-1 m^-1])."""
+    det = run_model(mesh_size, zeta_pump, gates, T_wall=T_wall)
+    mc = run_tpmc(det["panels"], zeta_pump, gates, n_particles=n_particles, seed=seed,
+                  T_wall=T_wall)
     return det, mc
 
 
-def compare_moments(mesh_size, zeta_pump, gates, n_particles, seed, nx=10, ny=10):
-    """Gas state per cell of an nx x ny grid from both models on the same panels.
+def compare_moments(mesh_size, zeta_pump, gates, n_particles, seed, nx=10, ny=10,
+                    T_wall=300.0):
+    """Gas state per cell of an nx x ny grid from both models on the same panels, both
+    at wall temperature T_wall [K].
 
     Returns (det_cells, mc_cells): the cell_average dict and run_tpmc's "cells" dict
     (n [m^-3], u [m/s], T [K], p [Pa]; MC values with "_err" batch errors).
     """
-    det = run_model(mesh_size, zeta_pump, gates)
+    det = run_model(mesh_size, zeta_pump, gates, T_wall=T_wall)
     mc = run_tpmc(det["panels"], zeta_pump, gates, n_particles=n_particles, seed=seed,
-                  grid=(nx, ny))
+                  T_wall=T_wall, grid=(nx, ny))
     return cell_average(det, nx, ny), mc["cells"]
 
 
@@ -100,8 +104,8 @@ def main():
 
     if a.moments:
         det, mc = compare_moments(a.mesh, a.zeta, gates_from_args(a), a.particles, a.seed,
-                                  a.cells, a.cells)
-        print(f"mesh {a.mesh} m, zeta {a.zeta}, gate n {a.n:g} m^-3, T {a.T:g} K, V {a.V} m/s, "
+                                  a.cells, a.cells, T_wall=a.T_wall)
+        print(f"mesh {a.mesh} m, zeta {a.zeta}, T_wall {a.T_wall:g} K, gate n {a.n:g} m^-3, T {a.T:g} K, V {a.V} m/s, "
               f"MC particles {a.particles}, seed {a.seed}, {a.cells} x {a.cells} cells")
         print_moment_comparison(det, mc)
         fig = plot_moment_comparison(det, mc)
@@ -111,7 +115,8 @@ def main():
             plt.show()
         return
 
-    det, mc = compare_case(a.mesh, a.zeta, gates_from_args(a), a.particles, a.seed)
+    det, mc = compare_case(a.mesh, a.zeta, gates_from_args(a), a.particles, a.seed,
+                           T_wall=a.T_wall)
     print(describe_case(a, len(det["J"])) + f", MC particles {a.particles}, seed {a.seed}")
     print_comparison(det, mc)
 

@@ -34,3 +34,22 @@ def test_compare_case_uses_same_panels():
     assert mc["arriving"].shape == det["arriving"].shape
     for g in ("gate1", "gate2"):
         assert mc["inflow"][g] == pytest.approx(det["inflow"][g], rel=1e-12)
+
+
+def test_case_parser_T_wall():
+    from show_results import case_parser
+    assert case_parser().parse_args([]).T_wall == 300.0
+    assert case_parser().parse_args(["--T_wall", "450"]).T_wall == 450.0
+
+
+def test_compare_passes_T_wall(monkeypatch):
+    import compare
+    seen = {}
+    real = compare.run_tpmc
+
+    def spy(*args, **kw):
+        seen.update(kw)
+        return real(*args, **kw)
+    monkeypatch.setattr(compare, "run_tpmc", spy)
+    det, _ = compare.compare_moments(0.05, 0.3, None, 200, 1, nx=2, ny=2, T_wall=450.0)
+    assert seen["T_wall"] == 450.0

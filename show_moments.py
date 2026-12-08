@@ -1,7 +1,7 @@
 """Run the deterministic model and map the gas state inside the box.
 
 Usage:  python show_moments.py [--mesh 0.01] [--zeta 0.3] [--n 1e19] [--T 300]
-                               [--V 600 -600 300] [--save moments.png]
+                               [--V 600 -600 300] [--T_wall 300] [--save moments.png]
 Same options as show_results.py. Prints n, u, T, p at the box centre and draws four
 maps on the interior mesh: density n [m^-3], pressure p = n k T [Pa], kinetic
 temperature T [K] (colours centred on the wall temperature) and flow speed |u|
@@ -69,7 +69,7 @@ def plot_moments(r, m, n_arrows=10):
 
 if __name__ == "__main__":
     a = case_parser(__doc__.splitlines()[0]).parse_args()
-    r = run_model(a.mesh, a.zeta, gates_from_args(a))
+    r = run_model(a.mesh, a.zeta, gates_from_args(a), T_wall=a.T_wall)
     m = moments_on_mesh(r)
     centre = moments(np.array([[0.25, 0.25]]), r)
     print(describe_case(a, len(r["J"])) + f", mesh nodes {len(m['nodes'])}")
