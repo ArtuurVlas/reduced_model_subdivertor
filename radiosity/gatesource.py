@@ -22,11 +22,11 @@ def _beta(comp):
 
 
 def G_alpha(alpha, comp, normal, tangent):
-    """Speed-integrated in-plane distribution G(alpha) [m^-2 s^-1 rad^-1] (item 2).
+    """Angular particle flux G(alpha) [m^-2 s^-1 rad^-1].
 
     G(alpha) = int_0^inf w^2 g(w e) dw for the in-plane Maxwellian g of one component;
     cos(alpha) G(alpha) dalpha is the rate per gate length and depth into dalpha.
-    V_z drops out (item 1).
+    V_z drops out .
     """
     beta = _beta(comp)
     U = np.asarray(comp["V"], dtype=float)[:2]
@@ -41,7 +41,7 @@ def G_alpha(alpha, comp, normal, tangent):
 
 
 def inflow_per_length(comp, normal):
-    """Inflow per unit gate length and depth, gamma [m^-2 s^-1] (item 3).
+    """Inflow per unit gate length and depth, gamma [m^-2 s^-1].
 
     gamma = n [ exp(-beta U_n^2) / (2 sqrt(pi beta)) + (U_n / 2) erfc(-sqrt(beta) U_n) ],
     U_n = in-plane drift along the inward normal. Equals n vbar / 4 for zero drift.
@@ -53,7 +53,7 @@ def inflow_per_length(comp, normal):
 
 
 def emission_cdf(components, normal, tangent, n_alpha=4001):
-    """Cumulative angular emission law H(alpha) [-] of a gate (item 4).
+    """Cumulative angular emission distribution H(alpha) [-] of a gate (item 4).
 
     Returns (alpha, H): alpha uniform on [-pi/2, pi/2] [rad]; H(alpha) = fraction of the
     gate's inflow leaving at angles below alpha. Sum over components. H is normalised by

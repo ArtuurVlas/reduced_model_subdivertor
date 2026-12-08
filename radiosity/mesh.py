@@ -81,7 +81,7 @@ def _mesh_box(mesh_size, width, height, gate1, gate2, interior):
 
     gmsh.initialize()
     try:
-        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.option.setNumber("General.Terminal", 0)        # Suppress gmsh output to the terminal
         gmsh.model.add("box")
         pts = [gmsh.model.geo.addPoint(x, y, 0.0, mesh_size) for x, y in corners]
         lines = [gmsh.model.geo.addLine(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]

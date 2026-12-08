@@ -1,28 +1,19 @@
-"""Run the model as described by one input file.
+"""Run the model as described by the input file.
 
 Usage:  python run.py [case.toml]
-Reads the input file (default: case.toml next to this script): which outputs to make
-(0/1 switches), mesh size, pump zeta, wall temperature, the Maxwellians at each gate and
-the Monte Carlo settings. Every key must be present; a missing, unknown or invalid key
-stops the run with a message naming it (e.g. "model.zeta").
-The model runs once and the Monte Carlo at most once; every switched-on output uses
-those results. Only existing functions of radiosity/, montecarlo/ and the show_*.py /
-compare.py scripts are called.
-With save = 1 nothing is shown; instead results/YYYY-MM-DD_HHMMSS/ (next to this script)
-gets a copy of the input file, every figure as <output>.png and summary.txt with
-everything printed.
+Reads the input file (default: case.toml) which outputs to make (0/1 switches)
 """
-import argparse
-import contextlib
-import io
-import math
-import sys
-import tomllib
-from datetime import datetime
-from pathlib import Path
+import argparse                         # read command line
+import contextlib                       # saves terminal output to separate file 
+import io                               # in-memory text file for terminal output
+import math                             # math.isfinite
+import sys                              # stops the run with a message naming the problem
+import tomllib                          # read input file
+from datetime import datetime           
+from pathlib import Path                # handles paths
 
-import matplotlib.pyplot as plt
-import numpy as np
+import matplotlib.pyplot as plt         # plotting
+import numpy as np                      # numpy arrays and math
 
 import show_moments
 from compare import plot_moment_comparison, print_comparison, print_moment_comparison

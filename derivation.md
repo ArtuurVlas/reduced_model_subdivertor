@@ -160,6 +160,35 @@ inward half (v . n > 0) enters.
                 = (n/pi) [ (a/2) e^{-beta U^2}
                            + (sqrt(pi beta)/2) (a^2 + 1/(2 beta)) e^{-beta (U^2 - a^2)} erfc(-sqrt(beta) a) ]
 
+   Derivation. e(alpha) is the 2D counterpart of Omega (one angle instead of two); w = |w| is
+   the in-plane speed sqrt(v_x^2 + v_y^2), not the 3D speed C. In polar coordinates
+   w = w e(alpha), d^2w = w dw dalpha and w . n_g = w cos(alpha), so the rate through ds with
+   velocity in d^2w is (w . n_g) g d^2w ds = ds dalpha cos(alpha) w^2 g(w e) dw; integrating
+   over w gives G. For fixed alpha, a = U . e is a constant (no w in it).
+
+   A. Complete the square: |w e - U|^2 = w^2 - 2 w a + U^2 = (w - a)^2 + (U^2 - a^2). The
+      factor without w comes out of the integral:
+
+          G = n (beta/pi) e^{-beta (U^2 - a^2)} I,     I = int_0^inf w^2 e^{-beta (w - a)^2} dw
+
+   B. Shift xi = w - a (only the integration variable changes; a stays a constant):
+
+          I = int_{-a}^inf (xi + a)^2 e^{-beta xi^2} dxi = I_2 + 2 a I_1 + a^2 I_0,
+          I_k = int_{-a}^inf xi^k e^{-beta xi^2} dxi
+
+   C. I_0 = (sqrt(pi) / (2 sqrt(beta))) erfc(-sqrt(beta) a)        (t = sqrt(beta) xi)
+      I_1 = e^{-beta a^2} / (2 beta)                                 (d/dxi e^{-beta xi^2} = -2 beta xi e^{-beta xi^2})
+      I_2 = -a e^{-beta a^2} / (2 beta) + I_0 / (2 beta)            (by parts: f = xi, dg = xi e^{-beta xi^2} dxi,
+                                                                     g = -e^{-beta xi^2}/(2 beta); boundary term
+                                                                     is 0 at infinity, +a e^{-beta a^2}/(2 beta) at -a)
+
+   D. I = a e^{-beta a^2} / (2 beta) + (a^2 + 1/(2 beta)) I_0
+
+   E. Multiply by n (beta/pi) e^{-beta (U^2 - a^2)}: the first term gives (n/pi)(a/2) e^{-beta U^2}
+      (the a^2 exponents cancel), the second (n/pi)(sqrt(pi beta)/2)(a^2 + 1/(2 beta))
+      e^{-beta (U^2 - a^2)} erfc(-sqrt(beta) a). Each step checked numerically (stop 3a walkthrough,
+      gate 1 at alpha = -0.5 rad: I_0, I_1, I_2, I and G agree with quadrature to 10 digits).
+
 3. Inflow per unit gate length (U_n = U . n_g):
 
        gamma = int cos(alpha) G(alpha) dalpha
@@ -168,7 +197,7 @@ inward half (v . n > 0) enters.
    For U = 0: G = n / (4 sqrt(pi beta)) is constant (cosine law) and gamma = n vbar / 4.
    Both formulas checked numerically against brute-force integration (1e-10).
 
-4. "Adapted view factor". Cumulative angular emission law of a gate (sum over components):
+4. "Adapted view factor". Cumulative angular emission distribution of a gate (sum over components):
 
        H(alpha) = sum_k int_{-pi/2}^{alpha} cos(a') G_k(a') da' / sum_k gamma_k
 
@@ -184,6 +213,35 @@ inward half (v . n > 0) enters.
 
    Total gate flux times the ordinary view factor is exact only without in-plane drift: a
    sideways drift at speed ratio 0.3 already splits the flux 66/34 instead of 50/50.
+
+   Names (particle-transport terms; radiometry counterpart in brackets):
+
+       G(alpha)            angular particle flux [m^-2 s^-1 rad^-1]   (radiance; constant = diffuse)
+       cos(alpha) G(alpha) angular current through the gate            (intensity per unit length)
+       gamma               inward partial current, all angles [m^-2 s^-1]
+       cos(alpha) G/gamma  angular emission probability density [rad^-1]
+       H(alpha)            cumulative angular emission distribution (CDF of the emission angle) [-]
+       Gamma_g             gate inflow rate per metre depth [s^-1 m^-1]
+
+   Why H. From one gate point s, gas flies in straight lines; in the convex box every
+   direction between alpha_1(s) (towards p0 of panel i) and alpha_2(s) (towards p1) hits
+   panel i first, and no other direction does. The fraction of the gas from s landing on
+   panel i is the window integral
+
+       int_{alpha_1}^{alpha_2} cos G dalpha / gamma = H(alpha_2) - H(alpha_1)
+
+   (both integrals start at -pi/2; |.| because alpha_2 < alpha_1 depending on orientation).
+   H is a point-source result: the window moves with s, so Ftilde is the INTEGRAL of the
+   window fraction over the gate, not one point times L_g. Only the amount emitted
+   (gamma per metre) is the same along the gate, hence Gamma_g = L_g gamma. Ignoring this
+   is badly wrong next to the gate's ends (gate 1 to the left-wall panel at its corner:
+   midpoint only 0.0037, integral 0.0284). The code uses 16 Gauss points per gate panel;
+   converged from 8 on; without drift Ftilde matches crossed-string to 2.6e-8 (floor set
+   by linear interpolation in the 4001-point H table).
+   Cosine law: |H(alpha_2) - H(alpha_1)| = |sin alpha_2 - sin alpha_1| / 2, and along the
+   emitting panel d|q - s|/ds = -sin(alpha_q), so the s-integral reduces to distances: the
+   crossed-string rule is Ftilde for H = (1 + sin alpha)/2. With drift there is no such
+   reduction, so the s-integral is done numerically.
 - Density/moments in 2D: see "Moments in 2D" below (Araki's 3D density formula does not
   carry over directly).
 

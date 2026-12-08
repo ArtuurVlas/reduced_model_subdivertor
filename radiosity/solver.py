@@ -1,4 +1,4 @@
-"""Radiosity solve for the 2D free-molecular box (derivation.md, Steps 5-7).
+"""Radiosity solve for the 2D free-molecular box.
 
 All rates are per metre of depth [s^-1 m^-1]; fluxes per unit area [m^-2 s^-1].
 """
@@ -43,7 +43,7 @@ def run_model(mesh_size=0.01, zeta_pump=0.3, gates=None):
     zeta = panel_zeta(panels, zeta_pump)
     N = solve_radiosity(F, Y, zeta)
 
-    # Arriving rate per panel: re-emitted gas from all panels + direct gate gas (Step 6)
+    # Arriving rate per panel: re-emitted gas from all panels + direct gate gas
     A = F.T @ N + Y
     L = panels["length"]
     pump = panels["label"] == "pump"

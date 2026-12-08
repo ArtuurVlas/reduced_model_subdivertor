@@ -88,7 +88,7 @@ def wall_moments(points, panels, J, T_wall):
 
 
 def gate_moments(points, panels, gates, n_gauss=64):
-    """Contribution of the gates (item 4): Gauss-Legendre over the directions under which
+    """Contribution of the gates: Gauss-Legendre over the directions under which
     each gate is seen from each point, summed over its Maxwellian components.
 
     points (M, 2) [m]; gates: dict label -> list of components. Returns (n, nu, Mom).
