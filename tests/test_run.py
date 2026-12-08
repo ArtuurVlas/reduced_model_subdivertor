@@ -226,7 +226,7 @@ def test_T_wall_passed_through(tmp_path):
     case = _case(tmp_path, ("moments",), edits=[("T_wall = 300.0", "T_wall = 600.0")])
     out = run_case(case)
     np.testing.assert_allclose(out["moments"]["T"], moments_on_mesh(out["det"])["T"], rtol=1e-12)
-    assert out["det"]["T_wall"] == 600.0
+    assert out["det"]["T_wall"] == {s: 600.0 for s in ("pump", "right", "top", "left")}
 
 
 def test_moments_figure_centred_on_T_wall(tmp_path):
@@ -235,7 +235,7 @@ def test_moments_figure_centred_on_T_wall(tmp_path):
     out = run_case(case)
     norms = [c.norm for ax in out["figures"]["moments"].axes for c in ax.collections
              if isinstance(c.norm, TwoSlopeNorm)]
-    assert norms and all(nm.vcenter == 600.0 for nm in norms)   # contour (+ its colour bar)
+    assert norms and all(nm.vcenter == pytest.approx(600.0, rel=1e-12) for nm in norms)
     assert not hasattr(show_moments, "T_WALL")
 
 

@@ -217,3 +217,33 @@ def test_old_T_wall_arguments_fail_loudly():
         moments_on_mesh(r, 600.0)
     with pytest.raises(TypeError):
         cell_average(r, 4, 4, 4, 600.0)
+
+
+# ---- wall temperature per segment ---------------------------------------------
+
+MIXED = {"pump": 77.0, "right": 450.0, "top": 300.0, "left": 300.0}
+
+
+def test_wall_moments_per_panel():
+    r = run_model(0.05)
+    p, J = r["panels"], r["J"]
+    right = p["segment"] == "right"
+    T_panel = np.where(right, 600.0, 300.0)
+    whole = wall_moments(INSIDE, p, J, T_panel)
+    parts = [a + b for a, b in zip(wall_moments(INSIDE, p, J * right, 600.0),
+                                   wall_moments(INSIDE, p, J * ~right, 300.0))]
+    for w, s in zip(whole, parts):
+        np.testing.assert_allclose(w, s, rtol=1e-12, atol=1e-12 * np.abs(s).max())
+
+
+def test_uniform_table_equals_number():
+    a = moments_on_mesh(run_model(0.05, T_wall=450.0))
+    b = moments_on_mesh(run_model(0.05, T_wall={s: 450.0 for s in MIXED}))
+    for key in ("n", "u", "T", "p"):
+        assert np.array_equal(a[key], b[key]), key
+
+
+def test_mixed_walls_finite():
+    m = moments_on_mesh(run_model(0.05, T_wall=MIXED))
+    for key in ("n", "T", "p"):
+        assert np.all(np.isfinite(m[key])), key

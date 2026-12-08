@@ -2,7 +2,8 @@
 
 Implements derivation.md, "Moments in 2D" (items 1-7). Every source is a Maxwellian
 restricted to the directions leaving the boundary: gate components (drifting) and wall /
-pump panels (at rest at the run_model result's T_wall, density n_w = 2 sqrt(pi beta) J).
+pump panels (at rest at their panel's temperature from the run_model result, density
+n_w = 2 sqrt(pi beta) J).
 A moment at a point x is an integral over the in-plane direction of motion e_phi of
 closed-form speed integrals.
 
@@ -64,26 +65,28 @@ def _is_gate(panels):
 def wall_moments(points, panels, J, T_wall):
     """Contribution of all wall and pump panels (item 3), closed form per panel.
 
-    points (M, 2) [m]; J (N,) emitted flux per panel [m^-2 s^-1] (gate panels ignored);
-    T_wall [K]. Returns (n (M,), nu (M, 3), Mom (M, 3, 3)).
+    points (M, 2) [m]; J (N,) emitted flux per panel [m^-2 s^-1]; T_wall [K]: one value
+    or (N,) per panel (beta_i per panel; gate panels ignored).
+    Returns (n (M,), nu (M, 3), Mom (M, 3, 3)).
     """
     w = ~_is_gate(panels)
     Jw = np.asarray(J, dtype=float)[w]
-    beta = M_D2 / (2 * K_B * T_wall)
+    T = np.broadcast_to(np.asarray(T_wall, dtype=float), w.shape)[w]
+    beta = M_D2 / (2 * K_B * T)
     f1, f2 = _angle_range(points, panels["p0"][w], panels["p1"][w])
     theta = f2 - f1                                  # angle each panel subtends at x
     s2 = np.sin(2 * f2) - np.sin(2 * f1)
 
-    n = np.sqrt(beta / np.pi) * (theta @ Jw)
+    n = (np.sqrt(beta / np.pi) * theta) @ Jw
     nu = np.zeros((len(points), 3))
     nu[:, 0] = 0.5 * (np.sin(f2) - np.sin(f1)) @ Jw
     nu[:, 1] = 0.5 * (np.cos(f1) - np.cos(f2)) @ Jw
     c = M_D2 / np.sqrt(np.pi * beta)
     Mom = np.zeros((len(points), 3, 3))
-    Mom[:, 0, 0] = c * (theta / 2 + s2 / 4) @ Jw
-    Mom[:, 1, 1] = c * (theta / 2 - s2 / 4) @ Jw
-    Mom[:, 0, 1] = Mom[:, 1, 0] = c * (np.cos(2 * f1) - np.cos(2 * f2)) / 4 @ Jw
-    Mom[:, 2, 2] = 0.5 * c * (theta @ Jw)
+    Mom[:, 0, 0] = (c * (theta / 2 + s2 / 4)) @ Jw
+    Mom[:, 1, 1] = (c * (theta / 2 - s2 / 4)) @ Jw
+    Mom[:, 0, 1] = Mom[:, 1, 0] = (c * (np.cos(2 * f1) - np.cos(2 * f2)) / 4) @ Jw
+    Mom[:, 2, 2] = (0.5 * c * theta) @ Jw
     return n, nu, Mom
 
 
@@ -120,8 +123,8 @@ def gate_moments(points, panels, gates, n_gauss=64):
 
 
 def _sums(points, result, n_gauss):
-    """n, n u and M at points: wall/pump panels (at result["T_wall"]) plus gates."""
-    wn, wnu, wM = wall_moments(points, result["panels"], result["J"], result["T_wall"])
+    """n, n u and M at points: wall/pump panels (at result["T_panel"]) plus gates."""
+    wn, wnu, wM = wall_moments(points, result["panels"], result["J"], result["T_panel"])
     gn, gnu, gM = gate_moments(points, result["panels"], result["gates"], n_gauss)
     return wn + gn, wnu + gnu, wM + gM
 
@@ -154,7 +157,7 @@ def _inside(points, panels, tol=1e-12, nudge=1e-9):
 
 def moments(points, result, *, n_gauss=64):
     """Moments at points (M, 2) [m] inside the box (boundary included, as the limit
-    from inside) from a run_model result (uses panels, J, gates, T_wall).
+    from inside) from a run_model result (uses panels, J, gates, T_panel).
 
     Returns a dict: n [m^-3], nu [m^-2 s^-1] (M, 3), u [m/s] (M, 3), M and P [Pa]
     (M, 3, 3), T [K] (kinetic temperature tr(P)/(3 n k)), p = n k T [Pa].

@@ -93,9 +93,15 @@ def test_run_model_returns_gates_and_mesh_size():
     assert r["mesh_size"] == 0.05
 
 
+WALLS = ("pump", "right", "top", "left")
+MIXED = {"pump": 77.0, "right": 450.0, "top": 300.0, "left": 300.0}
+
+
 def test_run_model_stores_T_wall():
-    assert run_model(0.05)["T_wall"] == 300.0
-    assert run_model(0.05, 0.3, T_wall=450.0)["T_wall"] == 450.0
+    assert run_model(0.05)["T_wall"] == {s: 300.0 for s in WALLS}
+    r = run_model(0.05, 0.3, T_wall=450.0)
+    assert r["T_wall"] == {s: 450.0 for s in WALLS}
+    assert r["T_panel"].shape == r["J"].shape
 
 
 @pytest.mark.parametrize("T", [0.0, -1.0, float("nan"), float("inf")])
@@ -104,8 +110,10 @@ def test_run_model_rejects_bad_T_wall(T):
         run_model(0.05, 0.3, T_wall=T)
 
 
-def test_T_wall_leaves_fluxes_unchanged():
-    a, b = run_model(0.05, 0.3, DRIFT, T_wall=300.0), run_model(0.05, 0.3, DRIFT, T_wall=600.0)
+@pytest.mark.parametrize("T_wall", [600.0, MIXED], ids=["600K", "mixed"])
+def test_T_wall_leaves_fluxes_unchanged(T_wall):
+    a, b = run_model(0.05, 0.3, DRIFT, T_wall=300.0), run_model(0.05, 0.3, DRIFT, T_wall=T_wall)
     for key in ("J", "Phi", "Y", "emitted", "arriving"):
         assert np.array_equal(a[key], b[key])
-    assert a["pumped_fraction"] == b["pumped_fraction"]
+    for key in ("pumped", "pumped_fraction", "leaving", "leaving_fraction"):
+        assert a[key] == b[key]

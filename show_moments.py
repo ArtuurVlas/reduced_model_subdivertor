@@ -4,7 +4,7 @@ Usage:  python show_moments.py [--mesh 0.01] [--zeta 0.3] [--n 1e19] [--T 300]
                                [--V 600 -600 300] [--T_wall 300] [--save moments.png]
 Same options as show_results.py. Prints n, u, T, p at the box centre and draws four
 maps on the interior mesh: density n [m^-3], pressure p = n k T [Pa], kinetic
-temperature T [K] (colours centred on the wall temperature) and flow speed |u|
+temperature T [K] (colours centred on the mean wall temperature) and flow speed |u|
 [m/s] with arrows for the in-plane flow direction.
 """
 import matplotlib.pyplot as plt
@@ -14,6 +14,7 @@ from matplotlib.tri import Triangulation
 
 from radiosity.moments import moments, moments_on_mesh
 from radiosity.solver import run_model
+from radiosity.walls import mean_wall_temperature
 from show_results import case_parser, describe_case, gates_from_args
 
 
@@ -50,8 +51,8 @@ def plot_moments(r, m, n_arrows=10):
             (axes[1, 1], speed, "in-plane flow speed  $|u|$ [m/s]", "Purples", None)]
     for ax, val, title, cmap, _ in maps:
         norm = None
-        if cmap == "RdBu_r":                 # centred on the wall temperature
-            t0 = r["T_wall"]
+        if cmap == "RdBu_r":                 # centred on the mean wall temperature
+            t0 = mean_wall_temperature(r["panels"], r["T_panel"])
             span = max(np.abs(val - t0).max(), 1e-3)
             norm = TwoSlopeNorm(t0, t0 - span, t0 + span)
         cs = ax.tricontourf(tri, val, levels=20, cmap=cmap, norm=norm)
