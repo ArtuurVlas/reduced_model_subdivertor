@@ -11,7 +11,8 @@ save = 0              # 1 = write everything to a new results folder
 [model]
 mesh_size = 0.01      # [m], gmsh rebuilds the mesh on every run
 zeta = 0.21            # pump capture probability [-]
-T_wall = 300.0        # [K], one temperature for all walls and the pump
+T_wall = 300.0        # [K], all walls and the pump; or one per wall segment:
+                      # T_wall = { pump = 77.0, right = 300.0, top = 300.0, left = 300.0 }
 
 [gate1]               # one line per Maxwellian; empty list = open gate, no inflow
 maxwellians = [

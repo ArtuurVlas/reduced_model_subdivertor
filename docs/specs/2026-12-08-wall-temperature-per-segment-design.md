@@ -1,6 +1,7 @@
 # Wall temperature per segment — design
 
-Status: proposed 2026-12-08 (user's note 3).
+Status: proposed 2026-12-08 (user's note 3); implemented 2026-12-08
+(docs/plans/2026-12-08-wall-temperature-per-segment.md).
 
 ## Why
 

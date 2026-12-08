@@ -395,3 +395,54 @@ def test_bad_file_no_traceback(tmp_path):
 def test_all_off_says_so(tmp_path, capsys):
     run_case(_case(tmp_path))
     assert "nothing switched on in [run]" in capsys.readouterr().out
+
+
+# ---- T_wall per segment ------------------------------------------------------
+
+TABLE = "T_wall = { pump = 77.0, right = 450.0, top = 300.0, left = 300.0 }"
+TABLE_DICT = {"pump": 77.0, "right": 450.0, "top": 300.0, "left": 300.0}
+
+
+def test_T_wall_table_loads(tmp_path):
+    assert _load(tmp_path, ("T_wall = 300.0", TABLE))["T_wall"] == TABLE_DICT
+
+
+@pytest.mark.parametrize("line, key", [
+    ("T_wall = { pump = 77.0, right = 450.0, top = 300.0 }", r"model\.T_wall\.left: missing"),
+    ("T_wall = { pump = 77.0, right = 450.0, top = 300.0, left = 300.0, gate1 = 300.0 }",
+     r"model\.T_wall\.gate1: unknown key"),
+    ("T_wall = { pump = 77.0, right = -1.0, top = 300.0, left = 300.0 }", r"model\.T_wall\.right: must be > 0"),
+    ("T_wall = { pump = 77.0, right = nan, top = 300.0, left = 300.0 }", r"model\.T_wall\.right"),
+    ('T_wall = { pump = 77.0, right = "hot", top = 300.0, left = 300.0 }', r"model\.T_wall\.right"),
+    ("T_wall = [300.0]", r"model\.T_wall: must be a number or a table"),
+], ids=["missing", "unknown", "negative", "nan", "text", "list"])
+def test_T_wall_table_errors(tmp_path, line, key):
+    _fails(tmp_path, key, ("T_wall = 300.0", line))
+
+
+def test_walls_match_box():
+    from radiosity.mesh import build_box_panels
+    from radiosity.walls import wall_segments
+    assert list(run.WALLS) == wall_segments(build_box_panels(0.05))
+
+
+def test_T_wall_table_runs(tmp_path, monkeypatch, capsys):
+    case = _case(tmp_path, ("moments", "compare_moments"),
+                 edits=[("T_wall = 300.0", TABLE),
+                        ("particles = 200000", "particles = 2000"), ("grid = 10", "grid = 4")])
+    calls = _count(monkeypatch, "run_tpmc")
+    out = run_case(case)
+    assert out["det"]["T_wall"] == TABLE_DICT and calls[0]["T_wall"] == TABLE_DICT
+    assert "T_wall pump 77 K, right 450 K, top 300 K, left 300 K" in capsys.readouterr().out
+
+
+def test_moments_figure_centred_on_mean_wall_T(tmp_path):
+    from matplotlib.colors import TwoSlopeNorm
+    from radiosity.walls import mean_wall_temperature
+    out = run_case(_case(tmp_path, ("moments",), edits=[("T_wall = 300.0", TABLE)]))
+    det = out["det"]
+    norms = [c.norm for ax in out["figures"]["moments"].axes for c in ax.collections
+             if isinstance(c.norm, TwoSlopeNorm)]
+    expected = mean_wall_temperature(det["panels"], det["T_panel"])
+    assert expected != pytest.approx(300.0)
+    assert norms and all(nm.vcenter == pytest.approx(expected, rel=1e-12) for nm in norms)

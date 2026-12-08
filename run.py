@@ -29,9 +29,10 @@ OUTPUTS = ("mesh", "results", "moments", "compare", "compare_moments")   # made 
 SWITCHES = OUTPUTS + ("save",)
 CENTRE = np.array([[0.25, 0.25]])                                       # box centre [m]
 GATES = ("gate1", "gate2")
+WALLS = ("pump", "right", "top", "left")             # wall segments of the box
 SCHEMA = {  # section: {key: kind}
     "run": {k: "switch" for k in SWITCHES},
-    "model": {"mesh_size": "float", "zeta": "float", "T_wall": "float"},
+    "model": {"mesh_size": "float", "zeta": "float", "T_wall": "temperature"},
     **{g: {"maxwellians": "list"} for g in GATES},
     "montecarlo": {"particles": "int", "seed": "int", "grid": "int"},
 }
@@ -68,6 +69,17 @@ def _check_value(name, kind, v, errors):
         if _is_float(v) and math.isfinite(v):
             return float(v)
         errors.append(f"{name}: must be a finite number, got {v!r}")
+    elif kind == "temperature":                       # one number, or a table per wall
+        if _is_float(v):
+            return _check_value(name, "float", v, errors)
+        if isinstance(v, dict):
+            problems = []
+            _check_keys(name, v, WALLS, problems)
+            T = {s: _check_value(f"{name}.{s}", "float", v[s], problems) for s in WALLS if s in v}
+            errors.extend(problems)
+            return None if problems else T
+        errors.append(f"{name}: must be a number or a table "
+                      f"{{ {' = .., '.join(WALLS)} = .. }} [K], got {v!r}")
     elif kind == "int":
         if _is_int(v):
             return v
@@ -105,7 +117,8 @@ def _maxwellian(name, m, errors):
 def load_case(path):
     """Read and check an input file; returns the case dict.
 
-    Keys: "run" (switch name -> 0/1), "mesh_size" [m], "zeta" [-], "T_wall" [K],
+    Keys: "run" (switch name -> 0/1), "mesh_size" [m], "zeta" [-], "T_wall" [K] (float,
+    or dict over WALLS),
     "gates" (label -> list of {"n" [m^-3], "T" [K], "V" (3,) [m/s]}, the input of
     run_model and run_tpmc), "particles", "seed", "grid" (int), "path" (the file read).
     Raises CaseError (a ValueError) listing every problem, each named as section.key.
@@ -132,13 +145,18 @@ def load_case(path):
 
     ranges = [("model", "mesh_size", lambda x: x > 0, "> 0"),
               ("model", "zeta", lambda x: 0 <= x <= 1, "between 0 and 1"),
-              ("model", "T_wall", lambda x: x > 0, "> 0"),
               ("montecarlo", "particles", lambda x: x >= 20, ">= 20 (the Monte Carlo runs 20 batches)"),
               ("montecarlo", "grid", lambda x: x > 0, "> 0")]
     for section, key, ok, text in ranges:
         x = val.get((section, key))
         if x is not None and not ok(x):
             errors.append(f"{section}.{key}: must be {text}, got {x}")
+
+    T_wall = val.get(("model", "T_wall"))
+    temps = T_wall if isinstance(T_wall, dict) else {} if T_wall is None else {"": T_wall}
+    for s, t in temps.items():
+        if t <= 0:
+            errors.append(f"model.T_wall{'.' + s if s else ''}: must be > 0, got {t}")
 
     gates = {}
     for g in GATES:
@@ -160,7 +178,9 @@ def load_case(path):
 
 def describe(case):
     """Header text of a run: model inputs, each gate's Maxwellians, MC settings if used."""
-    lines = [f"mesh {case['mesh_size']:g} m, zeta {case['zeta']:g}, T_wall {case['T_wall']:g} K"]
+    T = case["T_wall"]
+    T_text = ", ".join(f"{s} {t:g} K" for s, t in T.items()) if isinstance(T, dict) else f"{T:g} K"
+    lines = [f"mesh {case['mesh_size']:g} m, zeta {case['zeta']:g}, T_wall {T_text}"]
     for g, comps in case["gates"].items():
         if not comps:
             lines.append(f"{g}: no inflow (open gate)")
