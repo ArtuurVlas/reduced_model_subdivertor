@@ -1,0 +1,35 @@
+title = "box"
+unit = "m"
+probe = [0.25, 0.25]
+
+# The 0.5 m x 0.5 m box. Closed boundary, counter-clockwise (gas on the left). A segment
+# starts at its first point and runs through its points to the first point of the next.
+[[segment]]
+name = "pump"
+role = "pump"
+points = [[0.0, 0.0]]
+
+[[segment]]
+name = "right"
+role = "wall"
+points = [[0.5, 0.0]]
+
+[[segment]]
+name = "gate2"
+role = "gate"
+points = [[0.5, 0.5]]
+
+[[segment]]
+name = "top"
+role = "wall"
+points = [[0.35, 0.5]]
+
+[[segment]]
+name = "gate1"
+role = "gate"
+points = [[0.15, 0.5]]
+
+[[segment]]
+name = "left"
+role = "wall"
+points = [[0.0, 0.5]]

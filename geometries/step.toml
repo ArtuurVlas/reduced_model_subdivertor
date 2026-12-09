@@ -1,0 +1,30 @@
+title = "step: an L with one inward corner at (0.2, 0.2), test shape"
+unit = "m"
+probe = [0.1, 0.1]
+
+# Closed boundary, counter-clockwise (gas on the left). A segment starts at its first
+# point and runs through its points to the first point of the next segment.
+[[segment]]
+name = "pump"
+role = "pump"
+points = [[0.0, 0.0]]
+
+[[segment]]
+name = "gate1"
+role = "gate"
+points = [[0.4, 0.0]]
+
+[[segment]]
+name = "step"
+role = "wall"
+points = [[0.4, 0.2], [0.2, 0.2]]
+
+[[segment]]
+name = "gate2"
+role = "gate"
+points = [[0.2, 0.4]]
+
+[[segment]]
+name = "left"
+role = "wall"
+points = [[0.0, 0.4]]
