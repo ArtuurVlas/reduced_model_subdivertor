@@ -143,3 +143,35 @@ def test_segment_names_do_not_depend_on_mesh():
 def test_panels_from_segments_default_segment():
     p = panels_from_segments(np.array([[0.0, 0.0]]), np.array([[0.3, 0.0]]), ["pump"])
     assert p["segment"].tolist() == ["pump"]
+
+
+# ---- any polygon geometry ----------------------------------------------------
+
+from pathlib import Path
+
+from radiosity.geometry import load_geometry
+from radiosity.mesh import build_mesh, build_panels
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_step_panels_chain_ccw():
+    p = build_panels(load_geometry(ROOT / "geometries/step.toml"), 0.05)
+    assert np.allclose(np.roll(p["p0"], -1, axis=0), p["p1"], atol=1e-14)    # closed chain
+    assert p["length"].sum() == pytest.approx(1.6, abs=1e-12)
+    assert set(p["segment"]) == {"pump", "gate1", "step", "gate2", "left"}
+    assert p["label"][p["segment"] == "step"].tolist() == ["wall"] * 8
+    assert np.all(np.diff(p["s0"]) > 0) and p["s0"][0] == 0.0
+    assert np.array_equal(p["p0"][0], [0.0, 0.0])
+
+
+def test_jt60sa_mesh_area():
+    g = load_geometry(ROOT / "geometries/jt60sa_subdivertor.toml")
+    panels, nodes, tri, on_b = build_mesh(g, 0.02)
+    a, b, c = (nodes[tri[:, k]] for k in range(3))
+    u, v = b - a, c - a
+    area = 0.5 * np.abs(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]).sum()
+    assert area == pytest.approx(0.121, abs=1e-3)
+    assert np.allclose(np.roll(panels["p0"], -1, axis=0), panels["p1"], atol=1e-14)
+    assert set(panels["label"]) == {"wall", "pump", "gate1", "gate2"}
+    assert on_b.sum() == len(panels["length"])        # boundary nodes = panel end points
