@@ -29,6 +29,7 @@ HERE = Path(__file__).resolve().parent
 OUTPUTS = ("mesh", "results", "moments", "compare", "compare_moments")   # made in this order
 SWITCHES = OUTPUTS + ("save",)
 MAXWELLIAN = ("n", "T", "V")
+GATE_OPTIONAL = ("absorbance", "T_reflect")     # optional float keys of a gate section
 
 
 def _schema(geometry, with_geometry_key):
@@ -147,7 +148,8 @@ def load_case(path):
     "run" (switch name -> 0/1), "mesh_size" [m], "zeta" [-], "T_wall" [K] (float, or dict
     over the geometry's wall and pump segments),
     "gates" (label -> list of {"n" [m^-3], "T" [K], "V" (3,) [m/s]}, the input of
-    run_model and run_tpmc), "particles", "seed", "grid" (int), "path" (the file read).
+    run_model and run_tpmc), "absorbance" and "T_reflect" (gate -> float, only the gates
+    that give them), "particles", "seed", "grid" (int), "path" (the file read).
     Raises CaseError (a ValueError) listing every problem, each named as section.key.
     """
     path = Path(path)
@@ -159,6 +161,10 @@ def load_case(path):
 
     geometry = _geometry(raw, path)             # first: gates and walls depend on it
     schema = _schema(geometry, isinstance(raw.get("model"), dict) and "geometry" in raw["model"])
+    gate_names = segment_names(geometry, "gate")
+    for g in gate_names:                        # optional keys: checked only when present
+        if isinstance(raw.get(g), dict):
+            schema[g].update({k: "float" for k in GATE_OPTIONAL if k in raw[g]})
     walls = segment_names(geometry, "wall", "pump")
     errors = []
     _check_keys("", raw, schema, errors)
@@ -178,6 +184,9 @@ def load_case(path):
               ("model", "zeta", lambda x: 0 <= x <= 1, "between 0 and 1"),
               ("montecarlo", "particles", lambda x: x >= 20, ">= 20 (the Monte Carlo runs 20 batches)"),
               ("montecarlo", "grid", lambda x: x > 0, "> 0")]
+    for g in gate_names:
+        ranges += [(g, "absorbance", lambda x: 0 <= x <= 1, "between 0 and 1"),
+                   (g, "T_reflect", lambda x: x > 0, "> 0")]
     for section, key, ok, text in ranges:
         x = val.get((section, key))
         if x is not None and not ok(x):
@@ -195,6 +204,14 @@ def load_case(path):
         gates[g] = [_maxwellian(f"{g}.maxwellians[{i}]", m, errors) for i, m in enumerate(comps)]
     if not errors and not any(c["n"] > 0 for comps in gates.values() for c in comps):
         errors.append("gates: no inflow (no Maxwellian with n > 0 at any gate)")
+    absorbance, T_reflect = ({g: val[g, k] for g in gate_names if val.get((g, k)) is not None}
+                             for k in GATE_OPTIONAL)
+    for g, a in absorbance.items():
+        inflow = any(c is not None and c["n"] > 0 for c in gates[g])
+        if a < 1 and not inflow and g not in T_reflect:
+            errors.append(f"{g}: absorbance < 1 needs T_reflect (no inflow to take T from)")
+    if val.get(("model", "zeta")) == 0 and all(absorbance.get(g, 1.0) == 0 for g in gate_names):
+        errors.append("no sink: zeta = 0 and every gate has absorbance 0")
 
     if errors:
         raise CaseError(f"problems in {path}:\n  " + "\n  ".join(errors))
@@ -203,6 +220,7 @@ def load_case(path):
         "run": {k: val["run", k] for k in SWITCHES},
         "mesh_size": val["model", "mesh_size"], "zeta": val["model", "zeta"],
         "T_wall": val["model", "T_wall"], "gates": gates,
+        "absorbance": absorbance, "T_reflect": T_reflect,
         "particles": val["montecarlo", "particles"], "seed": val["montecarlo", "seed"],
         "grid": val["montecarlo", "grid"], "path": path,
     }
@@ -220,6 +238,10 @@ def describe(case):
             lines.append(f"{g}: no inflow (open gate)")
         for c in comps:
             lines.append(f"{g}: n {c['n']:g} m^-3, T {c['T']:g} K, V {c['V'].tolist()} m/s")
+        a = case["absorbance"].get(g, 1.0)
+        if a < 1:
+            T_r = case["T_reflect"].get(g)
+            lines.append(f"{g}: absorbance {a:g}" + ("" if T_r is None else f", re-emitted at {T_r:g} K"))
     on = case["run"]
     if on["compare"] or on["compare_moments"]:
         mc = f"Monte Carlo: {case['particles']} particles, seed {case['seed']}"
@@ -267,11 +289,16 @@ def run_case(case):
     grid = case["grid"]
     if on - {"mesh"}:
         out["det"] = det = run_model(case["mesh_size"], case["zeta"], case["gates"],
-                                     T_wall=case["T_wall"], geometry=case["geometry"])
+                                     T_wall=case["T_wall"], geometry=case["geometry"],
+                                     absorbance=case["absorbance"], T_reflect=case["T_reflect"])
+        for g, a in det["absorbance"].items():
+            if a < 1:
+                print(f"{g}: re-emitted at {det['T_gate'][g]:.4g} K")
     if on & {"compare", "compare_moments"}:
         out["mc"] = mc = run_tpmc(det["panels"], case["zeta"], case["gates"],
                                   n_particles=case["particles"], seed=case["seed"],
-                                  T_wall=case["T_wall"],
+                                  T_wall=case["T_wall"], absorbance=case["absorbance"],
+                                  T_reflect=case["T_reflect"],
                                   grid=(grid, grid) if "compare_moments" in on else None)
     figs = out["figures"]
     for name in OUTPUTS:

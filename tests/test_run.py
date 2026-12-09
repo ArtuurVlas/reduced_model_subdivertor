@@ -562,3 +562,54 @@ def test_saved_run_keeps_its_geometry(tmp_path):
                           load_geometry(STEP_FILE)["corners"])
     first = (d / "summary.txt").read_text(encoding="utf-8").splitlines()[0]
     assert first.startswith("geometry step") and "step.toml" in first
+
+
+# Gate absorbance and T_reflect per gate section
+
+GATE = "maxwellians = [ { n = 1e19, T = 300.0, V = [0.0, 0.0, 0.0] } ]"
+
+
+def _gates(g1_extra="", g2_extra="", g2_body=GATE):
+    """BASE with both gate sections rewritten, plus extra lines per gate."""
+    t = _set_gate(BASE, "gate1", GATE + "\n" + g1_extra)
+    return _set_gate(t, "gate2", g2_body + "\n" + g2_extra)
+
+
+def test_gate_absorbance_keys(tmp_path):
+    case = _case(tmp_path, text=_gates("absorbance = 0\nT_reflect = 700", "absorbance = 1"))
+    assert case["absorbance"] == {"gate1": 0.0, "gate2": 1.0}
+    assert isinstance(case["absorbance"]["gate1"], float)
+    assert case["T_reflect"] == {"gate1": 700.0}
+
+
+def test_gate_absorbance_optional(tmp_path):
+    case = _case(tmp_path)
+    assert case["absorbance"] == {} and case["T_reflect"] == {}
+
+
+@pytest.mark.parametrize("extra, msg", [
+    ("absorbance = 1.2", "gate1.absorbance: must be between 0 and 1"),
+    ("absorbance = 'x'", "gate1.absorbance: must be a finite number"),
+    ("T_reflect = 0", "gate1.T_reflect: must be > 0"),
+])
+def test_gate_absorbance_errors(tmp_path, extra, msg):
+    with pytest.raises(run.CaseError, match=re.escape(msg)):
+        _case(tmp_path, text=_gates(extra))
+
+
+def test_reflecting_gate_without_inflow_needs_T_reflect(tmp_path):
+    with pytest.raises(run.CaseError, match="gate2.*T_reflect"):
+        _case(tmp_path, text=_gates(g2_body="maxwellians = []", g2_extra="absorbance = 0.5"))
+
+
+def test_no_sink_is_a_case_error(tmp_path):
+    with pytest.raises(run.CaseError, match="no sink"):
+        _case(tmp_path, text=_gates("absorbance = 0", "absorbance = 0"),
+              edits=[("zeta = 0.3", "zeta = 0.0")])
+
+
+def test_describe_and_run_show_absorbance(tmp_path, capsys):
+    case = _case(tmp_path, on=("results",), text=_gates("absorbance = 0.5"))
+    assert "gate1: absorbance 0.5" in run.describe(case)
+    run_case(case)
+    assert any(l.startswith("gate1: re-emitted at ") for l in capsys.readouterr().out.splitlines())
