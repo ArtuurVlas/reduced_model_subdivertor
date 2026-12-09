@@ -105,3 +105,12 @@ def test_jt60sa_partly_absorbing_gate():
     det, mc = compare_moments(0.01, 0.3, gates, 200_000, 12345, 10, 10, T_wall=812.0,
                               geometry=geo, absorbance=a)
     _assert_agree(det, mc)
+
+
+def test_cell_moments_gate_reflecting_hot():
+    # open gate2 re-emits at T_reflect = 1500 K, walls 300 K: the MC must use T_gate too
+    gates = {"gate1": [{"n": 1e19, "T": 300.0, "V": np.zeros(3)}], "gate2": []}
+    det, mc = compare_moments(0.05, 0.3, gates, 200_000, 12345, 6, 6, T_wall=300.0,
+                              absorbance={"gate2": 0.2}, T_reflect={"gate2": 1500.0})
+    assert np.nanmax(det["T"]) > 400.0          # a clear T gradient from the hot gate
+    _assert_agree(det, mc)
