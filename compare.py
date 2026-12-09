@@ -2,7 +2,7 @@
 
 Usage:  python compare.py [--mesh 0.01] [--zeta 0.3] [--n 1e19] [--T 300]
                           [--V 600 -600 300] [--T_wall 300] [--particles 200000] [--seed 12345]
-                          [--moments [--cells 10]] [--save compare.png]
+                          [--moments [--cells 10]] [--geometry file.toml] [--save compare.png]
 Same options as show_results.py, plus the number of MC particles and the seed.
 Default: prints pumped and gate fractions (deterministic, MC +- 1 sigma, difference in
 sigma) and draws the show_results figure with the MC points and error bars added.
@@ -15,7 +15,7 @@ import numpy as np
 from montecarlo.tpmc import run_tpmc
 from radiosity.moments import cell_average
 from radiosity.solver import run_model
-from show_results import case_parser, describe_case, gates_from_args, plot_results
+from show_results import case_parser, describe_case, gates_from_args, geometry_from_args, plot_results
 
 
 def compare_case(mesh_size, zeta_pump, gates, n_particles, seed, T_wall=300.0, geometry=None):
@@ -67,7 +67,7 @@ def plot_moment_comparison(det, mc):
     for ax, i in zip(axes.flat, (0, 1, 2, 4)):
         name, unit, get, err = MOMENTS[i]
         x, y = get(det), get(mc)
-        lo, hi = np.nanmin([x.min(), np.nanmin(y)]), np.nanmax([x.max(), np.nanmax(y)])
+        lo, hi = np.nanmin([np.nanmin(x), np.nanmin(y)]), np.nanmax([np.nanmax(x), np.nanmax(y)])
         pad = 0.05 * (hi - lo)
         ax.plot([lo - pad, hi + pad], [lo - pad, hi + pad], color="#999999", lw=1, label="y = x")
         ax.errorbar(x, y, yerr=err(mc), fmt="o", ms=3.5, mfc="white", color="#257de0",
@@ -102,10 +102,12 @@ def main():
     ap.add_argument("--moments", action="store_true", help="compare n, u, T, p per cell")
     ap.add_argument("--cells", type=int, default=10, help="cells per side for --moments")
     a = ap.parse_args()
+    geometry = geometry_from_args(a)
+    gates = gates_from_args(a, geometry)
 
     if a.moments:
-        det, mc = compare_moments(a.mesh, a.zeta, gates_from_args(a), a.particles, a.seed,
-                                  a.cells, a.cells, T_wall=a.T_wall)
+        det, mc = compare_moments(a.mesh, a.zeta, gates, a.particles, a.seed,
+                                  a.cells, a.cells, T_wall=a.T_wall, geometry=geometry)
         print(f"mesh {a.mesh} m, zeta {a.zeta}, T_wall {a.T_wall:g} K, gate n {a.n:g} m^-3, T {a.T:g} K, V {a.V} m/s, "
               f"MC particles {a.particles}, seed {a.seed}, {a.cells} x {a.cells} cells")
         print_moment_comparison(det, mc)
@@ -116,8 +118,8 @@ def main():
             plt.show()
         return
 
-    det, mc = compare_case(a.mesh, a.zeta, gates_from_args(a), a.particles, a.seed,
-                           T_wall=a.T_wall)
+    det, mc = compare_case(a.mesh, a.zeta, gates, a.particles, a.seed,
+                           T_wall=a.T_wall, geometry=geometry)
     print(describe_case(a, len(det["J"])) + f", MC particles {a.particles}, seed {a.seed}")
     print_comparison(det, mc)
 

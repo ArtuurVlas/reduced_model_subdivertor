@@ -537,14 +537,13 @@ def test_bad_geometry_in_case(tmp_path, value, match):
         load_case(_write(tmp_path, text))
 
 
-def test_probe_printed(tmp_path, capsys, monkeypatch):
+def test_probe_printed(tmp_path, capsys):
     run_case(_case(tmp_path, ("moments",)))
     assert re.search(r"probe \(0\.25, 0\.25\): n [0-9.e+]+ m\^-3, u \(.*\) m/s, T .* K, p .* Pa",
                      capsys.readouterr().out)
     # a geometry without a probe: no probe line
     no_probe = re.sub(r"^probe = .*$", "", STEP_FILE.read_text(encoding="utf-8"), flags=re.M)
     (tmp_path / "noprobe.toml").write_text(no_probe, encoding="utf-8")
-    monkeypatch.setattr(run, "plot_moments", lambda det, m: None)   # the printed text only
     run_case(_case(tmp_path, ("moments",), text=_with_geometry(BASE, "noprobe.toml")))
     out = capsys.readouterr().out
     assert "probe" not in out and out.splitlines()[0].startswith("geometry ")
