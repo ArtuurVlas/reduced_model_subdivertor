@@ -90,3 +90,18 @@ def test_cell_moments_jt60sa_common_shift():
                               30, 30, T_wall=812.0,
                               geometry=load_geometry(ROOT / "geometries/jt60sa_subdivertor.toml"))
     _assert_agree(det, mc)
+
+
+@pytest.mark.slow
+def test_jt60sa_partly_absorbing_gate():
+    # gate1 alpha = 0.5 (re-emits at 812 K), gate2 alpha = 1, as case_jt60sa.toml otherwise
+    from compare import compare_case
+    geo = load_geometry(ROOT / "geometries/jt60sa_subdivertor.toml")
+    g = {"n": 1e19, "T": 812.0, "V": np.zeros(3)}
+    gates, a = {"gate1": [g], "gate2": [dict(g)]}, {"gate1": 0.5}
+    det, mc = compare_case(0.01, 0.3, gates, 200_000, 12345, T_wall=812.0, geometry=geo,
+                           absorbance=a)
+    assert abs(det["pumped_fraction"] - mc["pumped_fraction"]) < 4 * mc["pumped_fraction_err"]
+    det, mc = compare_moments(0.01, 0.3, gates, 200_000, 12345, 10, 10, T_wall=812.0,
+                              geometry=geo, absorbance=a)
+    _assert_agree(det, mc)

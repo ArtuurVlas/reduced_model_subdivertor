@@ -269,3 +269,29 @@ def test_cells_no_pump_uniform_step():
         assert np.all(np.isnan(v[out])), key
         assert np.all(np.isfinite(v[~out])), key
     assert np.all(np.abs(c["n"][~out] - 1e19) < 5 * c["n_err"][~out])
+
+
+# Gate absorbance: leave with probability alpha, else re-emitted at T_gate
+
+PUMPED_SEED1, LEAVING1_SEED1 = 0.3691, 0.3158      # recorded before absorbance existed
+
+
+def test_absorbance_one_same_random_stream():
+    p = build_box_panels(0.05)
+    r = run_tpmc(p, 0.3, n_particles=20_000, n_batches=20, seed=1,
+                 absorbance={"gate1": 1, "gate2": 1})
+    assert r["pumped_fraction"] == PUMPED_SEED1
+    assert r["leaving_fraction"]["gate1"] == LEAVING1_SEED1
+
+
+def test_reflecting_gates_everything_pumped_mc():
+    r = run_tpmc(build_box_panels(0.05), 0.3, n_particles=4_000, seed=2,
+                 absorbance={"gate1": 0.0, "gate2": 0.0})
+    assert r["pumped_fraction"] == 1.0
+    assert all(v == 0.0 for v in r["leaving_fraction"].values())
+
+
+def test_no_sink_raises_mc():
+    with pytest.raises(ValueError, match="no sink"):
+        run_tpmc(build_box_panels(0.05), 0.0, n_particles=100,
+                 absorbance={"gate1": 0.0, "gate2": 0.0})

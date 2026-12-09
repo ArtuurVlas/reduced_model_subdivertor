@@ -80,3 +80,17 @@ def test_fractions_match_tpmc_polygon(g):
         assert abs(det["leaving_fraction"][name] - mc["leaving_fraction"][name]) \
             < 3 * mc["leaving_fraction_err"][name]
     _assert_panels_agree(det, mc)
+
+
+@pytest.mark.parametrize("absorbance, T_reflect, gates", [
+    ({"gate1": 0.5}, None, None),                                    # mixed with gate2 = 1
+    ({"gate2": 0.4}, {"gate2": 500.0},
+     {"gate1": [{"n": 1e19, "T": 300.0, "V": np.zeros(3)}], "gate2": []}),   # open gate reflecting
+], ids=["mixed", "open_reflecting"])
+def test_det_vs_mc_with_absorbance(absorbance, T_reflect, gates):
+    det, mc = compare_case(0.05, 0.3, gates, 200_000, 12345,
+                           absorbance=absorbance, T_reflect=T_reflect)
+    assert abs(det["pumped_fraction"] - mc["pumped_fraction"]) < 3 * mc["pumped_fraction_err"]
+    for g in ("gate1", "gate2"):
+        assert abs(det["leaving_fraction"][g] - mc["leaving_fraction"][g]) < 3 * mc["leaving_fraction_err"][g] + 1e-12
+    _assert_panels_agree(det, mc)

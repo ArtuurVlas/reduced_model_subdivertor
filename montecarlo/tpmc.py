@@ -15,7 +15,8 @@ from radiosity.constants import K_B, M_D2
 # integration in the tests), the T_wall input per panel and the ray-panel intersection
 # first_hit (also used for the gate factors' visible pieces) are shared; no view factors,
 # taut strings, H(alpha) or solver.
-from radiosity.gatesource import complete_gates, default_gates, inflow_per_length
+from radiosity.gatesource import (complete_absorbance, complete_gates, default_gates,
+                                  gate_temperatures, inflow_per_length)
 from radiosity.visibility import cells_inside, first_hit
 from radiosity.walls import panel_temperatures
 
@@ -169,15 +170,18 @@ def chords(pos, end, x_edges, y_edges):
     return flight[keep], (iy * nx + ix)[keep], piece[keep]
 
 
-def _run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_panel, max_flights, grid=None):
+def _run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_panel, max_flights, grid=None,
+               absorb=None):
     """Track k particles until they are pumped or leave; return per-batch counts.
-    T_panel (N,) [K]: re-emission temperature of each panel.
+    T_panel (N,) [K]: re-emission temperature of each panel; absorb (G,) [-]: absorbance
+    of each gate, in the order of gates (default 1: every gate hit leaves).
 
     With grid = (x_edges, y_edges) also the per-cell track-length sums over all flights:
     sum tau, sum tau v (C, 3), sum tau v v (C, 3, 3), tau = chord / in-plane speed [s].
     """
     N = len(panels["length"])
     gate_names = list(gates)
+    absorb = np.ones(len(gate_names)) if absorb is None else np.asarray(absorb, dtype=float)
     kind = np.full(N, -1)                         # -1 wall, -2 pump, >= 0 gate index
     kind[panels["label"] == "pump"] = -2
     for gi, name in enumerate(gate_names):
@@ -208,14 +212,17 @@ def _run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_panel, max_flights
                 for b in range(3):
                     s_vv[:, a, b] += np.bincount(c, weights=tau * v3[:, a] * v3[:, b], minlength=C)
         arrivals += np.bincount(i, minlength=N)
-        # gates: the particle leaves
-        gate = kind[i] >= 0
-        leaving += np.bincount(kind[i][gate], minlength=len(gate_names))
         # pump: captured with probability zeta
         caught = (kind[i] == -2) & (rng.random(len(i)) < zeta_pump)
         pumped += caught.sum()
+        # gates: the particle leaves with probability alpha (no draws where alpha = 1)
+        gate = kind[i] >= 0
+        leave = gate.copy()
+        part = gate & (absorb[np.maximum(kind[i], 0)] < 1)
+        leave[part] = rng.random(part.sum()) < absorb[kind[i][part]]
+        leaving += np.bincount(kind[i][leave], minlength=len(gate_names))
         # everything else is re-emitted diffusely from the hit point
-        alive = ~gate & ~caught
+        alive = ~leave & ~caught
         i = i[alive]
         emitted += np.bincount(i, minlength=N)
         v_n, v_t, vz = sample_diffuse(rng, len(i), T_panel[i])
@@ -257,14 +264,17 @@ def _nan_mean_err(a):
 
 
 def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=20,
-             seed=12345, max_flights=100_000, T_wall=300.0, grid=None):
+             seed=12345, max_flights=100_000, T_wall=300.0, grid=None, absorbance=None,
+             T_reflect=None):
     """Test-particle Monte Carlo in the polygon of the panels; returns a dict of tallies
     with error bars.
 
     panels: panel dict (geometry only); zeta_pump [-]; gates: dict label -> list of
     Maxwellian components (default: default_gates()); T_wall [K]: wall and pump
     re-emission temperature, one number or a dict segment -> T (radiosity.walls); it
-    does not affect the flux tallies. Rates are per metre depth [s^-1 m^-1], scaled by the
+    does not affect the flux tallies. absorbance, T_reflect: dict gate -> alpha [-] and
+    -> T [K], as in run_model: a gate hit leaves with probability alpha, else it is
+    re-emitted diffusely at T_gate. Rates are per metre depth [s^-1 m^-1], scaled by the
     total gate inflow. Error bars: standard deviation of the n_batches batch means /
     sqrt(n_batches).
 
@@ -274,8 +284,11 @@ def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=2
     u, T, p are derived per batch, then averaged over the batches that visited the cell.
     Cells not fully inside the gas are NaN (value and error).
     """
-    _, T_panel = panel_temperatures(panels, T_wall)
     gates = complete_gates(panels, default_gates() if gates is None else gates)
+    absorbance = complete_absorbance(panels, absorbance, zeta_pump)
+    T_gate = gate_temperatures(panels, gates, absorbance, T_reflect)
+    _, T_panel = panel_temperatures(panels, T_wall, T_gate)
+    absorb = np.array([absorbance[g] for g in gates])
     rng = np.random.default_rng(seed)
     inflow = {}
     for name, comps in gates.items():
@@ -293,7 +306,8 @@ def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=2
         ends = np.concatenate([panels["p0"], panels["p1"]])
         edges = (np.linspace(ends[:, 0].min(), ends[:, 0].max(), grid[0] + 1),
                  np.linspace(ends[:, 1].min(), ends[:, 1].max(), grid[1] + 1))
-    batches = [_run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_panel, max_flights, edges)
+    batches = [_run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_panel, max_flights, edges,
+                          absorb)
                for _ in range(n_batches)]
     pumped = np.array([b[0] for b in batches]) / k
     leaving = np.array([b[1] for b in batches]) / k
@@ -304,7 +318,7 @@ def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=2
     err = lambda a: a.std(axis=0, ddof=1) / np.sqrt(n_batches)
     names = list(gates)
     out = {
-        "inflow": inflow,
+        "inflow": inflow, "absorbance": absorbance, "T_gate": T_gate,
         "pumped_fraction": mean(pumped), "pumped_fraction_err": err(pumped),
         "leaving_fraction": dict(zip(names, mean(leaving))),
         "leaving_fraction_err": dict(zip(names, err(leaving))),

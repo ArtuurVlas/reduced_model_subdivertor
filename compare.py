@@ -18,28 +18,32 @@ from radiosity.solver import run_model
 from show_results import case_parser, describe_case, gates_from_args, geometry_from_args, plot_results
 
 
-def compare_case(mesh_size, zeta_pump, gates, n_particles, seed, T_wall=300.0, geometry=None):
+def compare_case(mesh_size, zeta_pump, gates, n_particles, seed, T_wall=300.0, geometry=None,
+                 absorbance=None, T_reflect=None):
     """Run both models on the same panels, both at wall temperature T_wall [K], in the
-    geometry (None: the box). Returns (det, mc): the run_model and run_tpmc result dicts
+    geometry (None: the box), with the gate absorbance and T_reflect dicts. Returns (det, mc): the run_model and run_tpmc result dicts
     (rates per metre depth [s^-1 m^-1])."""
-    det = run_model(mesh_size, zeta_pump, gates, T_wall=T_wall, geometry=geometry)
+    det = run_model(mesh_size, zeta_pump, gates, T_wall=T_wall, geometry=geometry,
+                    absorbance=absorbance, T_reflect=T_reflect)
     mc = run_tpmc(det["panels"], zeta_pump, gates, n_particles=n_particles, seed=seed,
-                  T_wall=T_wall)
+                  T_wall=T_wall, absorbance=absorbance, T_reflect=T_reflect)
     return det, mc
 
 
 def compare_moments(mesh_size, zeta_pump, gates, n_particles, seed, nx=10, ny=10,
-                    T_wall=300.0, geometry=None):
+                    T_wall=300.0, geometry=None, absorbance=None, T_reflect=None):
     """Gas state per cell of an nx x ny grid from both models on the same panels, both
-    at wall temperature T_wall [K], in the geometry (None: the box). Cells not fully
+    at wall temperature T_wall [K], in the geometry (None: the box), with the gate
+    absorbance and T_reflect dicts. Cells not fully
     inside the gas are NaN in both.
 
     Returns (det_cells, mc_cells): the cell_average dict and run_tpmc's "cells" dict
     (n [m^-3], u [m/s], T [K], p [Pa]; MC values with "_err" batch errors).
     """
-    det = run_model(mesh_size, zeta_pump, gates, T_wall=T_wall, geometry=geometry)
+    det = run_model(mesh_size, zeta_pump, gates, T_wall=T_wall, geometry=geometry,
+                    absorbance=absorbance, T_reflect=T_reflect)
     mc = run_tpmc(det["panels"], zeta_pump, gates, n_particles=n_particles, seed=seed,
-                  T_wall=T_wall, grid=(nx, ny))
+                  T_wall=T_wall, grid=(nx, ny), absorbance=absorbance, T_reflect=T_reflect)
     return cell_average(det, nx, ny), mc["cells"]
 
 
