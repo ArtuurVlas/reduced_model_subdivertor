@@ -208,7 +208,7 @@ def _count(monkeypatch, name):
 
 def test_all_off_computes_nothing(tmp_path, monkeypatch):
     case = _case(tmp_path)
-    _forbid(monkeypatch, "run_model", "build_box_mesh", "run_tpmc")
+    _forbid(monkeypatch, "run_model", "build_mesh", "run_tpmc")
     assert run_case(case) == {"figures": {}}
 
 
@@ -217,7 +217,7 @@ def test_results_and_moments(tmp_path, capsys):
     out = run_case(case)
     assert list(out["figures"]) == ["results", "moments"]
     text = capsys.readouterr().out
-    assert "pumped" in text and "box centre" in text and "zeta 0.3" in text
+    assert "pumped" in text and "probe (0.25, 0.25)" in text and "zeta 0.3" in text
     ref = run_model(0.05, 0.3, case["gates"])
     assert out["det"]["pumped_fraction"] == pytest.approx(ref["pumped_fraction"], rel=1e-12)
 
@@ -291,7 +291,7 @@ def test_save_writes_folder(tmp_path, capsys):
     assert {f.name for f in d.iterdir()} == {"case.toml", "results.png", "moments.png", "summary.txt"}
     assert (d / "case.toml").read_bytes() == path.read_bytes()
     summary = (d / "summary.txt").read_text(encoding="utf-8")
-    assert "pumped" in summary and "box centre" in summary
+    assert "pumped" in summary and "probe (0.25, 0.25)" in summary
     assert "pumped" in capsys.readouterr().out          # also printed to the screen
 
 
@@ -420,10 +420,13 @@ def test_T_wall_table_errors(tmp_path, line, key):
     _fails(tmp_path, key, ("T_wall = 300.0", line))
 
 
-def test_walls_match_box():
-    from radiosity.mesh import build_box_panels
-    from radiosity.walls import wall_segments
-    assert list(run.WALLS) == wall_segments(build_box_panels(0.05))
+def test_walls_match_box(tmp_path):
+    # the T_wall table names come from the geometry; for the box these four
+    from radiosity.geometry import box_geometry, segment_names
+    names = segment_names(box_geometry(), "wall", "pump")
+    assert names == ["pump", "right", "top", "left"]
+    table = "T_wall = { " + ", ".join(f"{s} = 300.0" for s in names) + " }"
+    assert _load(tmp_path, ("T_wall = 300.0", table))["T_wall"] == dict.fromkeys(names, 300.0)
 
 
 def test_T_wall_table_runs(tmp_path, monkeypatch, capsys):
@@ -446,3 +449,102 @@ def test_moments_figure_centred_on_mean_wall_T(tmp_path):
     expected = mean_wall_temperature(det["panels"], det["T_panel"])
     assert expected != pytest.approx(300.0)
     assert norms and all(nm.vcenter == pytest.approx(expected, rel=1e-12) for nm in norms)
+
+
+# ---- geometry from the input file ----------------------------------------------
+
+from radiosity.geometry import box_geometry, load_geometry, segment_names
+
+STEP_FILE = ROOT / "geometries" / "step.toml"
+
+
+def _with_geometry(text, geometry):
+    return _edit(text, ("zeta = 0.3", f'zeta = 0.3\ngeometry = "{geometry}"'))
+
+
+def test_geometry_omitted_is_box():
+    c = load_case(REFERENCE)
+    assert c["geometry"]["title"] == "box"
+    assert np.array_equal(c["geometry"]["corners"], box_geometry()["corners"])
+    assert run.describe(c).splitlines()[0] == "geometry box"
+
+
+def test_geometry_relative_to_case_file(tmp_path):
+    (tmp_path / "shapes").mkdir()
+    (tmp_path / "shapes" / "step.toml").write_text(STEP_FILE.read_text(encoding="utf-8"), encoding="utf-8")
+    c = load_case(_write(tmp_path, _with_geometry(BASE, "shapes/step.toml")))
+    assert c["geometry"]["path"] == tmp_path / "shapes" / "step.toml"
+    assert np.array_equal(c["geometry"]["corners"], load_geometry(STEP_FILE)["corners"])
+
+
+JT_TABLE = "T_wall = { inner_wall = 812.0, pump = 812.0, outer_wall = 812.0, dome = 812.0 }"
+
+
+def test_jt60sa_case_loads(tmp_path):
+    c = load_case(ROOT / "case_jt60sa.toml")
+    assert segment_names(c["geometry"], "wall", "pump") == ["inner_wall", "pump", "outer_wall", "dome"]
+    assert segment_names(c["geometry"], "gate") == ["gate1", "gate2"]
+    assert (c["T_wall"], c["grid"]) == (812.0, 30)
+    text = (ROOT / "case_jt60sa.toml").read_text(encoding="utf-8")
+    text = text.replace('geometry = "geometries/', f'geometry = "{(ROOT / "geometries").as_posix()}/')
+    text, k = re.subn(r"^T_wall = .*$", JT_TABLE, text, flags=re.M)
+    assert k == 1
+    assert load_case(_write(tmp_path, text))["T_wall"] == dict.fromkeys(
+        ["inner_wall", "pump", "outer_wall", "dome"], 812.0)
+    bad = text.replace("dome = 812.0 }", "dome = 812.0, left = 300.0 }")
+    with pytest.raises(ValueError, match=r"model\.T_wall\.left: unknown key"):
+        load_case(_write(tmp_path, bad))
+
+
+def test_gate_sections_follow_geometry(tmp_path):
+    text = re.sub(r"\[gate2\]\n.*?(?=\n\[)", "", _with_geometry(BASE, STEP_FILE.as_posix()), flags=re.S)
+    with pytest.raises(ValueError, match="gate2: missing"):
+        load_case(_write(tmp_path, text))
+    # a geometry whose gates have other names wants those sections
+    renamed = STEP_FILE.read_text(encoding="utf-8").replace('name = "gate2"', 'name = "gate_top"')
+    (tmp_path / "renamed.toml").write_text(renamed, encoding="utf-8")
+    with pytest.raises(ValueError) as e:
+        load_case(_write(tmp_path, _with_geometry(BASE, "renamed.toml")))
+    assert "gate_top: missing" in str(e.value) and "gate2: unknown key" in str(e.value)
+
+
+CLOCKWISE = """title = "clockwise"
+unit = "m"
+[[segment]]
+name = "gate1"
+role = "gate"
+points = [[0.0, 0.0]]
+[[segment]]
+name = "wall"
+role = "wall"
+points = [[0.0, 1.0], [1.0, 1.0]]
+[[segment]]
+name = "pump"
+role = "pump"
+points = [[1.0, 0.0]]
+"""
+
+
+@pytest.mark.parametrize("value, match", [
+    ('"nowhere.toml"', r"model\.geometry: file not found: .*nowhere\.toml"),
+    ('"cw.toml"', r"model\.geometry: .*cw\.toml: .*counter-clockwise"),
+    ("3", r"model\.geometry: must be a path \(text\), got 3"),
+], ids=["missing", "clockwise", "number"])
+def test_bad_geometry_in_case(tmp_path, value, match):
+    (tmp_path / "cw.toml").write_text(CLOCKWISE, encoding="utf-8")
+    text = _edit(BASE, ("zeta = 0.3", f"zeta = 0.3\ngeometry = {value}"))
+    with pytest.raises(ValueError, match=match):
+        load_case(_write(tmp_path, text))
+
+
+def test_probe_printed(tmp_path, capsys, monkeypatch):
+    run_case(_case(tmp_path, ("moments",)))
+    assert re.search(r"probe \(0\.25, 0\.25\): n [0-9.e+]+ m\^-3, u \(.*\) m/s, T .* K, p .* Pa",
+                     capsys.readouterr().out)
+    # a geometry without a probe: no probe line
+    no_probe = re.sub(r"^probe = .*$", "", STEP_FILE.read_text(encoding="utf-8"), flags=re.M)
+    (tmp_path / "noprobe.toml").write_text(no_probe, encoding="utf-8")
+    monkeypatch.setattr(run, "plot_moments", lambda det, m: None)   # the printed text only
+    run_case(_case(tmp_path, ("moments",), text=_with_geometry(BASE, "noprobe.toml")))
+    out = capsys.readouterr().out
+    assert "probe" not in out and out.splitlines()[0].startswith("geometry ")

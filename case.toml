@@ -1,4 +1,4 @@
-# One run of the sub-divertor box model. Edit, then:  python run.py
+# One run of the sub-divertor model. Edit, then:  python run.py
 
 [run]                 # 1 = do it, 0 = skip
 mesh = 1              # boundary panels + interior triangle mesh
@@ -9,9 +9,11 @@ compare_moments = 1   # n, T, p, u per grid cell: deterministic vs Monte Carlo
 save = 0              # 1 = write everything to a new results folder
 
 [model]
+# geometry = "geometries/step.toml"   # boundary shape, path relative to this file;
+                                      # omitted = the 0.5 m x 0.5 m box (geometries/box.toml)
 mesh_size = 0.01      # [m], gmsh rebuilds the mesh on every run
 zeta = 0.21            # pump capture probability [-]
-T_wall = 300.0        # [K], all walls and the pump; or one per wall segment:
+T_wall = 300.0        # [K], all walls and the pump; or one per wall/pump segment of the geometry:
                       # T_wall = { pump = 77.0, right = 300.0, top = 300.0, left = 300.0 }
 
 [gate1]               # one line per Maxwellian; empty list = open gate, no inflow
@@ -28,4 +30,5 @@ maxwellians = [
 [montecarlo]
 particles = 200000    # number of test particles
 seed = 12345          # same seed = identical MC result; change it for a new sample
-grid = 10             # compare_moments only: box cut into grid x grid square cells
+grid = 10             # compare_moments only: bounding box cut into grid x grid cells;
+                      # cells not fully inside the gas are left out (NaN)

@@ -17,7 +17,8 @@ import numpy as np                      # numpy arrays and math
 
 from compare import plot_moment_comparison, print_comparison, print_moment_comparison
 from montecarlo.tpmc import run_tpmc
-from radiosity.mesh import build_box_mesh
+from radiosity.geometry import box_geometry, load_geometry, segment_names
+from radiosity.mesh import build_mesh
 from radiosity.moments import cell_average, moments, moments_on_mesh
 from radiosity.solver import run_model
 from show_mesh import plot_panels
@@ -27,16 +28,20 @@ from show_results import plot_results
 HERE = Path(__file__).resolve().parent
 OUTPUTS = ("mesh", "results", "moments", "compare", "compare_moments")   # made in this order
 SWITCHES = OUTPUTS + ("save",)
-CENTRE = np.array([[0.25, 0.25]])                                       # box centre [m]
-GATES = ("gate1", "gate2")
-WALLS = ("pump", "right", "top", "left")             # wall segments of the box
-SCHEMA = {  # section: {key: kind}
-    "run": {k: "switch" for k in SWITCHES},
-    "model": {"mesh_size": "float", "zeta": "float", "T_wall": "temperature"},
-    **{g: {"maxwellians": "list"} for g in GATES},
-    "montecarlo": {"particles": "int", "seed": "int", "grid": "int"},
-}
 MAXWELLIAN = ("n", "T", "V")
+
+
+def _schema(geometry, with_geometry_key):
+    """section: {key: kind}; one gate section per gate of the geometry."""
+    model = {"mesh_size": "float", "zeta": "float", "T_wall": "temperature"}
+    if with_geometry_key:                       # optional: omitted = the box
+        model["geometry"] = "geometry"
+    return {
+        "run": {k: "switch" for k in SWITCHES},
+        "model": model,
+        **{g: {"maxwellians": "list"} for g in segment_names(geometry, "gate")},
+        "montecarlo": {"particles": "int", "seed": "int", "grid": "int"},
+    }
 
 
 class CaseError(ValueError):
@@ -59,8 +64,9 @@ def _check_keys(where, have, want, errors):
     errors.extend(f"{prefix}{k}: unknown key" for k in have if k not in want)
 
 
-def _check_value(name, kind, v, errors):
-    """Type check of one value; returns it converted (float / int) or None if invalid."""
+def _check_value(name, kind, v, errors, walls=()):
+    """Type check of one value; returns it converted (float / int) or None if invalid.
+    walls: the wall and pump segment names a T_wall table must have."""
     if kind == "switch":
         if _is_int(v) and v in (0, 1):
             return v
@@ -74,16 +80,18 @@ def _check_value(name, kind, v, errors):
             return _check_value(name, "float", v, errors)
         if isinstance(v, dict):
             problems = []
-            _check_keys(name, v, WALLS, problems)
-            T = {s: _check_value(f"{name}.{s}", "float", v[s], problems) for s in WALLS if s in v}
+            _check_keys(name, v, walls, problems)
+            T = {s: _check_value(f"{name}.{s}", "float", v[s], problems) for s in walls if s in v}
             errors.extend(problems)
             return None if problems else T
         errors.append(f"{name}: must be a number or a table "
-                      f"{{ {' = .., '.join(WALLS)} = .. }} [K], got {v!r}")
+                      f"{{ {' = .., '.join(walls)} = .. }} [K], got {v!r}")
     elif kind == "int":
         if _is_int(v):
             return v
         errors.append(f"{name}: must be an integer, got {v!r}")
+    elif kind == "geometry":                          # checked by _geometry
+        return v
     elif kind == "list":
         if isinstance(v, list):
             return v
@@ -114,11 +122,30 @@ def _maxwellian(name, m, errors):
     return None if problems else {"n": n, "T": T, "V": np.array(V, dtype=float)}
 
 
+def _geometry(raw, path):
+    """The geometry named by [model] geometry (a path relative to the case file), or the
+    box when the key is omitted. Raises CaseError for a bad geometry."""
+    g = raw["model"].get("geometry") if isinstance(raw.get("model"), dict) else None
+    if g is None:
+        return box_geometry()
+    if not isinstance(g, str):
+        problem = f"model.geometry: must be a path (text), got {g!r}"
+    elif not (path.parent / g).is_file():
+        problem = f"model.geometry: file not found: {path.parent / g}"
+    else:
+        try:
+            return load_geometry(path.parent / g)
+        except ValueError as e:
+            problem = f"model.geometry: {e}"
+    raise CaseError(f"problems in {path}:\n  {problem}")
+
+
 def load_case(path):
     """Read and check an input file; returns the case dict.
 
-    Keys: "run" (switch name -> 0/1), "mesh_size" [m], "zeta" [-], "T_wall" [K] (float,
-    or dict over WALLS),
+    Keys: "geometry" (load_geometry dict; the box when [model] geometry is omitted),
+    "run" (switch name -> 0/1), "mesh_size" [m], "zeta" [-], "T_wall" [K] (float, or dict
+    over the geometry's wall and pump segments),
     "gates" (label -> list of {"n" [m^-3], "T" [K], "V" (3,) [m/s]}, the input of
     run_model and run_tpmc), "particles", "seed", "grid" (int), "path" (the file read).
     Raises CaseError (a ValueError) listing every problem, each named as section.key.
@@ -130,10 +157,13 @@ def load_case(path):
         except tomllib.TOMLDecodeError as e:
             raise CaseError(f"{path}: not valid TOML: {e}") from None
 
+    geometry = _geometry(raw, path)             # first: gates and walls depend on it
+    schema = _schema(geometry, isinstance(raw.get("model"), dict) and "geometry" in raw["model"])
+    walls = segment_names(geometry, "wall", "pump")
     errors = []
-    _check_keys("", raw, SCHEMA, errors)
+    _check_keys("", raw, schema, errors)
     val = {}
-    for section, keys in SCHEMA.items():
+    for section, keys in schema.items():
         if not isinstance(raw.get(section), dict):
             if section in raw:
                 errors.append(f"{section}: must be a [{section}] section, got {raw[section]!r}")
@@ -141,7 +171,8 @@ def load_case(path):
         _check_keys(section, raw[section], keys, errors)
         for key, kind in keys.items():
             if key in raw[section]:
-                val[section, key] = _check_value(f"{section}.{key}", kind, raw[section][key], errors)
+                val[section, key] = _check_value(f"{section}.{key}", kind, raw[section][key],
+                                                 errors, walls)
 
     ranges = [("model", "mesh_size", lambda x: x > 0, "> 0"),
               ("model", "zeta", lambda x: 0 <= x <= 1, "between 0 and 1"),
@@ -159,7 +190,7 @@ def load_case(path):
             errors.append(f"model.T_wall{'.' + s if s else ''}: must be > 0, got {t}")
 
     gates = {}
-    for g in GATES:
+    for g in segment_names(geometry, "gate"):
         comps = val.get((g, "maxwellians")) or []
         gates[g] = [_maxwellian(f"{g}.maxwellians[{i}]", m, errors) for i, m in enumerate(comps)]
     if not errors and not any(c["n"] > 0 for comps in gates.values() for c in comps):
@@ -168,6 +199,7 @@ def load_case(path):
     if errors:
         raise CaseError(f"problems in {path}:\n  " + "\n  ".join(errors))
     return {
+        "geometry": geometry,
         "run": {k: val["run", k] for k in SWITCHES},
         "mesh_size": val["model", "mesh_size"], "zeta": val["model", "zeta"],
         "T_wall": val["model", "T_wall"], "gates": gates,
@@ -180,7 +212,8 @@ def describe(case):
     """Header text of a run: model inputs, each gate's Maxwellians, MC settings if used."""
     T = case["T_wall"]
     T_text = ", ".join(f"{s} {t:g} K" for s, t in T.items()) if isinstance(T, dict) else f"{T:g} K"
-    lines = [f"mesh {case['mesh_size']:g} m, zeta {case['zeta']:g}, T_wall {T_text}"]
+    lines = [f"geometry {case['geometry']['title']}",
+             f"mesh {case['mesh_size']:g} m, zeta {case['zeta']:g}, T_wall {T_text}"]
     for g, comps in case["gates"].items():
         if not comps:
             lines.append(f"{g}: no inflow (open gate)")
@@ -205,9 +238,9 @@ def print_fractions(r):
         print(f"{'out ' + g:10s}{r['leaving'][g]:16.4e}{r['leaving_fraction'][g]:10.4f}")
 
 
-def mesh_figure(mesh_size):
-    """Boundary panels and interior triangle mesh (as show_mesh.py)."""
-    panels, nodes, triangles, _ = build_box_mesh(mesh_size)
+def mesh_figure(geometry, mesh_size):
+    """Boundary panels and interior triangle mesh of the geometry (as show_mesh.py)."""
+    panels, nodes, triangles, _ = build_mesh(geometry, mesh_size)
     fig, ax = plt.subplots(figsize=(6, 6))
     ax.triplot(nodes[:, 0], nodes[:, 1], triangles, color="#d0d0d0", lw=0.6)
     plot_panels(panels, ax)
@@ -233,7 +266,7 @@ def run_case(case):
     grid = case["grid"]
     if on - {"mesh"}:
         out["det"] = det = run_model(case["mesh_size"], case["zeta"], case["gates"],
-                                     T_wall=case["T_wall"])
+                                     T_wall=case["T_wall"], geometry=case["geometry"])
     if on & {"compare", "compare_moments"}:
         out["mc"] = mc = run_tpmc(det["panels"], case["zeta"], case["gates"],
                                   n_particles=case["particles"], seed=case["seed"],
@@ -245,18 +278,21 @@ def run_case(case):
             continue
         print(f"\n--- {name} ---")
         if name == "mesh":
-            figs[name] = mesh_figure(case["mesh_size"])
+            figs[name] = mesh_figure(case["geometry"], case["mesh_size"])
         elif name == "results":
             print(f"panels: {len(det['J'])}")
             print_fractions(det)
             figs[name] = plot_results(det)
         elif name == "moments":
             out["moments"] = m = moments_on_mesh(det)
-            c = moments(CENTRE, det)
-            u = c["u"][0]
             print(f"mesh nodes {len(m['nodes'])}")
-            print(f"box centre: n {c['n'][0]:.4e} m^-3, u ({u[0]:.1f}, {u[1]:.1f}, {u[2]:.1f}) m/s, "
-                  f"T {c['T'][0]:.2f} K, p {c['p'][0]:.4e} Pa")
+            probe = case["geometry"]["probe"]
+            if probe is not None:                       # the geometry's probe point
+                c = moments(probe[None, :], det)
+                u = c["u"][0]
+                print(f"probe ({probe[0]:.4g}, {probe[1]:.4g}): n {c['n'][0]:.4e} m^-3, "
+                      f"u ({u[0]:.1f}, {u[1]:.1f}, {u[2]:.1f}) m/s, "
+                      f"T {c['T'][0]:.2f} K, p {c['p'][0]:.4e} Pa")
             figs[name] = plot_moments(det, m)
         elif name == "compare":
             print_comparison(det, mc)
