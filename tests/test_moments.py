@@ -348,3 +348,23 @@ def test_moments_memory_bounded(monkeypatch):
     assert len(sizes) == 5 and max(sizes) <= 4000
     for a, b in zip(whole, parts):
         assert np.array_equal(a, b)
+
+
+# Gas re-emitted by partly absorbing gates
+
+def test_reflecting_gates_uniform_equilibrium():
+    # no pump, gates alpha = 0.5 at rest at T_wall with n_in: uniform n = n_in / alpha
+    g = {"n": 1e19, "T": 300.0, "V": np.zeros(3)}
+    r = run_model(0.02, 0.0, {"gate1": [g], "gate2": [dict(g)]}, T_wall=300.0,
+                  absorbance={"gate1": 0.5, "gate2": 0.5})
+    m = moments(INSIDE, r)
+    assert np.allclose(m["n"], 2e19, rtol=1e-6, atol=0)
+    assert np.allclose(m["T"], 300.0, rtol=1e-8, atol=0)
+    assert np.allclose(m["u"], 0.0, atol=1e-6 * np.sqrt(K_B * 300 / M_D2))
+
+
+def test_mixed_absorbance_moments_finite():
+    r = run_model(0.05, 0.3, absorbance={"gate1": 1.0, "gate2": 0.3})
+    mesh = moments_on_mesh(r)
+    for k in ("n", "T", "p"):
+        assert np.all(np.isfinite(mesh[k]))

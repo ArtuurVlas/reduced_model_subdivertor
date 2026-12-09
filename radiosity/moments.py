@@ -59,24 +59,23 @@ def _angle_range(x, qa, qb):
     return np.minimum(phi_a, phi_a + delta), np.maximum(phi_a, phi_a + delta)
 
 
-def _is_gate(panels):
-    return np.char.startswith(panels["label"].astype(str), "gate")
-
-
 def wall_moments(points, panels, J, T_wall, pieces=None):
-    """Contribution of all wall and pump panels (item 3), closed form per visible piece.
+    """Contribution of all panels that emit (walls, pump, partly absorbing gates; item 3),
+    closed form per visible piece.
 
     points (M, 2) [m] inside the gas; J (N,) emitted flux per panel [m^-2 s^-1];
-    T_wall [K]: one value or (N,) per panel (beta_i per panel; gate panels ignored);
+    T_wall [K]: one value or (N,) per panel (beta_i per panel); panels with J = 0 or NaN T
+    (gates that absorb everything) are skipped;
     pieces: visible_pieces(points, panels), computed here (non-strict) when None.
     Returns (n (M,), nu (M, 3), Mom (M, 3, 3)).
     """
     points = np.atleast_2d(np.asarray(points, dtype=float))
     pc = visible_pieces(points, panels, strict=False) if pieces is None else pieces
-    k = ~_is_gate(panels)[pc["panel"]]
+    J = np.asarray(J, dtype=float)
+    T_all = np.broadcast_to(np.asarray(T_wall, dtype=float), J.shape)
+    k = ((J != 0) & np.isfinite(T_all))[pc["panel"]]
     pm, pi = pc["point"][k], pc["panel"][k]
-    Jw = np.asarray(J, dtype=float)[pi]
-    T = np.broadcast_to(np.asarray(T_wall, dtype=float), panels["label"].shape)[pi]
+    Jw, T = J[pi], T_all[pi]
     beta = M_D2 / (2 * K_B * T)
     f1, f2 = _angle_range(points[pm], pc["qa"][k], pc["qb"][k])
     theta = f2 - f1                                  # angle each piece subtends at x
