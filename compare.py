@@ -7,7 +7,7 @@ Same options as show_results.py, plus the number of MC particles and the seed.
 Default: prints pumped and gate fractions (deterministic, MC +- 1 sigma, difference in
 sigma) and draws the show_results figure with the MC points and error bars added.
 --moments: compares the gas state instead, per cell of a cells x cells grid: prints the
-rms and max of (det - MC)/sigma for n, T, p, u_x, u_y and plots MC against deterministic.
+common shift and scatter of (det - MC)/sigma for n, T, p, u_x, u_y and plots MC against deterministic.
 """
 import matplotlib.pyplot as plt
 import numpy as np
@@ -43,6 +43,23 @@ def compare_moments(mesh_size, zeta_pump, gates, n_particles, seed, nx=10, ny=10
     return cell_average(det, nx, ny), mc["cells"]
 
 
+def z_summary(z):
+    """Summary of z = (det - MC) / sigma over cells or panels (NaN left out).
+
+    All cells (and panels) are tallied from the same particles, so the MC values share
+    one common shift: a run whose particles stay a little longer raises every cell at
+    once. Each sigma is right, but the z are not independent, and rms z alone is not
+    ~1 for pure noise. Split it: "shift" = mean z (pure noise: within about +-1, as one
+    draw; at most N(0, 1) when the cells move fully together), "scatter" = rms of
+    z - shift (pure noise: ~1), "max_dev" = max |z - shift|.
+    """
+    z = np.asarray(z, dtype=float)
+    z = z[np.isfinite(z)]
+    shift = z.mean()
+    return {"shift": shift, "scatter": np.sqrt(np.mean((z - shift) ** 2)),
+            "max_dev": np.abs(z - shift).max()}
+
+
 MOMENTS = [  # name, unit, how to take it from a cells dict
     ("n", "m$^{-3}$", lambda c: c["n"], lambda c: c["n_err"]),
     ("T", "K", lambda c: c["T"], lambda c: c["T_err"]),
@@ -53,11 +70,12 @@ MOMENTS = [  # name, unit, how to take it from a cells dict
 
 
 def print_moment_comparison(det, mc):
-    """Per quantity: rms and max over cells of z = (det - MC) / sigma."""
-    print(f"{'per cell':10s}{'rms z':>8s}{'max |z|':>9s}   (pure noise: rms ~1)")
+    """Per quantity, over cells, z = (det - MC) / sigma split as in z_summary."""
+    print(f"{'per cell':10s}{'shift':>8s}{'scatter':>9s}{'max dev':>9s}"
+          "   (pure noise: shift within ~+-1, scatter ~1; see z_summary)")
     for name, _, get, err in MOMENTS:
-        z = (get(det) - get(mc)) / err(mc)
-        print(f"{name:10s}{np.sqrt(np.nanmean(z**2)):8.2f}{np.nanmax(np.abs(z)):9.2f}")
+        s = z_summary((get(det) - get(mc)) / err(mc))
+        print(f"{name:10s}{s['shift']:+8.2f}{s['scatter']:9.2f}{s['max_dev']:9.2f}")
 
 
 def plot_moment_comparison(det, mc):
@@ -91,8 +109,10 @@ def print_comparison(det, mc):
     for name, d, m, e in rows:
         print(f"{name:20s}{d:14.4f}{m:12.4f} +- {e:.4f}{(d - m) / e:12.2f}")
     z = (det["arriving"] - mc["arriving"]) / mc["arriving_err"]
+    s = z_summary(z)
     print(f"per panel arriving rate, (det - MC)/sigma over {len(z)} panels: "
-          f"mean {z.mean():.2f}, rms {np.sqrt(np.mean(z**2)):.2f}, max |z| {np.abs(z).max():.2f}")
+          f"shift {s['shift']:+.2f}, scatter {s['scatter']:.2f}, max |z - shift| {s['max_dev']:.2f}"
+          "  (pure noise: shift within ~+-1, scatter ~1)")
 
 
 def main():
