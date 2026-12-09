@@ -307,7 +307,10 @@ the normal momentum or particle flux on its sensing surface).
 
 7. Limits: J constant per panel, so the error is O(panel size), largest near the
    boundary and in corners. On the boundary itself the containing panel subtends
-   theta = pi (limit from inside).
+   theta = pi (limit from inside). Where two panels meet (a mesh node on a side, or a
+   corner) the limit depends on the direction from which x approaches: the code comes in
+   along the inward normal (at a corner along the sum of the two normals), so at a node
+   on a straight side each of the two panels subtends pi/2.
 
 ## Arbitrary polygon geometry (written 2026-12-09)
 

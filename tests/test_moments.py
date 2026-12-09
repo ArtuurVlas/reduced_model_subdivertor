@@ -247,3 +247,84 @@ def test_mixed_walls_finite():
     m = moments_on_mesh(run_model(0.05, T_wall=MIXED))
     for key in ("n", "T", "p"):
         assert np.all(np.isfinite(m[key])), key
+
+
+# ---- arbitrary polygon geometry ---------------------------------------------------
+
+from pathlib import Path
+
+from radiosity.geometry import load_geometry
+
+ROOT = Path(__file__).resolve().parents[1]
+GEO = {"step": load_geometry(ROOT / "geometries/step.toml"),
+       "jt60sa": load_geometry(ROOT / "geometries/jt60sa_subdivertor.toml")}
+
+
+@pytest.mark.parametrize("g", ["step", "jt60sa"])
+def test_uniform_maxwellian(g):
+    # no pump, both gates at rest, 300 K, 1e19: uniform everywhere, also behind corners
+    geo = GEO[g]
+    r = run_model(0.02, 0.0, geometry=geo)
+    pts = (np.array([[0.1, 0.1], [0.3, 0.1], [0.1, 0.35], [0.05, 0.3], [0.19, 0.21]])
+           if g == "step" else geo["probe"][None, :] + np.array([[0, 0], [0.05, 0.05], [-0.03, 0.02]]))
+    # the moments themselves: with exactly uniform wall J the sum is exact
+    J0 = 1e19 * VBAR / 4
+    m = moments(pts, {**r, "J": np.full(len(r["J"]), J0)})
+    assert np.allclose(m["n"], 1e19, rtol=1e-12, atol=0)
+    assert np.allclose(m["T"], 300.0, rtol=1e-12, atol=0)
+    assert np.all(np.linalg.norm(m["u"], axis=1) < 1e-9)
+    # the whole model: on JT-60SA J is uniform only to ~1e-4 at mesh 0.02 (Gauss along the
+    # gate over shadow kinks in the gate factors), so the tolerance follows that
+    tol = 1e-6 if g == "step" else 1e-3
+    m = moments(pts, r)
+    assert np.allclose(m["n"], 1e19, rtol=tol, atol=0)
+    assert np.allclose(m["T"], 300.0, rtol=1e-8, atol=0)
+    assert np.all(np.linalg.norm(m["u"], axis=1) < 1e3 * tol)
+
+
+@pytest.mark.parametrize("g", ["step", "jt60sa"])
+def test_moments_on_mesh_finite(g):
+    # every node of the geometry's mesh, reflex corners included (limit from inside)
+    m = moments_on_mesh(run_model(0.02, 0.3, DRIFT, geometry=GEO[g]))
+    assert len(m["n"]) == len(m["nodes"])
+    for key in ("n", "T", "p", "u"):
+        assert np.all(np.isfinite(m[key])), key
+    assert np.all(m["n"] > 0)
+
+
+def test_cut_conservation_step():
+    r = run_model(0.05, 0.3, DRIFT, geometry=GEO["step"])
+    xq, wq = np.polynomial.legendre.leggauss(64)
+    y = 0.1 * (1 + xq)
+    m = moments(np.column_stack([np.full_like(y, 0.3), y]), r)
+    through = 0.1 * wq @ m["nu"][:, 0]                 # rightward through x = 0.3, 0 < y < 0.2
+    p = r["panels"]
+    right = (p["label"] == "pump") & (p["p0"][:, 0] >= 0.3 - 1e-12)
+    pumped_right = (r["zeta"][right] * r["arriving"][right]).sum()
+    assert through == pytest.approx(r["leaving"]["gate1"] - r["inflow"]["gate1"] + pumped_right, rel=1e-4)
+
+
+def test_points_outside_gas_raise():
+    r = run_model(0.05, geometry=GEO["step"])
+    with pytest.raises(ValueError, match="outside the gas"):
+        moments(np.array([[0.1, 0.1], [0.3, 0.3]]), r)
+
+
+def test_reflex_corner_is_limit_from_inside():
+    # the nudge goes along the bisector (-1, -1)/sqrt(2); the limit depends on the direction
+    r = run_model(0.02, 0.3, DRIFT, geometry=GEO["step"])
+    a = moments(np.array([[0.2, 0.2]]), r)
+    b = moments(np.array([[0.2 - 1e-7, 0.2 - 1e-7]]), r)
+    for key in ("n", "T", "p"):
+        assert a[key] == pytest.approx(b[key], rel=1e-5), key
+    assert np.allclose(a["u"], b["u"], rtol=1e-5, atol=1e-3)
+
+
+def test_cell_average_step_nan_outside():
+    c = cell_average(run_model(0.05, 0.3, geometry=GEO["step"]), 4, 4)
+    ix, iy = np.meshgrid(np.arange(4), np.arange(4))
+    out = ((ix >= 2) & (iy >= 2)).ravel()              # x > 0.2 and y > 0.2
+    for key in ("n", "u", "T", "p"):
+        v = c[key].reshape(16, -1)
+        assert np.all(np.isnan(v[out])), key
+        assert np.all(np.isfinite(v[~out])), key

@@ -53,7 +53,7 @@ def first_hit(pos, d, panels, eps=1e-9, skip=None):
     return np.where(np.isfinite(t_min), i, -1), t_min
 
 
-def visible_pieces(points, panels, normal=None, chunk=64):
+def visible_pieces(points, panels, normal=None, chunk=64, strict=True):
     """Visible pieces of every panel from every point (derivation.md part 2).
 
     points (M, 2) [m]. normal None: points strictly inside the gas, all directions.
@@ -61,16 +61,18 @@ def visible_pieces(points, panels, normal=None, chunk=64):
     only directions on its gas side, panels on that line are never seen.
     Returns a dict of flat arrays over the pieces: "point" (P,), "panel" (P,), "qa", "qb"
     (P, 2) [m], q_a nearer the panel's p0. A fully visible panel gives exactly p0, p1.
+    strict: a ray that meets no panel is an error (point outside the gas); False: that
+    direction sees nothing (open sets of panels, as in unit tests of single segments).
     """
     pts = np.atleast_2d(np.asarray(points, dtype=float))
-    parts = [_pieces(pts[s:s + chunk], s, panels, normal) for s in range(0, len(pts), chunk)]
+    parts = [_pieces(pts[s:s + chunk], s, panels, normal, strict) for s in range(0, len(pts), chunk)]
     if not parts:
         return {"point": np.zeros(0, int), "panel": np.zeros(0, int),
                 "qa": np.zeros((0, 2)), "qb": np.zeros((0, 2))}
     return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
 
 
-def _pieces(x, offset, panels, normal):
+def _pieces(x, offset, panels, normal, strict):
     """visible_pieces for one chunk of points x (B, 2); point indices start at offset."""
     p0, p1 = panels["p0"], panels["p1"]
     e = p1 - p0
@@ -98,19 +100,23 @@ def _pieces(x, offset, panels, normal):
     if normal is not None:              # panels on the point's own boundary line: never seen
         off = lambda q: np.abs((q[None] - x[:, None, :]) @ np.asarray(normal, float))
         skip = ((off(p0) < 1e-9) & (off(p1) < 1e-9))[b_idx]
-    j, _ = first_hit(x[b_idx], np.column_stack([np.cos(mid), np.sin(mid)]), panels, skip=skip)
-    if np.any(j < 0):
+    # eps 1e-12 m: points nudged 1e-9 m off the boundary still see the panel next to them
+    j, _ = first_hit(x[b_idx], np.column_stack([np.cos(mid), np.sin(mid)]), panels,
+                     eps=1e-12, skip=skip)
+    if strict and np.any(j < 0):
         bad = x[b_idx[j < 0][0]]
         raise ValueError(f"visible_pieces: a ray from {bad.tolist()} meets no panel "
                          "(point outside the gas, or on the boundary without normal?)")
 
-    # 3. cut the piece out of panel j with the two bounding rays (as positions u on j)
-    w = p0[j] - x[b_idx]
+    # 3. cut the piece out of panel j with the two bounding rays (as positions u on j);
+    #    rays that meet nothing (strict=False) keep j = -1 and are dropped in step 4
+    jj = np.maximum(j, 0)
+    w = p0[jj] - x[b_idx]
 
     def u_of(angle):
         r = np.column_stack([np.cos(angle), np.sin(angle)])
         with np.errstate(divide="ignore", invalid="ignore"):
-            u = _cross(w, r) / _cross(r, e[j])
+            u = _cross(w, r) / _cross(r, e[jj])
         u = np.clip(np.nan_to_num(u, nan=0.0), 0.0, 1.0)
         return np.where(u < 1e-9, 0.0, np.where(u > 1 - 1e-9, 1.0, u))
 
@@ -134,7 +140,7 @@ def _pieces(x, offset, panels, normal):
     lead = np.zeros(len(ids), int)
     lead[inv[::-1]] = np.arange(len(inv))[::-1]               # first interval of each run
     pb, pj = b_idx[lead], j[lead]
-    keep = u_max > u_min
+    keep = (u_max > u_min) & (pj >= 0)
     pb, pj, u_min, u_max = pb[keep], pj[keep], u_min[keep], u_max[keep]
 
     pos = lambda u: np.where((u == 1.0)[:, None], p1[pj],

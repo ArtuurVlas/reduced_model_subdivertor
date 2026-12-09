@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from montecarlo.tpmc import run_tpmc
-from radiosity.moments import cell_average, moments_on_mesh
+from radiosity.moments import cell_average, moments, moments_on_mesh
 from radiosity.solver import run_model
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -39,8 +39,21 @@ def test_box_fluxes_bit_identical(det):
 def test_box_moments_unchanged(det):
     m = moments_on_mesh(det)
     assert np.array_equal(m["nodes"], REF["nodes"])
+    x = REF["nodes"]
+    side = np.any((x == 0.0) | (x == 0.5), axis=1)
+    corner = np.all((x == 0.0) | (x == 0.5), axis=1)
+    inner = ~side | corner                  # interior nodes and corners: same nudge as before
     for key in ("n", "nu", "M"):
-        _close(m[key], REF["m_" + key], 1e-12)
+        _close(m[key][inner], REF["m_" + key][inner], 1e-12)
+    # side nodes sit on a panel junction, where the limit depends on the direction of
+    # approach: the nudge now goes along the inward normal (was: toward the box centre),
+    # so evaluate at the points the old code used
+    old = x.copy()
+    d = 0.25 - x[side]
+    old[side] += 1e-9 * d / np.linalg.norm(d, axis=1)[:, None]
+    m_old = moments(old, det)
+    for key in ("n", "nu", "M"):
+        _close(m_old[key], REF["m_" + key], 1e-12)
     c = cell_average(det, 4, 4)
     for key in ("n", "u", "T", "p"):
         _close(c[key], REF["c_" + key], 1e-12)
