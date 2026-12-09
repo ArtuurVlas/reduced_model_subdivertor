@@ -309,7 +309,7 @@ the normal momentum or particle flux on its sensing surface).
    boundary and in corners. On the boundary itself the containing panel subtends
    theta = pi (limit from inside).
 
-## Arbitrary polygon geometry (parts 1, 2, 4, 5 written 2026-12-09; part 3 to follow)
+## Arbitrary polygon geometry (written 2026-12-09)
 
 The boundary is now any closed simple polygon (a geometry file, see radiosity/geometry.py),
 e.g. the JT-60SA sub-divertor. It is not convex: the dome and the pump pocket hide parts
@@ -346,8 +346,12 @@ Angles subtended are the same in both.
 
 Definition. The visible pieces of panel i from x are the parts [q_a, q_b] of panel i
 (q_a, q_b points on the panel, q_a nearer to p0) such that every looking direction from
-x towards a point of [q_a, q_b] meets panel i before anything else. A panel can have no
-piece (fully hidden), one, or more (an obstacle in front of its middle).
+x towards a point of [q_a, q_b] meets panel i before anything else. A panel has no piece
+(fully hidden) or one. Two pieces would need an obstacle in front of the panel's middle
+with both sides visible; the obstacle is part of the wall, so it must connect to the rest
+of the boundary, and every way out crosses a line of sight to a visible point or the
+panel itself. That cannot happen in a polygon without islands. (The code would handle
+several pieces anyway.)
 
 Why only the directions to panel END POINTS matter. Turn the looking direction psi slowly.
 Along the ray the distance to each panel that the ray crosses changes continuously. The
@@ -399,7 +403,94 @@ sum 360.000 degrees.
 
 ### 3. Wall-wall view factors: crossed strings with taut strings
 
-(to be written: Task 5)
+Result (Hottel's crossed strings with obstructions): with a, b the ends of panel i and
+c, d the ends of panel j, both counter-clockwise (as in viewfactors.py),
+
+    F_ij = [ g(a, c) + g(b, d) - g(b, c) - g(a, d) ] / (2 L_i)
+
+where g(p, q) is the length of a string from p to q pulled TIGHT INSIDE THE GAS: the
+straight distance |pq| if p sees q, otherwise the shortest path around the corners in
+between. Same formula as the box, only the distance changes.
+
+Derivation. It uses the step the box derivation already has ("Gate source", item 4, last
+paragraph): for a cosine emitter H(alpha) = (1 + sin alpha)/2, and along the emitting
+panel d|q - s|/ds = -sin alpha_q.
+
+  A. From a point s on panel i, the fraction of its (cosine-law) emission that lands on
+     panel j is the window over the visible piece of j (part 4 with H = (1 + sin)/2):
+
+         w(s) = | sin alpha_2(s) - sin alpha_1(s) | / 2
+
+     alpha_1, alpha_2 = the two bounding directions of the visible piece, measured from
+     n_i toward t_i (s increases along t_i).
+  B. Each bounding direction is the FIRST SEGMENT of a taut string from s to an end of j.
+     If c is visible, the string s -> c is straight and the piece ends at c. If c is
+     hidden behind a corner r, the piece ends where the ray from s through r (the shadow
+     edge) meets j, and the taut string s -> c is s -> r -> ... -> c: its first segment
+     points along that same ray.
+  C. Moving s along t_i, only the first segment of the taut string changes length (the
+     corners it wraps stay put), so
+
+         d g(s, q)/ds = -sin beta_q(s)      beta_q = direction of the first segment
+
+     exactly the box rule with |q - s| replaced by g(s, q).
+  D. So w(s) = | d g(s, c)/ds - d g(s, d)/ds | / 2, and integrating along panel i from
+     a to b:
+
+         L_i F_ij = int_a^b w ds = [ g(a, c) - g(b, c) + g(b, d) - g(a, d) ] / 2
+
+     which is the result.
+
+Fully hidden pair gives exactly 0. If j is hidden from all of panel i behind one corner
+r, all four strings run through r: g(p, q) = |pr| + |rq|. Then
+g(a,c) + g(b,d) - g(b,c) - g(a,d) = (|ar| + |rc|) + (|br| + |rd|) - (|br| + |rc|) - (|ar| + |rd|)
+= 0, term by term. No separate visibility test is needed.
+
+Row sums are 1. Fix panel i and add F_ij over all other panels j. Going around the
+boundary from b back to a, the end d of one panel is the start c of the next, so
+sum_j [g(a, c_j) - g(a, d_j)] telescopes to g(a, b) - g(a, a) = L_i, and
+sum_j [g(b, d_j) - g(b, c_j)] to g(b, a) - g(b, b) = L_i. Total 2 L_i: sum_j F_ij = 1,
+exactly, shadows or not. (Panels on panel i's own straight line give 0 by the formula;
+the code sets them, and the diagonal, to 0 as before.)
+
+Reciprocity is built in: swapping i and j swaps (a, b) with (c, d), and g is symmetric,
+so L_i F_ij = L_j F_ji exactly.
+
+Why shortest paths bend only at inward (reflex) corners. A taut string is straight
+except where it touches the wall. It can only rest against a corner that pokes into the
+gas (interior angle > 180 degrees); at an outward corner (< 180 degrees) the string
+would just cut across, shorter. So:
+
+    1. reflex corners r_k: panel junctions where the boundary turns right (clockwise)
+    2. D(r_k, r_l) = shortest path between reflex corners (straight if they see each
+       other; then Floyd-Warshall over all of them)
+    3. g(p, q) = |pq| if p sees q, else min over r_k seen from p and r_l seen from q of
+       |p r_k| + D(r_k, r_l) + |r_l q|
+
+In a convex shape there are no reflex corners, every pair sees each other, and g = |pq|:
+the box is unchanged.
+"p sees q" for two boundary points: no panel properly crosses the segment pq, and the
+segment stays in the gas (touching the wall or running along it is allowed; a segment
+through a corner is checked on both sides of the corner).
+
+Worked example, pump -> gate2 in the step (a = (0, 0), b = (0.4, 0), c = (0.2, 0.4),
+d = (0, 0.4); r = (0.2, 0.2)):
+
+    g(a, c) = sqrt(0.2)            = 0.447214   straight (passes r at x = 0.1 < 0.2)
+    g(b, d) = sqrt(0.32)           = 0.565685   straight, grazes r exactly
+    g(b, c) = |br| + |rc| = sqrt(0.08) + 0.2 = 0.482843   bends at r
+    g(a, d) = 0.4                               along the left wall
+
+    F = (0.447214 + 0.565685 - 0.482843 - 0.4) / 0.8 = 0.1625704
+    (all straight, as if there were no corner: 0.2071068)
+
+Check of A-D: integrating the window w(s) of part 4 directly along the pump (40 000
+points, visible pieces from radiosity/visibility.py) gives 0.1625703850, the formula
+0.1625703850. At s = (0.3, 0) the visible part of gate2 is from (0.1, 0.4) (the ray from s
+through r) to (0, 0.4); there d g(s, c)/ds = 0.4472136 = -sin of the direction s -> r.
+
+Hidden example, gate1 -> gate2 (a = (0.4, 0), b = (0.4, 0.2)): all four strings pass r
+(a -> d grazes it: |ad| = |ar| + |rd| = 0.565685), and F = 0 exactly.
 
 ### 4. Gate view factors and moments over visible pieces
 
