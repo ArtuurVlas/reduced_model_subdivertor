@@ -1,10 +1,10 @@
-"""Test-particle Monte Carlo (TPMC) for the 2D box: an independent check of the
+"""Test-particle Monte Carlo (TPMC) in the 2D gas (any polygon): an independent check of the
 deterministic radiosity model. It uses its own velocity sampling and ray tracing,
 and shares only the panel geometry (for tallying hits) with the deterministic model.
 
 Velocities are sampled in the local frame of the emitting surface:
 v_n along the inward normal, v_t along the panel tangent (both in the plane) and v_z
-out of plane [m/s]. In the extruded box only (v_n, v_t) set the 2D flight direction.
+out of plane [m/s]. In the extruded slab only (v_n, v_t) set the 2D flight direction.
 """
 from math import erf, pi, sqrt
 
@@ -12,9 +12,11 @@ import numpy as np
 
 from radiosity.constants import K_B, M_D2
 # Only the gate input data, the analytic inflow formula (checked against brute-force
-# integration in the tests) and the T_wall input per panel are shared; no view factors,
-# H(alpha) or solver.
+# integration in the tests), the T_wall input per panel and the ray-panel intersection
+# first_hit (also used for the gate factors' visible pieces) are shared; no view factors,
+# taut strings, H(alpha) or solver.
 from radiosity.gatesource import complete_gates, default_gates, inflow_per_length
+from radiosity.visibility import cells_inside, first_hit
 from radiosity.walls import panel_temperatures
 
 
@@ -93,23 +95,22 @@ def sample_gate_inflow(rng, k, T, U_n, U_t, V_z):
     return v_n, rng.normal(U_t, sig, k), rng.normal(V_z, sig, k)
 
 
-def _first_hit(pos, d, W, H):
-    """Fly from pos (m, 2) along unit directions d (m, 2) to the box boundary [m].
+def _first_hit(pos, d, panels):
+    """Fly from pos (m, 2) along unit directions d (m, 2) to the polygon boundary [m].
 
-    Only sides the particle moves toward are candidates, so the side it starts on is
-    never hit again. Returns the boundary arc coordinate s (m,) [m] of the hit point,
-    counter-clockwise from the origin: bottom x, right W + y, top W + H + (W - x),
-    left 2W + H + (H - y).
+    A panel whose line the particle sits on (within 1e-9 m) and which it moves away from
+    is never a candidate, so the panel it starts on is not hit again, while a neighbour
+    across a corner still is. Returns the boundary arc coordinate s (m,) [m] of the hit
+    point, s0[i] + |hit - p0[i]| on the panel i that is hit.
     """
-    with np.errstate(divide="ignore", invalid="ignore"):
-        t = np.stack([np.where(d[:, 1] < 0, -pos[:, 1] / d[:, 1], np.inf),        # bottom
-                      np.where(d[:, 0] > 0, (W - pos[:, 0]) / d[:, 0], np.inf),   # right
-                      np.where(d[:, 1] > 0, (H - pos[:, 1]) / d[:, 1], np.inf),   # top
-                      np.where(d[:, 0] < 0, -pos[:, 0] / d[:, 0], np.inf)])       # left
-    side = np.argmin(t, axis=0)
-    hit = pos + t[side, np.arange(len(side))][:, None] * d
-    x, y = np.clip(hit[:, 0], 0, W), np.clip(hit[:, 1], 0, H)
-    return np.choose(side, [x, W + y, W + H + (W - x), 2 * W + H + (H - y)])
+    n = panels["normal"]
+    dist = np.einsum("mnk,nk->mn", pos[:, None, :] - panels["p0"][None], n)   # to each line
+    skip = (np.abs(dist) < 1e-9) & (d @ n.T >= 0)
+    i, t = first_hit(pos, d, panels, eps=0.0, skip=skip)
+    if np.any(i < 0):
+        raise RuntimeError(f"a flight from {pos[i < 0][0].tolist()} left the polygon")
+    hit = pos + t[:, None] * d
+    return panels["s0"][i] + np.linalg.norm(hit - panels["p0"][i], axis=1)
 
 
 def _start_particles(rng, k, panels, gates, gate_rate):
@@ -176,8 +177,6 @@ def _run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_panel, max_flights
     sum tau, sum tau v (C, 3), sum tau v v (C, 3, 3), tau = chord / in-plane speed [s].
     """
     N = len(panels["length"])
-    W = max(panels["p0"][:, 0].max(), panels["p1"][:, 0].max())
-    H = max(panels["p0"][:, 1].max(), panels["p1"][:, 1].max())
     gate_names = list(gates)
     kind = np.full(N, -1)                         # -1 wall, -2 pump, >= 0 gate index
     kind[panels["label"] == "pump"] = -2
@@ -195,7 +194,7 @@ def _run_batch(rng, k, panels, gates, gate_rate, zeta_pump, T_panel, max_flights
         if len(pos) == 0:
             break
         # fly to the boundary and find the panel that is hit
-        s = _first_hit(pos, d, W, H)
+        s = _first_hit(pos, d, panels)
         i = np.clip(np.searchsorted(panels["s0"], s, side="right") - 1, 0, N - 1)
         hit = panels["p0"][i] + ((s - panels["s0"][i]) / panels["length"][i])[:, None] \
             * (panels["p1"][i] - panels["p0"][i])
@@ -259,7 +258,8 @@ def _nan_mean_err(a):
 
 def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=20,
              seed=12345, max_flights=100_000, T_wall=300.0, grid=None):
-    """Test-particle Monte Carlo of the box; returns a dict of tallies with error bars.
+    """Test-particle Monte Carlo in the polygon of the panels; returns a dict of tallies
+    with error bars.
 
     panels: panel dict (geometry only); zeta_pump [-]; gates: dict label -> list of
     Maxwellian components (default: default_gates()); T_wall [K]: wall and pump
@@ -269,9 +269,10 @@ def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=2
     sqrt(n_batches).
 
     grid = (nx, ny): also return "cells", the gas state per cell of an nx x ny grid over
-    the box from track-length estimators: n [m^-3], u [m/s] (C, 3), T [K], p [Pa], each
-    with its batch error (key + "_err"), and x_edges, y_edges [m]. Cell c = iy * nx + ix.
+    the bounding box from track-length estimators: n [m^-3], u [m/s] (C, 3), T [K], p [Pa],
+    each with its batch error (key + "_err"), and x_edges, y_edges [m]. Cell c = iy * nx + ix.
     u, T, p are derived per batch, then averaged over the batches that visited the cell.
+    Cells not fully inside the gas are NaN (value and error).
     """
     _, T_panel = panel_temperatures(panels, T_wall)
     gates = complete_gates(panels, default_gates() if gates is None else gates)
@@ -314,7 +315,9 @@ def run_tpmc(panels, zeta_pump=0.3, gates=None, n_particles=200_000, n_batches=2
         area = np.diff(edges[0])[0] * np.diff(edges[1])[0]
         per = [_cell_moments(b[4], total / k, area) for b in batches]
         cells = {"x_edges": edges[0], "y_edges": edges[1]}
+        full = cells_inside(panels, *edges)
         for j, key in enumerate(("n", "u", "T", "p")):
             cells[key], cells[key + "_err"] = _nan_mean_err(np.array([q[j] for q in per]))
+            cells[key][~full] = cells[key + "_err"][~full] = np.nan
         out["cells"] = cells
     return out

@@ -53,3 +53,26 @@ def test_compare_passes_T_wall(monkeypatch):
     monkeypatch.setattr(compare, "run_tpmc", spy)
     det, _ = compare.compare_moments(0.05, 0.3, None, 200, 1, nx=2, ny=2, T_wall=450.0)
     assert seen["T_wall"] == 450.0
+
+
+# ---- arbitrary polygon geometry ---------------------------------------------------
+
+from pathlib import Path
+
+from radiosity.geometry import load_geometry
+
+ROOT = Path(__file__).resolve().parents[1]
+GEO = {"step": ROOT / "geometries/step.toml", "jt60sa": ROOT / "geometries/jt60sa_subdivertor.toml"}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("g", ["step", "jt60sa"])
+def test_fractions_match_tpmc_polygon(g):
+    det, mc = compare_case(0.02, 0.3, _gates(DRIFT_V), 200_000, 1, geometry=load_geometry(GEO[g]))
+    assert abs(det["pumped_fraction"] - mc["pumped_fraction"]) < 3 * mc["pumped_fraction_err"]
+    for name in ("gate1", "gate2"):
+        assert abs(det["leaving_fraction"][name] - mc["leaving_fraction"][name]) \
+            < 3 * mc["leaving_fraction_err"][name]
+    z = (det["arriving"] - mc["arriving"]) / mc["arriving_err"]    # see the box test above
+    assert np.sqrt(np.mean(z**2)) < 1.3, f"rms z = {np.sqrt(np.mean(z**2)):.2f}"
+    assert np.all(np.abs(z) < 5), f"max |z| = {np.abs(z).max():.2f}"

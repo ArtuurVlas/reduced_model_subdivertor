@@ -224,3 +224,48 @@ def test_tpmc_mixed_walls_finite_cells():
 def test_tpmc_rejects_bad_T_wall():
     with pytest.raises(ValueError, match="T_wall"):
         run_tpmc(BOX, T_wall={"pump": 77.0})
+
+
+# ---- arbitrary polygon geometry ---------------------------------------------------
+
+from pathlib import Path
+
+from montecarlo.tpmc import _first_hit
+from radiosity.geometry import load_geometry
+from radiosity.mesh import build_panels
+
+ROOT = Path(__file__).resolve().parents[1]
+STEP_G = load_geometry(ROOT / "geometries/step.toml")
+STEP = build_panels(STEP_G, 0.05)
+
+
+def test_first_hit_arc_coordinate_step():
+    pos = np.array([[0.1, 0.1], [0.1, 0.35]])
+    d = np.array([[1.0, 0.0], [1.0, -1.0]]) / np.array([[1.0], [np.sqrt(2)]])
+    s = _first_hit(pos, d, build_panels(STEP_G, 0.1))
+    # gate1 at (0.4, 0.1); the vertical step edge at (0.2, 0.25)
+    assert s == pytest.approx([0.4 + 0.1, 0.4 + 0.2 + 0.2 + 0.05], abs=1e-12)
+
+
+def test_every_particle_ends_step():
+    r = run_tpmc(STEP, zeta_pump=0.3, gates=DRIFT, seed=7, n_particles=2000, n_batches=10)
+    assert r["pumped_fraction"] + sum(r["leaving_fraction"].values()) == pytest.approx(1.0, abs=1e-12)
+    assert 0 < r["pumped_fraction"] < 1
+
+
+def test_no_pump_everything_leaves_step():
+    r = run_tpmc(STEP, zeta_pump=0.0, seed=7, n_particles=2000, n_batches=10)
+    assert r["pumped_fraction"] == 0.0
+    walls = STEP["label"] == "wall"
+    assert np.array_equal(r["emitted"][walls], r["arriving"][walls])
+
+
+def test_cells_no_pump_uniform_step():
+    c = run_tpmc(STEP, zeta_pump=0.0, grid=(4, 4), n_particles=100_000, seed=11)["cells"]
+    ix, iy = np.meshgrid(np.arange(4), np.arange(4))
+    out = ((ix >= 2) & (iy >= 2)).ravel()              # x > 0.2 and y > 0.2: outside the gas
+    for key in ("n", "n_err", "u", "u_err", "T", "T_err", "p", "p_err"):
+        v = c[key].reshape(16, -1)
+        assert np.all(np.isnan(v[out])), key
+        assert np.all(np.isfinite(v[~out])), key
+    assert np.all(np.abs(c["n"][~out] - 1e19) < 5 * c["n_err"][~out])
