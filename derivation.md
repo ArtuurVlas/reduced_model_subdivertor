@@ -526,8 +526,15 @@ point. Hence sum_i Ftilde_gi = 1 stays exact and the model still conserves each 
 inflow exactly, shadows or not.
 What does change: as s moves along the gate, a shadow edge (the ray through r) sweeps
 over panel i, and the window fraction has a kink there. Gauss-Legendre in s converges
-more slowly across a kink, so the 16 points per gate panel have to be re-checked
-(Task 6: gate at rest against the exact view factor).
+more slowly across a kink. On the step the kinks fall on panel ends and 16 points per
+gate panel stay exact; on JT-60SA they do not, and in the no-pump test (gates at rest at
+T_w, which should give a uniform J) J is uniform to 1.6e-4 at mesh 0.02 m and 7.9e-5 at
+0.01 m instead of to round-off. Splitting the Gauss rule at the kinks would remove this.
+A gate point lies on the boundary: only the half circle on the gas side counts, and the
+panels on the gate's own line are skipped (a point 1e-16 m off a diagonal gate would
+otherwise see its own gate along grazing rays). A sliver narrower than 1e-9 rad at the
+edge of the half circle whose middle ray meets nothing (a ray grazing along a diagonal
+gate, past the next corner) is dropped: its weight in H is ~cos(alpha) ~ 0.
 
 Worked example, gate2 at rest (cosine law, H = (1 + sin alpha)/2), gate point
 s = (0.1, 0.4), n_g = (0, -1), t_g = (-1, 0). The ray from s through r meets the pump at
@@ -545,8 +552,12 @@ solve pos + t d = p0 + u e (two equations, two unknowns; cross(a, b) = a_x b_y -
     t = cross(p0 - pos, e) / cross(d, e),     u = cross(p0 - pos, d) / cross(d, e)
 
 The ray crosses the panel if 0 <= u <= 1 and t > 0; the first hit is the smallest such t
-over all panels. A particle leaving panel i sits on panel i's own line (t = 0 there), so
-only t > eps = 1e-9 m counts (round-off can give t ~ 1e-17 > 0 on the own line).
+over all panels. A particle leaving panel i sits on panel i's own line, where round-off
+can give t ~ 1e-17 > 0. So a panel is not a candidate when the particle sits on its line
+(within 1e-9 m) and moves to its gas side (d . n >= 0): moving away from a line it cannot
+cross it. Every other panel counts for any t > 0, so a particle starting within 1e-9 m of
+a convex corner still hits the panel just across that corner (a fixed eps on t would let
+it slip out of the polygon there).
 Panels parallel to d (cross(d, e) = 0) are never hit. The arc coordinate of the hit is
 s = s0_i + u L_i, so the rest of the Monte Carlo (which panel, pump or gate, re-emission)
 is unchanged. The same ray cast is step 2 of part 2.

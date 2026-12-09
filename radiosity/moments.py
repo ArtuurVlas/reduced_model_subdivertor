@@ -151,13 +151,23 @@ def gate_moments(points, panels, gates, n_gauss=64, pieces=None):
     return n, nu, Mom
 
 
+MAX_PIECES = 2_000_000             # points x panels held at once in _sums (memory)
+
+
 def _sums(points, result, n_gauss):
     """n, n u and M at points: wall/pump panels (at result["T_panel"]) plus gates,
-    over the visible pieces (computed once for both)."""
-    pc = visible_pieces(points, result["panels"])
-    wn, wnu, wM = wall_moments(points, result["panels"], result["J"], result["T_panel"], pc)
-    gn, gnu, gM = gate_moments(points, result["panels"], result["gates"], n_gauss, pc)
-    return wn + gn, wnu + gnu, wM + gM
+    over the visible pieces (computed once for both). Points are taken in chunks of at
+    most MAX_PIECES / N; each point's sums do not depend on the chunk."""
+    p = result["panels"]
+    step = max(1, MAX_PIECES // len(p["p0"]))
+    parts = []
+    for a in range(0, max(len(points), 1), step):
+        x = points[a:a + step]
+        pc = visible_pieces(x, p)
+        wn, wnu, wM = wall_moments(x, p, result["J"], result["T_panel"], pc)
+        gn, gnu, gM = gate_moments(x, p, result["gates"], n_gauss, pc)
+        parts.append((wn + gn, wnu + gnu, wM + gM))
+    return tuple(np.concatenate(k) for k in zip(*parts))
 
 
 def _derive(n, nu, Mom):

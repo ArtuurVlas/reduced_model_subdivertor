@@ -212,7 +212,8 @@ def describe(case):
     """Header text of a run: model inputs, each gate's Maxwellians, MC settings if used."""
     T = case["T_wall"]
     T_text = ", ".join(f"{s} {t:g} K" for s, t in T.items()) if isinstance(T, dict) else f"{T:g} K"
-    lines = [f"geometry {case['geometry']['title']}",
+    g = case["geometry"]
+    lines = [f"geometry {g['title']}" + (f" ({g['path']})" if g["path"] is not None else ""),
              f"mesh {case['mesh_size']:g} m, zeta {case['zeta']:g}, T_wall {T_text}"]
     for g, comps in case["gates"].items():
         if not comps:
@@ -345,6 +346,8 @@ def main(argv=None, root=None):
     root = HERE if root is None else Path(root)
     case = load_case(path)                      # a bad file fails before anything is made
     text = path.read_bytes()                    # saved as read, even if edited during the run
+    geo = case["geometry"]["path"]
+    geo_text = None if geo is None else Path(geo).read_bytes()
     if not case["run"]["save"]:
         run_case(case)
         plt.show()
@@ -355,6 +358,13 @@ def main(argv=None, root=None):
         out = run_case(case)
     d = new_results_dir(root)
     (d / "case.toml").write_bytes(text)
+    if geo is not None:                         # at the same place relative to the case file,
+        try:                                    # so the saved case runs again as it is
+            rel = Path(geo).resolve().relative_to(path.parent.resolve())
+        except ValueError:                      # outside the case folder: kept by name
+            rel = Path(Path(geo).name)
+        (d / rel).parent.mkdir(parents=True, exist_ok=True)
+        (d / rel).write_bytes(geo_text)
     (d / "summary.txt").write_text(buf.getvalue(), encoding="utf-8")
     for name, fig in out["figures"].items():
         fig.savefig(d / f"{name}.png", dpi=120)

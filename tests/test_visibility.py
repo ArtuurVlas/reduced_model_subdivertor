@@ -156,3 +156,39 @@ def test_pieces_from_tilted_gate_never_see_own_line():
     # a point 1e-16 m off the line, 1e-5 m from the gate's corner, sees that corner
     # 1e-11 rad off the half circle's edge: round-off, hence 1e-10
     assert np.allclose(tot, np.pi, rtol=0, atol=1e-10)
+
+
+@pytest.mark.parametrize("gate", ["gate1", "gate2"])
+def test_pieces_from_diagonal_gates_fine_mesh(gate):
+    """Final review: at mesh 0.005 a gate Gauss point 1e-16 m off its diagonal line
+    leaves a sliver ~1e-14 rad wide at the edge of the half circle, whose middle ray grazes
+    along the gate and meets nothing. Such slivers see nothing worth counting."""
+    p = build_panels(load_geometry(ROOT / "geometries/jt60sa_subdivertor.toml"), 0.005)
+    g = p["label"] == gate
+    xq, _ = np.polynomial.legendre.leggauss(16)
+    a, b = p["p0"][g], p["p1"][g]
+    s = (0.5 * (a + b)[:, None, :] + 0.5 * xq[None, :, None] * (b - a)[:, None, :]).reshape(-1, 2)
+    pc = visible_pieces(s, p, normal=p["normal"][g][0])
+    tot = np.bincount(pc["point"], weights=piece_angles(s, pc), minlength=len(s))
+    assert np.allclose(tot, np.pi, rtol=0, atol=1e-10)
+
+
+def test_pieces_memory_bounded(monkeypatch):
+    """Final review: first_hit builds (rays x panels) arrays; with 64 points per chunk and
+    ~2N rays per point that grew as N^2 (GBs at fine meshes). Chunks now keep rays x
+    panels below visibility.MAX_RAYS_X_PANELS, with the same pieces."""
+    import radiosity.visibility as vis
+    p = build_box_panels(0.005)                       # N = 400 panels
+    pts = _random_inside(p, 50)
+    sizes, real = [], vis.first_hit
+
+    def spy(pos, d, panels, **kw):
+        sizes.append(len(pos) * len(panels["p0"]))
+        return real(pos, d, panels, **kw)
+    monkeypatch.setattr(vis, "first_hit", spy)
+    pc = vis.visible_pieces(pts, p)
+    assert max(sizes) <= vis.MAX_RAYS_X_PANELS
+    monkeypatch.setattr(vis, "first_hit", real)
+    ref = vis.visible_pieces(pts, p, chunk=64)
+    for key in ("point", "panel", "qa", "qb"):
+        assert np.array_equal(pc[key], ref[key]), key

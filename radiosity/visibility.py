@@ -53,7 +53,10 @@ def first_hit(pos, d, panels, eps=1e-9, skip=None):
     return np.where(np.isfinite(t_min), i, -1), t_min
 
 
-def visible_pieces(points, panels, normal=None, chunk=64, strict=True):
+MAX_RAYS_X_PANELS = 2_000_000     # size of first_hit's (rays, panels) arrays per chunk
+
+
+def visible_pieces(points, panels, normal=None, chunk=None, strict=True):
     """Visible pieces of every panel from every point (derivation.md part 2).
 
     points (M, 2) [m]. normal None: points strictly inside the gas, all directions.
@@ -63,8 +66,13 @@ def visible_pieces(points, panels, normal=None, chunk=64, strict=True):
     (P, 2) [m], q_a nearer the panel's p0. A fully visible panel gives exactly p0, p1.
     strict: a ray that meets no panel is an error (point outside the gas); False: that
     direction sees nothing (open sets of panels, as in unit tests of single segments).
+    chunk: points per call of first_hit; None keeps rays x panels below MAX_RAYS_X_PANELS
+    (each point casts up to 2N + 2 rays). The pieces do not depend on it.
     """
     pts = np.atleast_2d(np.asarray(points, dtype=float))
+    if chunk is None:
+        N = len(panels["p0"])
+        chunk = max(1, MAX_RAYS_X_PANELS // ((2 * N + 2) * N))
     parts = [_pieces(pts[s:s + chunk], s, panels, normal, strict) for s in range(0, len(pts), chunk)]
     if not parts:
         return {"point": np.zeros(0, int), "panel": np.zeros(0, int),
@@ -103,13 +111,16 @@ def _pieces(x, offset, panels, normal, strict):
     # eps 1e-12 m: points nudged 1e-9 m off the boundary still see the panel next to them
     j, _ = first_hit(x[b_idx], np.column_stack([np.cos(mid), np.sin(mid)]), panels,
                      eps=1e-12, skip=skip)
-    if strict and np.any(j < 0):
-        bad = x[b_idx[j < 0][0]]
+    # a sliver < 1e-9 rad that meets nothing (a ray grazing along a diagonal gate from a
+    # point 1e-16 m off its line) sees nothing worth counting: dropped like j = -1 below
+    lost = (j < 0) & (hi - lo >= 1e-9)
+    if strict and np.any(lost):
+        bad = x[b_idx[lost][0]]
         raise ValueError(f"visible_pieces: a ray from {bad.tolist()} meets no panel "
                          "(point outside the gas, or on the boundary without normal?)")
 
     # 3. cut the piece out of panel j with the two bounding rays (as positions u on j);
-    #    rays that meet nothing (strict=False) keep j = -1 and are dropped in step 4
+    #    rays that meet nothing (slivers, or strict=False) keep j = -1, dropped in step 4
     jj = np.maximum(j, 0)
     w = p0[jj] - x[b_idx]
 

@@ -328,3 +328,23 @@ def test_cell_average_step_nan_outside():
         v = c[key].reshape(16, -1)
         assert np.all(np.isnan(v[out])), key
         assert np.all(np.isfinite(v[~out])), key
+
+
+def test_moments_memory_bounded(monkeypatch):
+    # final review: all points' pieces at once grew as points x panels (0.9 GB on the box
+    # at mesh 0.005); _sums now takes the points in chunks of at most MAX_PIECES pieces
+    import radiosity.moments as mom
+    r = run_model(0.05, 0.3, DRIFT)
+    pts = np.random.default_rng(1).uniform(0.01, 0.49, (500, 2))
+    whole = mom._sums(pts, r, 64)
+    sizes, real = [], mom.visible_pieces
+
+    def spy(x, panels, **kw):
+        sizes.append(len(x) * len(panels["p0"]))
+        return real(x, panels, **kw)
+    monkeypatch.setattr(mom, "visible_pieces", spy)
+    monkeypatch.setattr(mom, "MAX_PIECES", 4000)          # 100 points of 40 panels
+    parts = mom._sums(pts, r, 64)
+    assert len(sizes) == 5 and max(sizes) <= 4000
+    for a, b in zip(whole, parts):
+        assert np.array_equal(a, b)

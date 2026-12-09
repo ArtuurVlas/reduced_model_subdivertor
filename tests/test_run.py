@@ -546,4 +546,19 @@ def test_probe_printed(tmp_path, capsys):
     (tmp_path / "noprobe.toml").write_text(no_probe, encoding="utf-8")
     run_case(_case(tmp_path, ("moments",), text=_with_geometry(BASE, "noprobe.toml")))
     out = capsys.readouterr().out
-    assert "probe" not in out and out.splitlines()[0].startswith("geometry ")
+    assert not any(line.startswith("probe (") for line in out.splitlines())
+    assert out.splitlines()[0].startswith("geometry ")
+
+
+def test_saved_run_keeps_its_geometry(tmp_path):
+    # final review: the saved case.toml names its geometry relative to itself, so the
+    # geometry file is saved next to it at that place, and the summary names the file
+    (tmp_path / "shapes").mkdir()
+    (tmp_path / "shapes" / "step.toml").write_text(STEP_FILE.read_text(encoding="utf-8"), encoding="utf-8")
+    path = _case_file(tmp_path, ("results", "save"), text=_with_geometry(BASE, "shapes/step.toml"))
+    d = run.main([str(path)], root=tmp_path / "out")
+    assert (d / "shapes" / "step.toml").read_bytes() == (tmp_path / "shapes" / "step.toml").read_bytes()
+    assert np.array_equal(load_case(d / "case.toml")["geometry"]["corners"],
+                          load_geometry(STEP_FILE)["corners"])
+    first = (d / "summary.txt").read_text(encoding="utf-8").splitlines()[0]
+    assert first.startswith("geometry step") and "step.toml" in first
