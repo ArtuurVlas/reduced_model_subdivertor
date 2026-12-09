@@ -104,14 +104,17 @@ def plot_moment_comparison(det, mc):
 
 
 def print_comparison(det, mc):
-    """Table of fractions: deterministic, MC +- sigma, (det - MC) / sigma; and a
+    """Table of fractions: deterministic, MC +- sigma, (det - MC) / sigma ("exact" when the
+    MC fraction has no spread, e.g. every particle pumped); and a
     per-panel summary of (det - MC) / sigma for the arriving rate."""
     rows = [("pumped", det["pumped_fraction"], mc["pumped_fraction"], mc["pumped_fraction_err"])]
     rows += [(f"out {g}", det["leaving_fraction"][g], mc["leaving_fraction"][g],
               mc["leaving_fraction_err"][g]) for g in det["leaving_fraction"]]
     print(f"{'fraction of inflow':20s}{'deterministic':>14s}{'Monte Carlo':>20s}{'diff/sigma':>12s}")
     for name, d, m, e in rows:
-        print(f"{name:20s}{d:14.4f}{m:12.4f} +- {e:.4f}{(d - m) / e:12.2f}")
+        # MC error 0: every particle ended the same way, the MC fraction is exact
+        z = f"{(d - m) / e:.2f}" if e > 0 else "exact" if abs(d - m) < 1e-9 else f"diff {d - m:+.1e}"
+        print(f"{name:20s}{d:14.4f}{m:12.4f} +- {e:.4f}{z:>12s}")
     z = (det["arriving"] - mc["arriving"]) / mc["arriving_err"]
     s = z_summary(z)
     print(f"per panel arriving rate, (det - MC)/sigma over {len(z)} panels: "

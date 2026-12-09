@@ -94,3 +94,18 @@ def test_det_vs_mc_with_absorbance(absorbance, T_reflect, gates):
     for g in ("gate1", "gate2"):
         assert abs(det["leaving_fraction"][g] - mc["leaving_fraction"][g]) < 3 * mc["leaving_fraction_err"][g] + 1e-12
     _assert_panels_agree(det, mc)
+
+
+def test_print_comparison_exact_fractions(capsys):
+    # both gates reflect: every MC particle is pumped, so the MC fractions are exact
+    # (error 0); the table must say so instead of dividing by zero
+    import warnings
+    from compare import print_comparison
+    det, mc = compare_case(0.05, 0.3, None, 2_000, 1, absorbance={"gate1": 0, "gate2": 0})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        print_comparison(det, mc)
+    out = capsys.readouterr().out
+    rows = [l for l in out.splitlines() if l.startswith(("pumped", "out gate"))]
+    assert len(rows) == 3 and all(l.rstrip().endswith("exact") for l in rows)
+    assert not any(w in l for l in rows for w in ("inf", "nan"))
