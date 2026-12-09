@@ -96,8 +96,9 @@ with SOLPS is for.
 - α = 0 at every gate, ζ_pump > 0: pumped fraction = 1 and leaving = 0, to solver
   precision.
 - Conservation at α = 0.5: inflow = leaving + pumped.
-- Closed box at equilibrium: the box, all gates α = 0, gate Maxwellian at rest at T equal
-  to the wall T. The density inside is uniform, as for a uniform Maxwellian.
+- Equilibrium: the box, ζ_pump = 0, all gates α = 0.5, gate Maxwellians at rest at the wall
+  T with n_in. The gas inside is a uniform Maxwellian with n = n_in / α, at rest. This
+  holds because each gate then emits n_in v̄/4 + (1 - α) n v̄/4 = n v̄/4, like a wall.
 - T_gate: two components give their flux-weighted T; `T_reflect` overrides it; α < 1
   without inflow and without `T_reflect` raises.
 - No sink raises ValueError.
