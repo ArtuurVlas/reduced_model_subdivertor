@@ -2,8 +2,9 @@
 
 T_wall is either one temperature [K] for every wall and pump segment, or a dict
 segment name -> temperature [K] naming exactly the non-gate segments of the panels
-(panels["segment"]; panels without that field use their labels). Gate panels get NaN:
-gas leaving a gate is set by the gate's Maxwellians, not by a wall temperature.
+(panels["segment"]; panels without that field use their labels). Gate panels get their
+gate's re-emission temperature T_gate (gatesource.gate_temperatures), NaN for a gate that
+absorbs everything: its inflow is set by its Maxwellians, not by a temperature.
 """
 import math
 import numbers
@@ -31,9 +32,10 @@ def _temperature(name, v):
     return float(v)
 
 
-def panel_temperatures(panels, T_wall):
+def panel_temperatures(panels, T_wall, T_gate=None):
     """(T_seg, T_panel): T_seg dict segment -> T [K] for every wall segment; T_panel (N,)
-    [K] per panel, NaN on gate panels. Raises ValueError for a missing or unknown segment
+    [K] per panel. Gate panels get T_gate[label] (dict gate label -> T), NaN when T_gate
+    is None or does not name the gate. Raises ValueError for a missing or unknown segment
     or a temperature that is not finite and > 0."""
     names = wall_segments(panels)
     if isinstance(T_wall, dict):
@@ -50,6 +52,8 @@ def panel_temperatures(panels, T_wall):
     T_panel = np.full(len(seg), np.nan)
     for s, t in T_seg.items():
         T_panel[(seg == s) & ~gate] = t
+    for g, t in (T_gate or {}).items():
+        T_panel[panels["label"] == g] = t
     return T_seg, T_panel
 
 

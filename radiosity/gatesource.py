@@ -9,6 +9,9 @@ outside the gate; only its inward half enters. A gate is a list of components.
 Directions leaving a gate are given by the in-plane angle alpha [rad] from the gate's
 inward unit normal n_g toward its unit tangent t_g:  e = cos(alpha) n_g + sin(alpha) t_g.
 """
+import math
+import numbers
+
 import numpy as np
 from scipy.integrate import cumulative_trapezoid
 from scipy.special import erfc
@@ -81,6 +84,66 @@ def complete_gates(panels, gates):
     if unknown:
         raise ValueError(f"gate(s) {unknown} not on the panels; the panels have {labels}")
     return {g: list(gates.get(g, [])) for g in labels}
+
+
+def _gate_labels(panels):
+    return sorted({str(l) for l in panels["label"] if str(l).startswith("gate")})
+
+
+def complete_absorbance(panels, absorbance, zeta_pump):
+    """Absorbance alpha [-] of every gate on the panels: dict label -> float, default 1.
+
+    A gate captures alpha of the gas reaching it (it leaves) and re-emits the rest
+    diffusely. Raises ValueError for a label that is not a gate on the panels, a value
+    that is not a finite number in [0, 1], or no sink (zeta_pump = 0 and every alpha = 0).
+    """
+    labels = _gate_labels(panels)
+    absorbance = {} if absorbance is None else absorbance
+    unknown = sorted(set(absorbance) - set(labels))
+    if unknown:
+        raise ValueError(f"absorbance: gate(s) {unknown} not on the panels; the panels have {labels}")
+    out = {}
+    for g in labels:
+        a = absorbance.get(g, 1.0)
+        if not isinstance(a, numbers.Real) or not (0.0 <= a <= 1.0):
+            raise ValueError(f"absorbance[{g!r}] must be a number in [0, 1], got {a!r}")
+        out[g] = float(a)
+    if zeta_pump == 0 and all(a == 0 for a in out.values()):
+        raise ValueError("no sink: zeta_pump = 0 and every gate has absorbance 0, "
+                         "so the gas has no way out")
+    return out
+
+
+def gate_temperatures(panels, gates, absorbance, T_reflect=None):
+    """Re-emission temperature T_gate [K] per gate: dict label -> float, NaN where alpha = 1.
+
+    gates, absorbance: completed dicts (complete_gates, complete_absorbance). T_gate is
+    the inflow-weighted temperature of the gate's components, sum_k gamma_k T_k /
+    sum_k gamma_k (gamma_k = inflow_per_length), unless T_reflect[label] is given.
+    Raises ValueError for an unknown label or a bad value in T_reflect, and for a gate
+    with alpha < 1, no inflow and no T_reflect.
+    """
+    T_reflect = {} if T_reflect is None else T_reflect
+    unknown = sorted(set(T_reflect) - set(absorbance))
+    if unknown:
+        raise ValueError(f"T_reflect: gate(s) {unknown} not on the panels; "
+                         f"the panels have {sorted(absorbance)}")
+    out = {}
+    for g, a in absorbance.items():
+        if g in T_reflect:
+            t = T_reflect[g]
+            if not isinstance(t, numbers.Real) or not (math.isfinite(t) and t > 0):
+                raise ValueError(f"T_reflect[{g!r}] must be a finite temperature > 0 [K], got {t!r}")
+            out[g] = float(t)
+        elif a == 1.0:
+            out[g] = np.nan
+        else:
+            n_g = panels["normal"][panels["label"] == g][0]
+            gam = np.array([inflow_per_length(c, n_g) for c in gates.get(g, [])])
+            if gam.sum() == 0:
+                raise ValueError(f"{g}: absorbance < 1 needs T_reflect (no inflow to take T from)")
+            out[g] = float(gam @ np.array([c["T"] for c in gates[g]]) / gam.sum())
+    return out
 
 
 def default_gates():

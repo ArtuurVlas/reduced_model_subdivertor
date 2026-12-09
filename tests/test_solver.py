@@ -143,3 +143,49 @@ def test_run_model_keeps_geometry():
     g = load_geometry(ROOT / "geometries/step.toml")
     assert run_model(0.05, geometry=g)["geometry"] is g
     assert run_model(0.05)["geometry"]["title"] == "box"
+
+
+# Gate absorbance alpha: gates capture alpha, re-emit the rest diffusely at T_gate
+
+def test_absorbance_one_is_unchanged():
+    a = run_model(0.05)
+    b = run_model(0.05, absorbance={"gate1": 1.0, "gate2": 1})
+    for k in ("Y", "emitted", "arriving", "J", "Phi"):
+        assert np.array_equal(a[k], b[k])
+    assert a["pumped"] == b["pumped"] and a["leaving"] == b["leaving"]
+    assert b["absorbance"] == {"gate1": 1.0, "gate2": 1.0}
+    assert all(np.isnan(t) for t in b["T_gate"].values())
+
+
+def test_reflecting_gates_everything_pumped():
+    r = run_model(0.05, 0.3, absorbance={"gate1": 0.0, "gate2": 0.0})
+    assert r["pumped_fraction"] == pytest.approx(1.0, abs=1e-10)
+    assert all(abs(v) < 1e-10 for v in r["leaving_fraction"].values())
+
+
+@pytest.mark.parametrize("absorbance", [{"gate1": 0.5}, {"gate1": 0.5, "gate2": 0.2}])
+def test_conservation_with_absorbance(absorbance):
+    r = run_model(0.05, 0.3, absorbance=absorbance)
+    assert _balance(r) == pytest.approx(sum(r["inflow"].values()), rel=1e-12)
+
+
+def test_open_gate_reflects_at_T_reflect():
+    g = {"gate1": [{"n": 1e19, "T": 300.0, "V": np.zeros(3)}], "gate2": []}
+    r = run_model(0.05, 0.3, g, absorbance={"gate2": 0.4}, T_reflect={"gate2": 500.0})
+    assert _balance(r) == pytest.approx(sum(r["inflow"].values()), rel=1e-12)
+    assert r["T_gate"]["gate2"] == 500.0
+    gate2 = r["panels"]["label"] == "gate2"
+    assert np.all(r["T_panel"][gate2] == 500.0)
+    assert r["emitted"][gate2].sum() > 0
+
+
+def test_no_sink_raises():
+    with pytest.raises(ValueError, match="no sink"):
+        run_model(0.05, 0.0, absorbance={"gate1": 0.0, "gate2": 0.0})
+
+
+@pytest.mark.parametrize("bad", [{"gate1": -0.1}, {"gate1": 1.5}, {"gate1": float("nan")},
+                                 {"gate3": 0.5}])
+def test_bad_absorbance_raises(bad):
+    with pytest.raises(ValueError):
+        run_model(0.05, absorbance=bad)

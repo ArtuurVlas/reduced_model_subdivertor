@@ -11,8 +11,9 @@ decisions; build step by step and check each step with the user before moving on
   (inflow), pump on the bottom.
 - Walls: diffuse, full accommodation (Maxwell kernel with alpha = 1) at wall temperature.
 - Pump: capture probability zeta (0 < zeta <= 1); the rest is diffusely re-emitted.
-- Gates: open boundaries (everything arriving leaves, zeta = 1); inflow is prescribed,
-  e.g. a drifting Maxwellian whose drift may point in any 3D direction.
+- Gates: open boundaries; inflow is prescribed, e.g. a drifting Maxwellian whose drift
+  may point in any 3D direction. Of the gas arriving at a gate a fraction alpha (the
+  absorbance, default 1) leaves; the rest is diffusely re-emitted (see Step 2).
 - Own Python mesh first (SOLPS grid later).
 - View factors: the geometry is a convex box without obstructions, so they follow
   directly from the geometry (see "View factors in the 2D box" below).
@@ -65,8 +66,16 @@ Walls and pump (Maxwell kernel, alpha = 1): isotropic half-Maxwellian, flux-norm
 
 Balance:  J = (1 - zeta) * Phi   (zeta = 0 on walls, 0 < zeta <= 1 on the pump).
 
-Gates: zeta = 1 (so J = 0); the prescribed emission f_gate is carried separately as a
-source term (Phi_dir below).
+Gates: zeta = alpha, the gate's absorbance (default 1, so J = 0); the prescribed emission
+f_gate is carried separately as a source term (Phi_dir below). With alpha < 1 the gate
+re-emits J = (1 - alpha) Phi diffusely, like a wall, at
+
+    T_gate = sum_k gamma_k T_k / sum_k gamma_k     (gamma_k: inflow per area of component k)
+
+or at a given T_reflect. The leaving rate of a gate is alpha times its arriving rate.
+alpha < 1 assumes the prescribed inflow is fresh gas only: gas that left and came back
+is the re-emitted part. An inflow that already contains returning gas (SOLPS's total
+inward flux through the gate line) pairs with alpha = 1.
 
 ### Step 3 — Arriving flux at a wall point x
 

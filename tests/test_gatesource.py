@@ -206,3 +206,35 @@ def test_gate_at_rest_matches_view_factor():
     Ft = _Ftilde_on(p, "gate2", [comp((0, 0, 0))], n_gauss=64)
     assert Ft[p["segment"] == "pump"].sum() == pytest.approx(0.325140769936442, rel=1e-3)
     assert Ft[p["segment"] == "gate1"].sum() == pytest.approx(0.0, abs=1e-12)   # hidden behind r
+
+
+# T_gate of a partly absorbing gate
+
+from radiosity.gatesource import complete_absorbance, complete_gates, gate_temperatures
+from radiosity.mesh import build_box_panels
+
+
+def test_gate_T_is_inflow_weighted():
+    p = build_box_panels(0.05)
+    n_g = p["normal"][p["label"] == "gate1"][0]
+    c1 = {"n": 1e19, "T": 300.0, "V": 500.0 * np.append(n_g, 0)}     # drifting inward
+    c2 = {"n": 1e19, "T": 900.0, "V": -500.0 * np.append(n_g, 0)}    # drifting outward
+    gates = complete_gates(p, {"gate1": [c1, c2]})
+    a = complete_absorbance(p, {"gate1": 0.5}, 0.3)
+    T = gate_temperatures(p, gates, a)
+    g1, g2 = inflow_per_length(c1, n_g), inflow_per_length(c2, n_g)
+    assert T["gate1"] == pytest.approx((g1 * 300 + g2 * 900) / (g1 + g2), rel=1e-12)
+    assert T["gate1"] < 600.0          # n-weighting would give 600
+    assert np.isnan(T["gate2"])
+
+
+def test_gate_T_reflect_overrides_and_is_required():
+    p = build_box_panels(0.05)
+    gates = complete_gates(p, {"gate1": [{"n": 1e19, "T": 300.0, "V": np.zeros(3)}]})
+    a = complete_absorbance(p, {"gate1": 0.5, "gate2": 0.5}, 0.3)
+    with pytest.raises(ValueError, match="gate2.*T_reflect"):
+        gate_temperatures(p, gates, a)
+    T = gate_temperatures(p, gates, a, {"gate1": 700.0, "gate2": 400.0})
+    assert T == {"gate1": 700.0, "gate2": 400.0}
+    with pytest.raises(ValueError):
+        gate_temperatures(p, gates, a, {"gate2": -1.0})

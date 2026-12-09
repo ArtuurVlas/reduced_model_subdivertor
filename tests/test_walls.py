@@ -76,3 +76,9 @@ def test_mean_wall_temperature(box):
     _, Tp = panel_temperatures(box, MIXED)
     expected = (77 * 0.5 + 450 * 0.5 + 300 * 0.2 + 300 * 0.5) / 1.7
     assert mean_wall_temperature(box, Tp) == pytest.approx(expected, rel=1e-12)
+
+
+def test_gate_panels_take_T_gate(box):
+    _, T = panel_temperatures(box, 300.0, {"gate1": 450.0, "gate2": np.nan})
+    assert np.all(T[box["label"] == "gate1"] == 450.0)
+    assert np.all(np.isnan(T[box["label"] == "gate2"]))
