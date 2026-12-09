@@ -140,3 +140,19 @@ def test_cells_inside_step():
     assert np.array_equal(ok, expected)
     e = np.linspace(0.0, 0.5, 5)
     assert cells_inside(BOX, e, e).all()
+
+
+def test_pieces_from_tilted_gate_never_see_own_line():
+    """Gauss points on a diagonal gate are ~1e-17 m off its line; grazing rays must not
+    see the gate's own panels."""
+    g = JT["label"] == "gate1"
+    n_g = JT["normal"][g][0]
+    xq, _ = np.polynomial.legendre.leggauss(64)
+    a, b = JT["p0"][g], JT["p1"][g]
+    s = (0.5 * (a + b)[:, None, :] + 0.5 * xq[None, :, None] * (b - a)[:, None, :]).reshape(-1, 2)
+    pc = visible_pieces(s, JT, normal=n_g)
+    assert not np.any(g[pc["panel"]])
+    tot = np.bincount(pc["point"], weights=piece_angles(s, pc), minlength=len(s))
+    # a point 1e-16 m off the line, 1e-5 m from the gate's corner, sees that corner
+    # 1e-11 rad off the half circle's edge: round-off, hence 1e-10
+    assert np.allclose(tot, np.pi, rtol=0, atol=1e-10)

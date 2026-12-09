@@ -31,11 +31,12 @@ def inside_polygon(points, panels, tol=1e-12):
     return odd & ~on, on
 
 
-def first_hit(pos, d, panels, eps=1e-9):
+def first_hit(pos, d, panels, eps=1e-9, skip=None):
     """First panel met by rays from pos (m, 2) [m] along unit directions d (m, 2).
 
     Returns (i (m,) panel index, t (m,) distance [m]); i = -1, t = inf if none. Only
     t > eps counts, so the panel (or straight line) a ray starts on is never hit.
+    skip (m, N) bool: panels each ray ignores.
     """
     a, e = panels["p0"], panels["p1"] - panels["p0"]
     w = a[None] - pos[:, None, :]                           # p0 - pos
@@ -44,6 +45,8 @@ def first_hit(pos, d, panels, eps=1e-9):
         t = _cross(w, e[None]) / den
         u = _cross(w, d[:, None, :]) / den
     ok = (den != 0) & (t > eps) & (u >= -1e-12) & (u <= 1 + 1e-12)
+    if skip is not None:
+        ok &= ~skip
     t = np.where(ok, t, np.inf)
     i = np.argmin(t, axis=1)
     t_min = t[np.arange(len(i)), i]
@@ -91,7 +94,11 @@ def _pieces(x, offset, panels, normal):
     b_idx, k_idx = np.nonzero(hi - lo > 1e-15)
     lo, hi = lo[b_idx, k_idx] + ref, hi[b_idx, k_idx] + ref
     mid = 0.5 * (lo + hi)
-    j, _ = first_hit(x[b_idx], np.column_stack([np.cos(mid), np.sin(mid)]), panels)
+    skip = None
+    if normal is not None:              # panels on the point's own boundary line: never seen
+        off = lambda q: np.abs((q[None] - x[:, None, :]) @ np.asarray(normal, float))
+        skip = ((off(p0) < 1e-9) & (off(p1) < 1e-9))[b_idx]
+    j, _ = first_hit(x[b_idx], np.column_stack([np.cos(mid), np.sin(mid)]), panels, skip=skip)
     if np.any(j < 0):
         bad = x[b_idx[j < 0][0]]
         raise ValueError(f"visible_pieces: a ray from {bad.tolist()} meets no panel "
@@ -161,3 +168,82 @@ def cells_inside(panels, x_edges, y_edges, tol=1e-12):
         s_lo, s_hi = np.maximum(s_lo, lo_k), np.minimum(s_hi, hi_k)
     crossed = np.any(s_hi > s_lo, axis=1)
     return corners_ok & ~crossed
+
+
+def reflex_corners(panels, tol=1e-12):
+    """Inward corners (R, 2) [m]: junctions p1 of panel k = p0 of panel k + 1 where the
+    counter-clockwise boundary turns right (interior angle > 180 degrees)."""
+    p0, p1, t = panels["p0"], panels["p1"], panels["tangent"]
+    nxt = np.roll(np.arange(len(p0)), -1)
+    joined = np.all(p1 == p0[nxt], axis=1)
+    right = _cross(t, t[nxt]) < -tol
+    return p1[joined & right]
+
+
+def _sees(P, Q, panels, tol=1e-12):
+    """(len P, len Q) bool: the segment from P[i] to Q[j] stays in the gas (touching the
+    wall or running along it allowed). P, Q points inside or on the boundary."""
+    a, b = panels["p0"], panels["p1"]
+    out = np.zeros((len(P), len(Q)), bool)
+    for s in range(0, len(P), 16):
+        p = P[s:s + 16, None, None, :]                       # (B, 1, 1, 2)
+        q = Q[None, :, None, :]                              # (1, Mq, 1, 2)
+        pq = q - p
+        scale = np.linalg.norm(pq, axis=-1) * np.linalg.norm(b - a, axis=-1)
+        o = lambda u, v, w: np.where(np.abs(_cross(v - u, w - u)) <= tol * scale, 0.0,
+                                     _cross(v - u, w - u))
+        proper = (o(p, q, a) * o(p, q, b) < 0) & (o(a, b, p) * o(a, b, q) < 0)
+        ok = ~np.any(proper, axis=-1)                         # (B, Mq)
+
+        # the segment may still leave the gas through a corner it passes exactly:
+        # test the middle of every part between the corners on it
+        L2 = np.sum(pq * pq, axis=-1)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            lam = np.sum((a - p) * pq, axis=-1) / L2         # position of each corner on pq
+        off = np.abs(_cross(pq, a - p)) <= tol * np.sqrt(L2) * (1 + np.linalg.norm(a, axis=-1))
+        on = off & (lam > 1e-12) & (lam < 1 - 1e-12)
+        mids = 0.5 * np.ones(ok.shape)
+        test_pts = [(np.nonzero(ok), mids[ok])]
+        if np.any(on & ok[..., None]):
+            ib, iq, ic = np.nonzero(on & ok[..., None])
+            pair = ib * len(Q) + iq
+            order = np.lexsort((lam[ib, iq, ic], pair))
+            pair, l = pair[order], lam[ib, iq, ic][order]
+            first = np.r_[True, pair[1:] != pair[:-1]]
+            prev = np.where(first, 0.0, np.r_[0.0, l[:-1]])
+            last = np.r_[pair[1:] != pair[:-1], True]
+            m = np.r_[0.5 * (prev + l), 0.5 * (l[last] + 1.0)]
+            pr = np.r_[pair, pair[last]]
+            test_pts.append(((pr // len(Q), pr % len(Q)), m))
+        for (ib, iq), m in test_pts:
+            x = P[s + ib] + m[:, None] * (Q[iq] - P[s + ib])
+            inside, on_b = inside_polygon(x, panels)
+            bad = ~(inside | on_b)
+            ok[ib[bad], iq[bad]] = False
+        out[s:s + 16] = ok
+    return out
+
+
+def _minplus(A, B):
+    """(A min-plus B)[i, j] = min_k A[i, k] + B[k, j]."""
+    return np.min(A[:, :, None] + B[None, :, :], axis=1)
+
+
+def taut_distances(p, q, panels):
+    """(len p, len q) [m]: length of the shortest path inside the gas from p[i] to q[j]
+    (a string pulled tight; derivation.md, polygon part 3). Points inside or on the
+    boundary. Without inward corners this is exactly the straight distance."""
+    p, q = np.atleast_2d(np.asarray(p, float)), np.atleast_2d(np.asarray(q, float))
+    d = p[:, None, :] - q[None, :, :]
+    D = np.hypot(d[..., 0], d[..., 1])
+    R = reflex_corners(panels)
+    if len(R) == 0:
+        return D
+    dist = lambda u, v: np.hypot(*(u[:, None, :] - v[None, :, :]).transpose(2, 0, 1))
+    DR = np.where(_sees(R, R, panels), dist(R, R), np.inf)
+    for k in range(len(R)):                                  # Floyd-Warshall
+        DR = np.minimum(DR, DR[:, k:k + 1] + DR[k:k + 1, :])
+    to_R = np.where(_sees(p, R, panels), dist(p, R), np.inf)
+    from_R = np.where(_sees(R, q, panels), dist(R, q), np.inf)
+    around = _minplus(_minplus(to_R, DR), from_R)
+    return np.where(_sees(p, q, panels), D, around)

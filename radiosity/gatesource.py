@@ -14,6 +14,7 @@ from scipy.integrate import cumulative_trapezoid
 from scipy.special import erfc
 
 from radiosity.constants import K_B, M_D2
+from radiosity.visibility import visible_pieces
 
 
 def _beta(comp):
@@ -92,9 +93,10 @@ def gate_view_factors(panels, gate_label, alpha, H, n_gauss=16):
     """Adapted view factors Ftilde (N,) [-] from a gate to every panel (item 4).
 
     Ftilde_gi = (1 / L_g) int_g |H(alpha_2(s)) - H(alpha_1(s))| ds, where alpha_1,2(s)
-    [rad] are the directions from gate point s to the two end points of panel i and
-    (alpha, H) is the gate's emission law from emission_cdf. The ds integral is
-    Gauss-Legendre with n_gauss points per gate panel. Panels on the gate's line get 0.
+    [rad] are the directions from gate point s to the two ends of the part of panel i
+    visible from s (derivation.md, polygon part 4) and (alpha, H) is the gate's emission
+    law from emission_cdf. The ds integral is Gauss-Legendre with n_gauss points per
+    gate panel. Panels on the gate's line get 0.
     """
     g = np.where(panels["label"] == gate_label)[0]
     n_g, t_g = panels["normal"][g[0]], panels["tangent"][g[0]]
@@ -106,12 +108,25 @@ def gate_view_factors(panels, gate_label, alpha, H, n_gauss=16):
     s = s.reshape(-1, 2)
     w = (0.5 * L[:, None] * wq[None, :]).ravel()
 
-    def H_towards(p):
-        """H of the direction from every gate point to every point p (N, 2) -> (M, N)."""
-        d = p[None, :, :] - s[:, None, :]
+    # visible piece [q_a, q_b] of every panel from every gate point, as (M, N) arrays
+    pc = visible_pieces(s, panels, normal=n_g)
+    M, N = len(s), len(panels["length"])
+    first = np.unique(pc["point"] * N + pc["panel"], return_index=True)[1]
+    qa = np.full((M, N, 2), np.nan)
+    qb = np.full((M, N, 2), np.nan)
+    qa[pc["point"][first], pc["panel"][first]] = pc["qa"][first]
+    qb[pc["point"][first], pc["panel"][first]] = pc["qb"][first]
+
+    def H_of(d):
+        """H of the directions d (..., 2) from gate points."""
         return np.interp(np.arctan2(d @ t_g, d @ n_g), alpha, H)
 
-    Ftilde = w @ np.abs(H_towards(panels["p1"]) - H_towards(panels["p0"])) / L.sum()
+    window = np.nan_to_num(np.abs(H_of(qb - s[:, None, :]) - H_of(qa - s[:, None, :])))  # 0: not seen
+    extra = np.setdiff1d(np.arange(len(pc["point"])), first)  # a second piece of one panel:
+    xs = s[pc["point"][extra]]                                # never in a polygon without islands
+    np.add.at(window, (pc["point"][extra], pc["panel"][extra]),
+              np.abs(H_of(pc["qb"][extra] - xs) - H_of(pc["qa"][extra] - xs)))
+    Ftilde = w @ window / L.sum()
 
     # Panels on the gate's own straight line receive nothing
     on_line = lambda p: np.abs((p - p0[0]) @ n_g) < 1e-12

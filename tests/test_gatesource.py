@@ -174,3 +174,35 @@ def test_zero_gate_contributes_nothing():
     assert Gamma["gate2"] == 0.0
     assert np.all(np.isfinite(Y))
     assert np.allclose(Y, Y1, rtol=1e-14, atol=0)
+
+
+# ---- polygons: gate factors over visible pieces ---------------------------------
+
+from pathlib import Path
+
+from radiosity.geometry import load_geometry
+from radiosity.mesh import build_panels
+
+ROOT = Path(__file__).resolve().parent.parent
+POLY = {name: build_panels(load_geometry(ROOT / f"geometries/{f}.toml"), 0.05)
+        for name, f in (("step", "step"), ("jt60sa", "jt60sa_subdivertor"))}
+
+
+def _Ftilde_on(panels, label, comps, **kw):
+    i = np.where(panels["label"] == label)[0][0]
+    alpha, H = emission_cdf(comps, panels["normal"][i], panels["tangent"][i])
+    return gate_view_factors(panels, label, alpha, H, **kw)
+
+
+@pytest.mark.parametrize("shape", ["step", "jt60sa"])
+@pytest.mark.parametrize("label", ["gate1", "gate2"])
+@pytest.mark.parametrize("V", [(0, 0, 0), DRIFT])
+def test_gate_factors_sum_to_one(shape, label, V):
+    assert _Ftilde_on(POLY[shape], label, [comp(V)]).sum() == pytest.approx(1.0, abs=1e-12)
+
+
+def test_gate_at_rest_matches_view_factor():
+    p = POLY["step"]
+    Ft = _Ftilde_on(p, "gate2", [comp((0, 0, 0))], n_gauss=64)
+    assert Ft[p["segment"] == "pump"].sum() == pytest.approx(0.325140769936442, rel=1e-3)
+    assert Ft[p["segment"] == "gate1"].sum() == pytest.approx(0.0, abs=1e-12)   # hidden behind r

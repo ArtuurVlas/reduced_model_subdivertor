@@ -117,3 +117,29 @@ def test_T_wall_leaves_fluxes_unchanged(T_wall):
         assert np.array_equal(a[key], b[key])
     for key in ("pumped", "pumped_fraction", "leaving", "leaving_fraction"):
         assert a[key] == b[key]
+
+
+# ---- polygons --------------------------------------------------------------------
+
+from pathlib import Path
+
+from radiosity.geometry import box_geometry, load_geometry
+
+ROOT = Path(__file__).resolve().parent.parent
+SHAPES = {"step": "step", "jt60sa": "jt60sa_subdivertor"}
+DRIFT1 = {"gate1": [{"n": 1e19, "T": 500.0, "V": np.array([600.0, -600.0, 300.0])}],
+          "gate2": [{"n": 2e19, "T": 300.0, "V": np.zeros(3)}]}
+
+
+@pytest.mark.parametrize("shape", list(SHAPES))
+@pytest.mark.parametrize("gates", [None, DRIFT1], ids=["rest", "drift"])
+def test_conservation_on_polygons(shape, gates):
+    r = run_model(0.02, 0.3, gates, geometry=load_geometry(ROOT / f"geometries/{SHAPES[shape]}.toml"))
+    assert _balance(r) == pytest.approx(sum(r["inflow"].values()), rel=1e-12)
+    assert 0 < r["pumped_fraction"] < 1
+
+
+def test_run_model_keeps_geometry():
+    g = load_geometry(ROOT / "geometries/step.toml")
+    assert run_model(0.05, geometry=g)["geometry"] is g
+    assert run_model(0.05)["geometry"]["title"] == "box"
