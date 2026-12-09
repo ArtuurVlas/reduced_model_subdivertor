@@ -132,7 +132,8 @@ int C^4 Mhat dC = (3/(4 pi)) sqrt(2 pi k T / m).
 
 - Integrating over the out-of-plane direction turns K into the 2D kernel
   cos(theta_x) cos(theta_y) / (2 r)  (per unit length).
-- View factors in the 2D box: the box is convex with no obstructions, so V = 1 between
+- View factors in the 2D box (the convex special case of "Arbitrary polygon geometry",
+  part 3): the box is convex with no obstructions, so V = 1 between
   panels on different walls and F = 0 between panels on the same straight wall.
   For two straight panels, the exact 2D view factor is the crossed-string rule
   (just distances between end points):
@@ -307,6 +308,160 @@ the normal momentum or particle flux on its sensing surface).
 7. Limits: J constant per panel, so the error is O(panel size), largest near the
    boundary and in corners. On the boundary itself the containing panel subtends
    theta = pi (limit from inside).
+
+## Arbitrary polygon geometry (parts 1, 2, 4, 5 written 2026-12-09; part 3 to follow)
+
+The boundary is now any closed simple polygon (a geometry file, see radiosity/geometry.py),
+e.g. the JT-60SA sub-divertor. It is not convex: the dome and the pump pocket hide parts
+of the wall from each other. Worked example throughout: the step shape
+(geometries/step.toml), an L with one inward corner r = (0.2, 0.2), taken with ONE panel
+per edge so every number can be checked by hand:
+
+    pump    (0, 0)     -> (0.4, 0)        gate2   (0.2, 0.4) -> (0, 0.4)
+    gate1   (0.4, 0)   -> (0.4, 0.2)      left    (0, 0.4)   -> (0, 0)
+    step_h  (0.4, 0.2) -> (0.2, 0.2)      step_v  (0.2, 0.2) -> (0.2, 0.4)
+
+(counter-clockwise, gas on the left; the region x > 0.2, y > 0.2 is outside the gas).
+
+### 1. What changes and what does not
+
+Nothing in the physics. The kernel of Step 4, the wall emission (Step 2), the gate source
+G(alpha) and H(alpha), and the moment integrals of "Moments in 2D" are unchanged. What
+changes is the visibility V(x, y) of Step 4, which in the box was always 1 between
+panels on different walls. Every formula of the model can be read as an integral over
+directions from a point x, where each direction lands on the FIRST boundary point the
+straight line meets:
+
+    <anything>(x) = int over directions psi of  (what the first hit y(psi) sends to x)
+
+In the box the first hit in the directions between the two end points of panel i is
+always panel i. In a non-convex polygon only part of panel i may be first, or nothing.
+So the one new question is: from x, which part of each panel is seen first?
+
+Notation: psi is a LOOKING direction from x towards the boundary; the direction of
+motion of the gas arriving at x is phi = psi + pi (the "Moments in 2D" section uses phi).
+Angles subtended are the same in both.
+
+### 2. Visible pieces from a point
+
+Definition. The visible pieces of panel i from x are the parts [q_a, q_b] of panel i
+(q_a, q_b points on the panel, q_a nearer to p0) such that every looking direction from
+x towards a point of [q_a, q_b] meets panel i before anything else. A panel can have no
+piece (fully hidden), one, or more (an obstacle in front of its middle).
+
+Why only the directions to panel END POINTS matter. Turn the looking direction psi slowly.
+Along the ray the distance to each panel that the ray crosses changes continuously. The
+panel seen first can only change when
+  (a) a panel starts or stops being crossed by the ray: the ray passes through one of
+      its end points, or
+  (b) two panels are crossed at the same distance: they would meet at that point, which
+      in a simple polygon happens only at a shared end point, so (b) is (a) again.
+So the critical directions are the directions from x to all panel end points (these
+include all polygon corners). Between two neighbouring critical directions the panel
+seen first is the same for every psi; ONE ray in the middle of the interval tells which.
+
+Recipe at a point x strictly inside the gas:
+  1. psi_k = direction from x to every panel end point; sort.
+  2. For each interval (psi_k, psi_k+1), around the full circle, cast a ray at the middle
+     direction; its first hit (part 5) is the panel seen in the whole interval.
+  3. The piece of that panel is cut out by the two bounding rays: where the ray psi_k
+     meets the panel's line. If psi_k is the direction to an end point of that same
+     panel, that end point is taken exactly (not recomputed).
+  4. Neighbouring intervals with the same panel are joined. A panel that is fully
+     visible then gives exactly [p0, p1].
+The pieces of all panels cover every direction exactly once: the angles they subtend
+add up to 2 pi. From a point ON a straight piece of boundary (a gate point, part 4) only
+the half circle on the gas side is used (pi), and panels on that same line are never seen.
+
+Worked example, x = (0.1, 0.35) in the upper arm of the step. Step 1, critical directions
+(degrees, from the +x axis):
+
+    (0, 0)  -105.95     r = (0.2, 0.2)  -56.31     (0.4, 0)  -49.40
+    (0.4, 0.2)  -26.57  (0.2, 0.4)  26.57          (0, 0.4)  153.43
+
+Step 2, middle rays:
+
+    (-105.95, -56.31)  middle  -81.13  ->  pump    at (0.155, 0)
+    ( -56.31, -49.40)  middle  -52.85  ->  step_v  at (0.2, 0.218)
+    ( -49.40, -26.57)  middle  -37.98  ->  step_v  at (0.2, 0.272)
+    ( -26.57,  26.57)  middle    0.00  ->  step_v  at (0.2, 0.35)
+    (  26.57, 153.43)  middle   90.00  ->  gate2   at (0.1, 0.4)
+    ( 153.43, 254.05)  middle  203.74  ->  left    at (0, 0.306)
+
+The corners (0.4, 0) and (0.4, 0.2) give critical directions, but both are hidden behind
+step_v: they only split step_v's interval, and step 4 joins it again.
+Step 3, pump: from -105.95 (its own end point (0, 0)) to -56.31, the ray through r. That
+ray meets y = 0 at x = 0.1 + 0.1 * 0.35/0.15 = 1/3. Visible piece of the pump:
+(0, 0) -> (1/3, 0); the part from 1/3 to 0.4 is in the shadow of r. gate1 and step_h
+have no piece (step_h is also seen from behind: its normal (0, -1) points away from x).
+Step 4, angles subtended: pump 49.635, step_v 82.875, gate2 126.870, left 100.620;
+sum 360.000 degrees.
+
+### 3. Wall-wall view factors: crossed strings with taut strings
+
+(to be written: Task 5)
+
+### 4. Gate view factors and moments over visible pieces
+
+Every existing formula takes a panel's two end points and turns them into the two
+directions under which the panel is seen from x. With visible pieces, the SAME formula is
+used with q_a, q_b in place of p0, p1, summed over the pieces: "use the part of the panel
+you can see instead of the whole panel". For a convex shape every piece is the whole
+panel, so nothing changes there.
+
+Wall moments ("Moments in 2D", item 3): phi_1, phi_2 now come from q_a, q_b; the closed
+form needs only these two angles, so per piece
+
+    n += sqrt(beta_i/pi) J_i theta,   theta = angle the piece subtends at x,  etc.
+
+summed over all pieces of all wall and pump panels.
+
+Gate moments (item 4): Gauss-Legendre over the directions under which the VISIBLE part of
+the gate is seen. Pieces of one gate that touch (end point of one = start of the next)
+are joined first, so a fully visible gate is one range, as before.
+
+Gate view factors ("Gate source", item 4). From gate point s the directions that hit
+panel i first are exactly the directions to its visible pieces, so the window fraction is
+
+    sum over pieces of i:  |H(alpha(q_b)) - H(alpha(q_a))|
+
+with alpha(q) the gate angle of the direction from s to q (from the inward normal n_g
+toward t_g). The pieces seen from s cover the half circle alpha in (-pi/2, pi/2) exactly
+once, so summed over ALL panels the windows give H(pi/2) - H(-pi/2) = 1 at every gate
+point. Hence sum_i Ftilde_gi = 1 stays exact and the model still conserves each gate's
+inflow exactly, shadows or not.
+What does change: as s moves along the gate, a shadow edge (the ray through r) sweeps
+over panel i, and the window fraction has a kink there. Gauss-Legendre in s converges
+more slowly across a kink, so the 16 points per gate panel have to be re-checked
+(Task 6: gate at rest against the exact view factor).
+
+Worked example, gate2 at rest (cosine law, H = (1 + sin alpha)/2), gate point
+s = (0.1, 0.4), n_g = (0, -1), t_g = (-1, 0). The ray from s through r meets the pump at
+x = 0.3, so from s the pump is visible from (0, 0) to (0.3, 0):
+
+    alpha to (0, 0)    =  14.04 deg  (sin  0.2425)
+    alpha to (0.3, 0)  = -26.57 deg  (sin -0.4472)
+    window = (0.2425 + 0.4472)/2 = 0.3449      (unobstructed, to (0.4, 0): 0.4213)
+
+### 5. Monte Carlo: first hit on a polygon
+
+A particle at pos moving along unit direction d. For panel i (from p0 to p1, e = p1 - p0)
+solve pos + t d = p0 + u e (two equations, two unknowns; cross(a, b) = a_x b_y - a_y b_x):
+
+    t = cross(p0 - pos, e) / cross(d, e),     u = cross(p0 - pos, d) / cross(d, e)
+
+The ray crosses the panel if 0 <= u <= 1 and t > 0; the first hit is the smallest such t
+over all panels. A particle leaving panel i sits on panel i's own line (t = 0 there), so
+only t > eps = 1e-9 m counts (round-off can give t ~ 1e-17 > 0 on the own line).
+Panels parallel to d (cross(d, e) = 0) are never hit. The arc coordinate of the hit is
+s = s0_i + u L_i, so the rest of the Monte Carlo (which panel, pump or gate, re-emission)
+is unchanged. The same ray cast is step 2 of part 2.
+
+Worked example: from x = (0.1, 0.35) along d = (1, -1)/sqrt(2):
+
+    pump line    t = 0.4950, u = 1.125   (beyond (0.4, 0): not crossed)
+    step_h line  t = 0.2121, u = 0.75    (crossed, but farther)
+    step_v line  t = 0.1414, u = 0.25    first hit: (0.2, 0.25), s = 0.4+0.2+0.2+0.05 = 0.85
 
 ## Checks for the code
 
