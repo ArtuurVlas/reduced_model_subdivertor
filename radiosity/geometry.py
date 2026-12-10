@@ -95,7 +95,7 @@ def load_geometry(path):
         if not _point(probe):
             fail(f"probe must be [x, y], got {probe!r}")
         probe = scale * np.array(probe, dtype=float)
-    geometry = _assemble(str(raw.get("title", path.stem)), path, segments, probe)
+    geometry = _assemble(str(raw.get("title", path.stem)), path, segments, probe)       # assemble the dict of the whole geometry
     check_geometry(geometry, str(path))
     return geometry
 

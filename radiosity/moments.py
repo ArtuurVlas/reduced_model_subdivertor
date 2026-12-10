@@ -1,10 +1,8 @@
 """Density, flow, temperature and pressure inside the gas (any polygon geometry).
 
-Implements derivation.md, "Moments in 2D" (items 1-7) and "Arbitrary polygon geometry"
-(part 2): each source is seen only over its visible pieces. Every source is a Maxwellian
-restricted to the directions leaving the boundary: gate components (drifting) and wall /
-pump panels (at rest at their panel's temperature from the run_model result, density
-n_w = 2 sqrt(pi beta) J).
+Every source is a Maxwellian restricted to the directions leaving the boundary: 
+gate components (drifting) and wall / pump panels (at rest at their panel's temperature 
+from the run_model result, density n_w = 2 sqrt(pi beta) J).
 A moment at a point x is an integral over the in-plane direction of motion e_phi of
 closed-form speed integrals.
 
@@ -20,7 +18,7 @@ from radiosity.visibility import cells_inside, inside_polygon, visible_pieces
 
 
 def direction_kernels(e, comp):
-    """Moment densities per radian of direction for one Maxwellian component (item 2).
+    """Moment densities per radian of direction for one Maxwellian component.
 
     e: unit in-plane directions of motion (Q, 2); comp: {"n" [m^-3], "T" [K], "V" [m/s]}.
     Returns a dict of (Q,) arrays:

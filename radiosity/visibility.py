@@ -13,7 +13,7 @@ def _cross(a, b):
     return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
 
 
-def inside_polygon(points, panels, tol=1e-12):
+def inside_polygon(points, panels, tol=1e-12):      #necessary because probes and the 10x10 grid are not always inside the gas, also to determine boundary nodes
     """(inside, on_boundary), each (M,) bool, for points (M, 2) [m].
 
     on_boundary: within tol [m] of a panel. inside: strictly inside (even-odd rule)."""
@@ -31,7 +31,7 @@ def inside_polygon(points, panels, tol=1e-12):
     return odd & ~on, on
 
 
-def first_hit(pos, d, panels, eps=1e-9, skip=None):
+def first_hit(pos, d, panels, eps=1e-9, skip=None):     # required for deterministic model, for moments and modified viewing factors
     """First panel met by rays from pos (m, 2) [m] along unit directions d (m, 2).
 
     Returns (i (m,) panel index, t (m,) distance [m]); i = -1, t = inf if none. Only
@@ -57,7 +57,7 @@ MAX_RAYS_X_PANELS = 2_000_000     # size of first_hit's (rays, panels) arrays pe
 
 
 def visible_pieces(points, panels, normal=None, chunk=None, strict=True):
-    """Visible pieces of every panel from every point (derivation.md part 2).
+    """Visible pieces of every panel from every point.
 
     points (M, 2) [m]. normal None: points strictly inside the gas, all directions.
     normal (2,): points on one straight piece of boundary whose inward normal this is;
@@ -247,9 +247,8 @@ def _minplus(A, B):
 
 
 def taut_distances(p, q, panels):
-    """(len p, len q) [m]: length of the shortest path inside the gas from p[i] to q[j]
-    (a string pulled tight; derivation.md, polygon part 3). Points inside or on the
-    boundary. Without inward corners this is exactly the straight distance."""
+    """(len p, len q) [m]: length of the shortest path inside the gas from p[i] to q[j]. 
+    Points inside or on the boundary. Without inward corners this is exactly the straight distance."""
     p, q = np.atleast_2d(np.asarray(p, float)), np.atleast_2d(np.asarray(q, float))
     d = p[:, None, :] - q[None, :, :]
     D = np.hypot(d[..., 0], d[..., 1])
@@ -258,7 +257,7 @@ def taut_distances(p, q, panels):
         return D
     dist = lambda u, v: np.hypot(*(u[:, None, :] - v[None, :, :]).transpose(2, 0, 1))
     DR = np.where(_sees(R, R, panels), dist(R, R), np.inf)
-    for k in range(len(R)):                                  # Floyd-Warshall
+    for k in range(len(R)):                                  # Floyd-Warshall to find shortest path
         DR = np.minimum(DR, DR[:, k:k + 1] + DR[k:k + 1, :])
     to_R = np.where(_sees(p, R, panels), dist(p, R), np.inf)
     from_R = np.where(_sees(R, q, panels), dist(R, q), np.inf)

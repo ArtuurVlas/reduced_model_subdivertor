@@ -29,13 +29,13 @@ HERE = Path(__file__).resolve().parent
 OUTPUTS = ("mesh", "results", "moments", "compare", "compare_moments")   # made in this order
 SWITCHES = OUTPUTS + ("save",)
 MAXWELLIAN = ("n", "T", "V")
-GATE_OPTIONAL = ("absorbance", "T_reflect")     # optional float keys of a gate section
+GATE_OPTIONAL = ("absorbance", "T_reflect")     
 
 
 def _schema(geometry, with_geometry_key):
     """section: {key: kind}; one gate section per gate of the geometry."""
     model = {"mesh_size": "float", "zeta": "float", "T_wall": "temperature"}
-    if with_geometry_key:                       # optional: omitted = the box
+    if with_geometry_key:                       
         model["geometry"] = "geometry"
     return {
         "run": {k: "switch" for k in SWITCHES},
@@ -46,26 +46,26 @@ def _schema(geometry, with_geometry_key):
 
 
 class CaseError(ValueError):
-    """A problem in the input file (printed without a traceback by python run.py)."""
+    """A problem in the input file."""
 
 
-def _is_float(v):
-    """int or float, but not bool (bool is a subclass of int in Python)."""
+def _is_float(v):       # input file formatting check
+    """int or float, but not bool."""
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def _is_int(v):
+def _is_int(v):         # input file formatting check
     return isinstance(v, int) and not isinstance(v, bool)
 
 
-def _check_keys(where, have, want, errors):
+def _check_keys(where, have, want, errors):         # input file formatting check
     """Append 'where.key: missing / unknown key' for every difference to errors."""
     prefix = f"{where}." if where else ""
     errors.extend(f"{prefix}{k}: missing" for k in want if k not in have)
     errors.extend(f"{prefix}{k}: unknown key" for k in have if k not in want)
 
 
-def _check_value(name, kind, v, errors, walls=()):
+def _check_value(name, kind, v, errors, walls=()):          # input file formatting check
     """Type check of one value; returns it converted (float / int) or None if invalid.
     walls: the wall and pump segment names a T_wall table must have."""
     if kind == "switch":
@@ -104,7 +104,7 @@ def _check_value(name, kind, v, errors, walls=()):
     return None
 
 
-def _maxwellian(name, m, errors):
+def _maxwellian(name, m, errors):               # input file formatting check
     """One gate component {"n" [m^-3], "T" [K], "V" (3,) [m/s]} or None if invalid."""
     if not isinstance(m, dict):
         errors.append(f"{name}: must be {{ n = ..., T = ..., V = [..] }}, got {m!r}")
@@ -393,10 +393,10 @@ def main(argv=None, root=None):
         out = run_case(case)
     d = new_results_dir(root)
     (d / "case.toml").write_bytes(text)
-    if geo is not None:                         # at the same place relative to the case file,
-        try:                                    # so the saved case runs again as it is
+    if geo is not None:                         # Checks if geometry file is in the right folder
+        try:                                    
             rel = Path(geo).resolve().relative_to(path.parent.resolve())
-        except ValueError:                      # outside the case folder: kept by name
+        except ValueError:                      
             rel = Path(Path(geo).name)
         (d / rel).parent.mkdir(parents=True, exist_ok=True)
         (d / rel).write_bytes(geo_text)

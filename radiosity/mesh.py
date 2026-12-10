@@ -83,12 +83,12 @@ def _mesh_polygon(geometry, mesh_size, interior):
     try:
         gmsh.option.setNumber("General.Terminal", 0)        # Suppress gmsh output to the terminal
         gmsh.model.add("polygon")
-        pts = [gmsh.model.geo.addPoint(x, y, 0.0, mesh_size) for x, y in corners]
-        lines = [gmsh.model.geo.addLine(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]
+        pts = [gmsh.model.geo.addPoint(x, y, 0.0, mesh_size) for x, y in corners]       #plot points
+        lines = [gmsh.model.geo.addLine(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]      #draw lines
         if interior:
-            surface = gmsh.model.geo.addPlaneSurface([gmsh.model.geo.addCurveLoop(lines)])
+            surface = gmsh.model.geo.addPlaneSurface([gmsh.model.geo.addCurveLoop(lines)])      # create surface
         gmsh.model.geo.synchronize()
-        for name in dict.fromkeys(edge_seg):                 # one physical group per segment
+        for name in dict.fromkeys(edge_seg):                 # one physical group (e.g. inner wall) per segment
             tags = [ln for ln, seg in zip(lines, edge_seg) if seg == name]
             gmsh.model.addPhysicalGroup(1, tags, name=name)
         gmsh.model.mesh.generate(2 if interior else 1)
@@ -98,7 +98,7 @@ def _mesh_polygon(geometry, mesh_size, interior):
         node_tags, coords, _ = gmsh.model.mesh.getNodes()
         xyz = dict(zip(node_tags, coords.reshape(-1, 3)[:, :2]))
         p0, p1, seg, edge, boundary_tags = [], [], [], [], set()
-        for dim, tag in gmsh.model.getPhysicalGroups(1):
+        for dim, tag in gmsh.model.getPhysicalGroups(1):        # get all node coords and the panel that corresponds to the
             name = gmsh.model.getPhysicalName(dim, tag)
             for ent in gmsh.model.getEntitiesForPhysicalGroup(dim, tag):
                 types, _, elem_nodes = gmsh.model.mesh.getElements(dim, ent)
@@ -106,33 +106,33 @@ def _mesh_polygon(geometry, mesh_size, interior):
                     if etype != 1:          # 1 = 2-node line
                         continue
                     for a, b in en.reshape(-1, 2):
-                        p0.append(xyz[a])
-                        p1.append(xyz[b])
-                        seg.append(name)
-                        edge.append(edge_of[ent])
-                        boundary_tags.update((a, b))
+                        p0.append(xyz[a])              # start point
+                        p1.append(xyz[b])              # end point
+                        seg.append(name)               # segment name
+                        edge.append(edge_of[ent])      # edge index 
+                        boundary_tags.update((a, b))   # tag these nodes as boundary nodes
 
         # Interior: all nodes and the 3-node triangles of the surface
         if interior:
             index = {t: i for i, t in enumerate(node_tags)}
-            nodes = coords.reshape(-1, 3)[:, :2].copy()
-            types, _, elem_nodes = gmsh.model.mesh.getElements(2, surface)
-            tri = elem_nodes[list(types).index(2)].reshape(-1, 3)   # 2 = 3-node triangle
-            triangles = np.vectorize(index.get)(tri)
-            on_boundary = np.isin(node_tags, list(boundary_tags))
+            nodes = coords.reshape(-1, 3)[:, :2].copy()     # coords
+            types, _, elem_nodes = gmsh.model.mesh.getElements(2, surface)       
+            tri = elem_nodes[list(types).index(2)].reshape(-1, 3)               
+            triangles = np.vectorize(index.get)(tri)                            # (N, 3) node indices of the triangles
+            on_boundary = np.isin(node_tags, list(boundary_tags))               # true if node is on boundary
     finally:
         gmsh.finalize()
 
     p0, p1, seg, edge = np.array(p0), np.array(p1), np.array(seg), np.array(edge)
     lab = np.array([label_of[s] for s in seg])
 
-    # Every panel runs in the direction of its edge (counter-clockwise)
+    # Make sure every panel runs in the direction of its edge (counter-clockwise)
     start = corners[edge]
     along = np.roll(corners, -1, axis=0)[edge] - start
     flip = np.sum((p1 - p0) * along, axis=1) < 0
     p0[flip], p1[flip] = p1[flip].copy(), p0[flip].copy()
 
-    # Order along the boundary: by edge, then by distance from the edge's first corner
+    # Order panels along the boundary because gmsh returns them in random order
     order = np.lexsort((np.sum((0.5 * (p0 + p1) - start) * along, axis=1), edge))
     panels = panels_from_segments(p0[order], p1[order], lab[order], seg[order])
     if not interior:
