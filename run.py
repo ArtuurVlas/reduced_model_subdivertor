@@ -22,7 +22,7 @@ from radiosity.mesh import build_mesh
 from radiosity.moments import cell_average, moments, moments_on_mesh
 from radiosity.solver import run_model
 from show_mesh import plot_panels
-from show_moments import plot_moments
+from show_moments import FLOWS, plot_moments
 from show_results import plot_results
 
 HERE = Path(__file__).resolve().parent
@@ -91,6 +91,10 @@ def _check_value(name, kind, v, errors, walls=()):
         if _is_int(v):
             return v
         errors.append(f"{name}: must be an integer, got {v!r}")
+    elif kind == "flow":
+        if v in FLOWS:
+            return v
+        errors.append(f"{name}: must be one of {', '.join(map(repr, FLOWS))}, got {v!r}")
     elif kind == "geometry":                          # checked by _geometry
         return v
     elif kind == "list":
@@ -149,7 +153,8 @@ def load_case(path):
     over the geometry's wall and pump segments),
     "gates" (label -> list of {"n" [m^-3], "T" [K], "V" (3,) [m/s]}, the input of
     run_model and run_tpmc), "absorbance" and "T_reflect" (gate -> float, only the gates
-    that give them), "particles", "seed", "grid" (int), "path" (the file read).
+    that give them), "particles", "seed", "grid" (int), "flow" ([plots] flow, default
+    "arrows"; see show_moments.plot_moments), "path" (the file read).
     Raises CaseError (a ValueError) listing every problem, each named as section.key.
     """
     path = Path(path)
@@ -165,6 +170,8 @@ def load_case(path):
     for g in gate_names:                        # optional keys: checked only when present
         if isinstance(raw.get(g), dict):
             schema[g].update({k: "float" for k in GATE_OPTIONAL if k in raw[g]})
+    if "plots" in raw:                          # optional section
+        schema["plots"] = {"flow": "flow"}
     walls = segment_names(geometry, "wall", "pump")
     errors = []
     _check_keys("", raw, schema, errors)
@@ -222,7 +229,8 @@ def load_case(path):
         "T_wall": val["model", "T_wall"], "gates": gates,
         "absorbance": absorbance, "T_reflect": T_reflect,
         "particles": val["montecarlo", "particles"], "seed": val["montecarlo", "seed"],
-        "grid": val["montecarlo", "grid"], "path": path,
+        "grid": val["montecarlo", "grid"], "flow": val.get(("plots", "flow"), "arrows"),
+        "path": path,
     }
 
 
@@ -321,7 +329,7 @@ def run_case(case):
                 print(f"probe ({probe[0]:.4g}, {probe[1]:.4g}): n {c['n'][0]:.4e} m^-3, "
                       f"u ({u[0]:.1f}, {u[1]:.1f}, {u[2]:.1f}) m/s, "
                       f"T {c['T'][0]:.2f} K, p {c['p'][0]:.4e} Pa")
-            figs[name] = plot_moments(det, m)
+            figs[name] = plot_moments(det, m, flow=case["flow"])
         elif name == "compare":
             print_comparison(det, mc)
             figs[name] = plot_results(det, mc)

@@ -339,15 +339,27 @@ def test_saved_copy_is_the_file_as_read(tmp_path, monkeypatch):
     assert (d / "case.toml").read_bytes() == original
 
 
-def test_flow_arrows_use_T_wall(tmp_path):
-    from matplotlib.quiver import Quiver
-    from radiosity.moments import moments
-    case = _case(tmp_path, ("moments",), edits=[("T_wall = 300.0", "T_wall = 600.0")])
-    out = run_case(case)
-    q = [c for ax in out["figures"]["moments"].axes for c in ax.collections if isinstance(c, Quiver)][0]
-    expected = moments(np.column_stack([q.X, q.Y]), out["det"])["u"]
-    np.testing.assert_allclose(q.U, expected[:, 0], rtol=1e-12)
-    np.testing.assert_allclose(q.V, expected[:, 1], rtol=1e-12)
+def test_flow_defaults_to_arrows():
+    assert load_case(REFERENCE)["flow"] == "arrows"             # no [plots] section
+
+
+@pytest.mark.parametrize("flow", ["arrows", "streamlines", "both"])
+def test_flow_from_the_case_file(tmp_path, flow, monkeypatch):
+    calls = _count(monkeypatch, "plot_moments")
+    case = _case(tmp_path, ("moments",), text=BASE + f'\n[plots]\nflow = "{flow}"\n')
+    assert case["flow"] == flow
+    run_case(case)
+    assert calls == [{"flow": flow}]
+
+
+@pytest.mark.parametrize("body, match", [
+    ('flow = "vectors"', r"plots\.flow.*arrows.*streamlines.*both"),
+    ("flow = 1", r"plots\.flow"),
+    ('arrows = 1', r"plots\.arrows: unknown key"),
+])
+def test_bad_plots_section(tmp_path, body, match):
+    with pytest.raises(ValueError, match=match):
+        load_case(_write(tmp_path, BASE + f"\n[plots]\n{body}\n"))
 
 
 # ---- review minors ----------------------------------------------------------

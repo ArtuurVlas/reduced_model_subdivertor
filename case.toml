@@ -8,6 +8,10 @@ compare = 1           # fractions and fluxes: deterministic vs Monte Carlo
 compare_moments = 1   # n, T, p, u per grid cell: deterministic vs Monte Carlo
 save = 0              # 1 = write everything to a new results folder
 
+[plots]
+flow = "arrows"       # flow on the |u| map: "arrows" (at the mesh nodes, length ~ |u|),
+                      # "streamlines" (from the gates, equal inflow per line) or "both"
+
 [model]
 # geometry = "geometries/step.toml"   # boundary shape, path relative to this file;
                                       # omitted = the 0.5 m x 0.5 m box (geometries/box.toml)
