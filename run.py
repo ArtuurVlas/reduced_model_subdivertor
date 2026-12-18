@@ -1,7 +1,8 @@
 """Run the model as described by the input file.
 
 Usage:  python run.py [case.toml]
-Reads the input file (default: case.toml) which outputs to make (0/1 switches)
+Reads the input file (default: case.toml) which outputs to make (0/1 switches) mesh, results, moments, compare, compare_moments.
+By switching on save = 1, the switched-on outputs and the input file are saved in the results folder
 """
 import argparse                         # read command line
 import contextlib                       # saves terminal output to separate file 

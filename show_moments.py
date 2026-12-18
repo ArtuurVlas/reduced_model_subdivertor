@@ -165,11 +165,11 @@ def plot_moments(r, m, flow="arrows", n_lines=20, max_arrows=500):
         raise ValueError(f"flow must be one of {FLOWS}, got {flow!r}")
     tri = Triangulation(m["nodes"][:, 0], m["nodes"][:, 1], m["triangles"])
     speed = np.linalg.norm(m["u"][:, :2], axis=1)
-    fig, axes = plt.subplots(2, 2, figsize=(11, 10), layout="constrained")
-    maps = [(axes[0, 0], m["n"], "density  $n$ [m$^{-3}$]", "Blues", None),
-            (axes[0, 1], m["p"], "pressure  $p = n k T$ [Pa]", "Greens", None),
-            (axes[1, 0], m["T"], "temperature  $T$ [K]", "RdBu_r", None),
-            (axes[1, 1], speed, "in-plane flow speed  $|u|$ [m/s]", "Purples", None)]
+    fig, axes = plt.subplots(1, 4, figsize=(18, 5), layout="constrained")
+    maps = [(axes[0], m["n"], "density  $n$ [m$^{-3}$]", "Blues", None),
+            (axes[1], m["p"], "pressure  $p = n k T$ [Pa]", "Greens", None),
+            (axes[2], m["T"], "temperature  $T$ [K]", "RdBu_r", None),
+            (axes[3], speed, "in-plane flow speed  $|u|$ [m/s]", "turbo", None)]
     for ax, val, title, cmap, _ in maps:
         norm = None
         if cmap == "RdBu_r":                 # centred on the mean wall temperature
@@ -180,7 +180,7 @@ def plot_moments(r, m, flow="arrows", n_lines=20, max_arrows=500):
         fig.colorbar(cs, ax=ax, shrink=0.8)
         draw_outline(ax, r["panels"])
         ax.set_title(title)
-    ax = axes[1, 1]
+    ax = axes[3]
     if flow in ("arrows", "both"):
         inner = np.flatnonzero(inside_polygon(m["nodes"], r["panels"], 1e-9)[0])
         k = inner[thin_nodes(m["nodes"][inner], max_arrows)]
