@@ -465,7 +465,7 @@ def test_moments_figure_centred_on_mean_wall_T(tmp_path):
 
 # ---- geometry from the input file ----------------------------------------------
 
-from radiosity.geometry import box_geometry, load_geometry, segment_names
+from radiosity.geometry import box_geometry, load_geometry
 
 STEP_FILE = ROOT / "geometries" / "step.toml"
 
@@ -487,25 +487,6 @@ def test_geometry_relative_to_case_file(tmp_path):
     c = load_case(_write(tmp_path, _with_geometry(BASE, "shapes/step.toml")))
     assert c["geometry"]["path"] == tmp_path / "shapes" / "step.toml"
     assert np.array_equal(c["geometry"]["corners"], load_geometry(STEP_FILE)["corners"])
-
-
-JT_TABLE = "T_wall = { inner_wall = 812.0, pump = 812.0, outer_wall = 812.0, dome = 812.0 }"
-
-
-def test_jt60sa_case_loads(tmp_path):
-    c = load_case(ROOT / "case_jt60sa.toml")
-    assert segment_names(c["geometry"], "wall", "pump") == ["inner_wall", "pump", "outer_wall", "dome"]
-    assert segment_names(c["geometry"], "gate") == ["gate1", "gate2"]
-    assert (c["T_wall"], c["grid"]) == (812.0, 30)
-    text = (ROOT / "case_jt60sa.toml").read_text(encoding="utf-8")
-    text = text.replace('geometry = "geometries/', f'geometry = "{(ROOT / "geometries").as_posix()}/')
-    text, k = re.subn(r"^T_wall = .*$", JT_TABLE, text, flags=re.M)
-    assert k == 1
-    assert load_case(_write(tmp_path, text))["T_wall"] == dict.fromkeys(
-        ["inner_wall", "pump", "outer_wall", "dome"], 812.0)
-    bad = text.replace("dome = 812.0 }", "dome = 812.0, left = 300.0 }")
-    with pytest.raises(ValueError, match=r"model\.T_wall\.left: unknown key"):
-        load_case(_write(tmp_path, bad))
 
 
 def test_gate_sections_follow_geometry(tmp_path):

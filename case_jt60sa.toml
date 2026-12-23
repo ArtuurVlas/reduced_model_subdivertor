@@ -1,4 +1,5 @@
 # One run of the sub-divertor model in the JT-60SA geometry. Run:  python run.py case_jt60sa.toml
+# Same inputs as the EIRENE run JT60SA_narrow_Donly/shielded_subdivertor.
 
 [run]                 # 1 = do it, 0 = skip
 mesh = 1              # boundary panels + interior triangle mesh
@@ -6,23 +7,25 @@ results = 1           # pumped / leaving fractions, flux plots (show_results)
 moments = 1           # n, p, T, |u| maps (show_moments)
 compare = 0           # fractions and fluxes: deterministic vs Monte Carlo
 compare_moments = 0   # n, T, p, u per grid cell: deterministic vs Monte Carlo
-save = 0              # 1 = write everything to a new results folder
+save = 1              # 1 = write everything to a new results folder
 
 [model]
 geometry = "geometries/jt60sa_subdivertor.toml"   # path relative to this file
-mesh_size = 0.01      # [m], gmsh rebuilds the mesh on every run
-zeta = 0.3            # pump capture probability [-]; still to be matched to EIRENE's pump
-T_wall = 812.0        # [K], all walls and the pump; or one per wall/pump segment:
+mesh_size = 0.007     # [m], gmsh rebuilds the mesh on every run
+zeta = 0.3            # pump capture probability [-]
+T_wall = 300.0        # [K], all walls and the pump; or one per wall/pump segment:
                       # T_wall = { inner_wall = 812.0, pump = 812.0, outer_wall = 812.0, dome = 812.0 }
 
 [gate1]               # one line per Maxwellian; empty list = open gate, no inflow
+absorbance = 0.5      # fraction of the gas reaching the gate that leaves [-]; the rest is re-emitted
 maxwellians = [
-  { n = 1e19, T = 812.0, V = [0.0, 0.0, 0.0] },   # n [m^-3], T [K], V [m/s]
+  { n = 1e19, T = 300.0, V = [0.0, 0.0, 0.0] },   # n [m^-3], T [K], V [m/s]
 ]
 
 [gate2]
+absorbance = 0.5
 maxwellians = [
-  { n = 1e19, T = 812.0, V = [0.0, 0.0, 0.0] },
+  { n = 1e19, T = 300.0, V = [0.0, 0.0, 0.0] },
 ]
 
 [montecarlo]
