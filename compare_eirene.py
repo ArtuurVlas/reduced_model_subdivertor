@@ -85,10 +85,10 @@ for ax, name, title in zip(axs, ("n", "p", "T", "speed"), ("density  $n$", "pres
     colours = PolyCollection(corners, array=errors[name], cmap="RdBu_r", edgecolors="face", clim=(-limit, limit))
     ax.add_collection(colours)
     fig.colorbar(colours, ax=ax, shrink=0.8, extend="both",
-                 label="error [% of the peak speed]" if name == "speed" else "error [%]")
+                 label="error [% of the max. speed]" if name == "speed" else "error [%]")
     plot_panels(ax, panels)
     ax.set_title(title)
-fig.suptitle("Error of the reduced model against Eirene")
+fig.suptitle("Rel. Error")
 fig.savefig(outdir + "error_maps.png", dpi=200, bbox_inches="tight")
 
 

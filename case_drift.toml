@@ -1,0 +1,34 @@
+# One run of the sub-divertor model in the JT-60SA geometry. Run:  python run.py case_drift.toml
+# Second benchmark against EIRENE: drift, different gates, pump colder than the walls.
+
+[run]                 # 1 = do it, 0 = skip
+mesh = 1              # boundary panels + interior triangle mesh
+results = 1           # pumped / leaving fractions, flux plots (show_results)
+moments = 1           # n, p, T, |u| maps (show_moments)
+compare = 0           # fractions and fluxes: deterministic vs Monte Carlo
+compare_moments = 0   # n, T, p, u per grid cell: deterministic vs Monte Carlo
+save = 1              # 1 = write everything to a new results folder
+
+[model]
+geometry = "geometries/jt60sa_subdivertor.toml"   # path relative to this file
+mesh_size = 0.007     # [m], gmsh rebuilds the mesh on every run
+zeta = 0.3            # pump capture probability [-]
+T_wall = { inner_wall = 500.0, pump = 300.0, outer_wall = 500.0, dome = 500.0 }   # [K]
+
+[gate1]               # one line per Maxwellian; empty list = open gate, no inflow
+absorbance = 0.5      # fraction of the gas reaching the gate that leaves [-]; the rest is re-emitted
+maxwellians = [
+  { n = 1e19, T = 1000.0, V = [-1200.0, -400.0, 0.0] },   # n [m^-3], T [K], V [m/s]
+]
+
+[gate2]
+absorbance = 0.8
+maxwellians = [
+  { n = 2e19, T = 600.0, V = [800.0, -300.0, 0.0] },
+]
+
+[montecarlo]
+particles = 200000    # number of test particles
+seed = 12345          # same seed = identical MC result; change it for a new sample
+grid = 30             # compare_moments only: bounding box cut into grid x grid cells;
+                      # cells not fully inside the gas are left out (NaN)
