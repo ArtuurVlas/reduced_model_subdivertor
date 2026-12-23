@@ -37,11 +37,11 @@ def test_jt60sa_file():
     c = g["corners"]
     L = np.hypot(*(np.roll(c, -1, axis=0) - c).T)
     area = 0.5 * np.sum(c[:, 0] * np.roll(c[:, 1], -1) - np.roll(c[:, 0], -1) * c[:, 1])
-    assert len(c) == 27 and area == pytest.approx(0.121, abs=1e-3)
-    assert L.sum() == pytest.approx(2.26, abs=0.01) and L.min() == pytest.approx(0.0205, abs=5e-4)
+    assert len(c) == 28 and area == pytest.approx(0.1191, abs=1e-4)
+    assert L.sum() == pytest.approx(2.178, abs=1e-3) and L.min() == pytest.approx(0.0205, abs=5e-4)
     assert segment_names(g) == ["inner_wall", "pump", "outer_wall", "gate1", "dome", "gate2"]
     assert np.allclose(g["probe"], [2.300, -2.850])
-    assert c[0].tolist() == pytest.approx([1.922, -2.480])
+    assert c[0].tolist() == pytest.approx([1.968, -2.485])
 
 
 # Edits of the step file that make it invalid, and the message they must give

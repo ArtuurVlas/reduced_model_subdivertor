@@ -171,7 +171,7 @@ def test_jt60sa_mesh_area():
     a, b, c = (nodes[tri[:, k]] for k in range(3))
     u, v = b - a, c - a
     area = 0.5 * np.abs(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]).sum()
-    assert area == pytest.approx(0.121, abs=1e-3)
+    assert area == pytest.approx(0.1191, abs=1e-4)
     assert np.allclose(np.roll(panels["p0"], -1, axis=0), panels["p1"], atol=1e-14)
     assert set(panels["label"]) == {"wall", "pump", "gate1", "gate2"}
     assert on_b.sum() == len(panels["length"])        # boundary nodes = panel end points

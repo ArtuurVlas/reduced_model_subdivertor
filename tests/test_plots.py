@@ -52,9 +52,9 @@ def test_plot_results_box_keeps_four_walls_and_gates():
 
 
 @functools.cache
-def _run(g, T_wall=300.0):
+def _run(g, T_wall=300.0, mesh_size=0.05):
     geometry = None if g == "box" else load_geometry(GEO[g])
-    r = run_model(0.05, 0.3, T_wall=T_wall, geometry=geometry)
+    r = run_model(mesh_size, 0.3, T_wall=T_wall, geometry=geometry)
     return r, moments_on_mesh(r)
 
 
@@ -112,7 +112,7 @@ def test_wall_flux_has_no_normal_part_on_the_walls():
 
 @pytest.mark.parametrize("g", ["box", "step", "jt60sa"])
 def test_streamlines_run_from_a_gate_to_the_pump_or_a_gate(g):
-    r, m = _run(g)
+    r, m = _run(g, mesh_size=0.02 if g == "jt60sa" else 0.05)   # 0.05: only 2 panels on gate2
     seeds, _ = gate_seeds(r, 20)
     lines = streamlines(r, m, 20)
     assert len(lines) == 20
