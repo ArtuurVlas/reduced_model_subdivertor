@@ -50,3 +50,35 @@ At Kn 10 and 2.5, change of the pumped fraction x 1e-5 (scripts in reference_che
 - Ruled out: the rate EIRENE uses (RESN / RESDEN in run.log agrees with the formula within about 1 %, usedrate.py), the velocity
   after a collision (full Maxwellian with drift), the gate sources (300 K, no drift), noise in the averages.
 - A finer triangle grid in one EIRENE run (e.g. Kn 2.5) would test the grid explanation directly.
+
+## Second approach: discrete velocities, discontinuous Galerkin (collisions/dvm.py)
+Same equation and boundaries, but swept cell by cell with a linear profile per triangle; Newton-GMRES. Pumped fraction:
+
+| Kn | EIRENE | characteristics (4 mm mesh; Kn 10, 2.5: 7 mm) | DG, 15 mm | DG, 10 mm | time DG 15 mm, 1 core |
+|---|---|---|---|---|---|
+| 2.5 | +0.0164 | +0.0177 | +0.0177 | +0.0177 | 4 s |
+| 1 | +0.0352 | +0.0387 | +0.0384 | +0.0385 | 2 s |
+| 0.5 | queued | +0.0604 | +0.0604 | +0.0605 | 4 s |
+| 0.25 | - | - | +0.0844 | +0.0846 | 9 s |
+| 0.1 | not submitted | not finished in 10 min | +0.1115 | +0.1120 | 22 s |
+
+(change against no collisions; each DG run starts from the Kn above it, so the times are for a scan, not for a single cold start)
+- Two independent discretisations agree within 1 %, so the 7-10 % difference with EIRENE is not a discretisation error of the solver.
+- Kn 0.1: GMRES needs up to 200 iterations per Newton step (the cap), particle balance only 4e-4. This is where GSIS should help.
+- Without EIRENE at Kn 0.5 and 0.1 only the agreement between meshes and methods is shown there, not the accuracy.
+
+## Baseline: free-molecular model at every Kn (reference_checks/free_molecular_baseline.py)
+| Kn | pumped fraction against EIRENE | density rms (worst cell) |
+|---|---|---|
+| 30 | -0.3 % | 0.4 % (2 %) |
+| 10 | -1.1 % | 0.9 % (4 %) |
+| 5 | -2.2 % | 1.7 % (5 %) |
+| 2.5 | -4.4 % | 3.1 % (8 %) |
+| 1 | -8.9 % | not evaluated |
+
+Better than the 20-40 % from the literature at Kn < 0.5: gas and walls are at the same temperature here.
+
+## Next
+1. Fluid model with slip, stretched to higher Kn (the other half of the simple baseline).
+2. GSIS on the DG solver for Kn 0.1 and lower: tests whether an accelerator pays.
+3. Compare all on error, time and coupling to EIRENE; only then refine the best one.
