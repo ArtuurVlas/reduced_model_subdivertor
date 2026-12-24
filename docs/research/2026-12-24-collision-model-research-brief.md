@@ -61,6 +61,15 @@ Rules for the reports:
 7. A scout, in parallel, for what was overlooked.
 8. Two simple models without a transitional one: stretch the free-molecular model to lower Kn and a fluid model to higher Kn,
    accept the error in between, and check whether that error is acceptable.
+9. Hierarchical matrices (user, 2026-12-24): make the dense matrices of path 1/5 cheaper. An add-on, like GSIS, not a model.
+   - arXiv 2508.11564 (EPFL, GBS neutrals; read in full by the scout): 20 000 cells 396 s dense, 34 s compressed; 45 000 cells
+     only possible compressed (92 s); compression changes the density by less than 0.25 %. No obstacles, no neutral collisions.
+   - arXiv 2209.07632 (view factors on planetary surfaces; abstract and parts read): blocks compressed although parts of the
+     surface hide each other; storage and product grow linearly, but assembly stays quadratic (SVD, not cross approximation).
+   - arXiv 2306.05789 (radiative transfer in integral form with reflecting walls; abstract and parts read): cross
+     approximation, about 97 % compression in one test without visible difference.
+   - Open: shadow edges together with a collision rate that follows the density. That rate changes the matrix, so it has to
+     be rebuilt at every outer step: cheap assembly counts most.
 
 ### Additions proposed by Claude (from memory, not confirmed by the user, no paper read yet)
 - View factors with an absorbing/emitting gas in between: zonal method (radiation), collision probability method (neutrons),
