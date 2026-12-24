@@ -21,10 +21,11 @@ int order(long K, long ND, const double *xy, const int *tri, const int *nb, cons
 }
 
 /* src, mom (K,3,4): n, n ux, n uy, n theta per cell corner. sig (K): nu / v0 [1/m]. em (B): emitted density at the wall
-   temperature T0. arr, arrE (B): arriving particle and energy flux per length. w: weight of a direction. */
+   temperature T0. gin (B,ND,S,2) or NULL: gas coming in from outside (g, h); gout (same) or NULL: mean g, h leaving per panel.
+   arr, arrE (B): arriving particle and energy flux per length. w: weight of a direction. */
 void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri, const int *nb, const int *ord,
               const double *ex, const double *ey, double w, const double *c, const double *q, const double *sig,
-              const double *src, const double *em, long full, double *mom, double *arr, double *arrE)
+              const double *src, const double *em, long full, const double *gin, double *gout, double *mom, double *arr, double *arrE)
 {
     memset(mom, 0, 12 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double));
 #pragma omp parallel
@@ -42,7 +43,9 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
             for (int k = 0; k < 3; k++) {
                 int p = k, u = (k + 1) % 3; double F = f[k] / 6; int nn = nb[3 * t + k];
                 if (f[k] > 0) { L[p][p] += 2 * F; L[u][u] += 2 * F; L[p][u] += F; L[u][p] += F; continue; }
-                if (nn < 0) { double x = -3 * F * em[-1 - nn]; for (long s = 0; s < S; s++) { rg[p][s] += x; rg[u][s] += x; rh[p][s] += .5 * x; rh[u][s] += .5 * x; } continue; }
+                if (nn < 0) { double x = -3 * F * em[-1 - nn]; for (long s = 0; s < S; s++) { rg[p][s] += x; rg[u][s] += x; rh[p][s] += .5 * x; rh[u][s] += .5 * x; }
+                    if (gin) for (long s = 0; s < S; s++) { const double *y = gin + 2 * (((-1L - nn) * ND + d) * S + s); rg[p][s] -= 3 * F * y[0]; rg[u][s] -= 3 * F * y[0]; rh[p][s] -= 3 * F * y[1]; rh[u][s] -= 3 * F * y[1]; }
+                    continue; }
                 int np = 0, nu = 0; for (int i = 0; i < 3; i++) { if (tri[3 * nn + i] == v[p]) np = i; if (tri[3 * nn + i] == v[u]) nu = i; }
                 const double *gp = g + (3L * nn + np) * S, *gu = g + (3L * nn + nu) * S, *hp = h + (3L * nn + np) * S, *hu = h + (3L * nn + nu) * S;
 #pragma omp simd
@@ -85,6 +88,7 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
             for (int k = 0; k < 3; k++) if (nb[3 * t + k] < 0 && f[k] > 0) {
                 int B0 = -1 - nb[3 * t + k], u = (k + 1) % 3; double E = 0;
                 for (long s = 0; s < S; s++) E += q[s] * c[s] * (c[s] * c[s] * (G[k * S + s] + G[u * S + s]) + Hh[k * S + s] + Hh[u * S + s]);
+                if (gout) for (long s = 0; s < S; s++) { double *y = gout + 2 * ((B0 * ND + d) * S + s); y[0] = .5 * (G[k * S + s] + G[u * S + s]); y[1] = .5 * (Hh[k * S + s] + Hh[u * S + s]); }
                 ar[B0] += w * f[k] / 2 * (P[k] + P[u]); aE[B0] += w * f[k] / 2 * E;
             }
         }

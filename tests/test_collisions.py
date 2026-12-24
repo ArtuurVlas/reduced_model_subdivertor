@@ -98,3 +98,22 @@ def test_no_silent_false_convergence_in_very_dense_gas():
     with pytest.warns(UserWarning, match="not converged"):
         s = dvm.solve(BOX, 0.05, g, D=8, S=8, zeta_pump=0.02, accelerate=True, outer=4)
     assert abs(s["balance"] - 1) > 1e-3
+
+
+HOT = {"gate1": [{"n": 1e19, "T": 1500.0, "V": np.array([600.0, -900.0, 0.0])}], "gate2": [{"n": 2e19, "T": 600.0, "V": np.array([-300.0, 0.0, 0.0])}]}
+
+
+def test_dg_hot_drifting_inflow_equals_view_factor_model():
+    s = dvm.solve(BOX, 0.025, HOT, rate=0, D=96, S=16)
+    m = run_model(0.025, 0.3, HOT, geometry=BOX)
+    assert s["fractions"]["pumped"] == pytest.approx(m["pumped_fraction"], abs=2e-3)
+    for g in HOT:
+        assert s["fractions"][g] == pytest.approx(m["leaving_fraction"][g], abs=2e-3)
+
+
+def test_dg_returning_molecules_add_up_to_the_gate_fraction():
+    s = dvm.solve(BOX, 0.05, HOT, D=24, S=16, accelerate=True)
+    assert s["balance"] == pytest.approx(1, abs=1e-3)
+    for g in HOT:
+        assert s["gates"][g]["flux"].sum() / s["inflow"] == pytest.approx(s["fractions"][g], rel=1e-6)
+        assert (s["gates"][g]["flux"] > -1e-3 * s["gates"][g]["flux"].max()).all()
