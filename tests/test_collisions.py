@@ -119,3 +119,17 @@ def test_dg_returning_molecules_add_up_to_the_gate_fraction():
     for g in HOT:
         assert s["gates"][g]["flux"].sum() / s["inflow"] == pytest.approx(s["fractions"][g], rel=1e-6)
         assert (s["gates"][g]["flux"] > -1e-3 * s["gates"][g]["flux"].max()).all()
+
+
+@pytest.mark.parametrize("prandtl", [1.0, 2 / 3])
+def test_heat_conduction_in_dense_gas(prandtl):
+    """q = -(5/2) (k/m) (mu / Pr) grad T away from the walls."""
+    n = 1e21
+    s = dvm.solve(BOX, 0.05, {g: {"n": n, "T": 330.0} for g in REST}, zeta_pump=0.0, D=16, accelerate=True, prandtl=prandtl)
+    mesh = s["mesh"]
+    X, m = mesh.xy[mesh.tri], s["x"][:18 * mesh.K].reshape(mesh.K, 3, 6)
+    T = 300 * (1 + m[..., 3] / m[..., 0] - 2 / 3 * ((m[..., 1:3] / m[..., :1])**2).sum(2))
+    grad = np.linalg.solve(X[:, 1:] - X[:, :1], (T[:, 1:] - T[:, :1])[..., None])[..., 0]
+    inside = np.abs(X.mean(1) - 0.25).max(1) < 0.15
+    bgk = (-2.5 * dvm.K_B / dvm.M_D2 * dvm.K_B * s["T"] / dvm.RATE_EIRENE)[inside, None] * grad[inside]
+    assert (s["q"][inside] * bgk).sum() / (bgk**2).sum() == pytest.approx(1 / prandtl, rel=0.03)

@@ -13,11 +13,11 @@ from scipy.sparse.linalg import splu
 
 from collisions.fluid import CORNER, SLIP, _BARY, _GW, Elements, jump, matrix
 
-T_JUMP = 1.302      # BGK temperature jump coefficient, in mu v0 / p
 
 
 class Accelerator:
-    def __init__(self, mesh, zeta):
+    def __init__(self, mesh, zeta, prandtl=1.0):
+        self.pr, self.t_jump = prandtl, 1.302 / prandtl      # 1.302 BGK, 1.954 Shakhov
         self.el, self.zeta = Elements(mesh.xy, mesh.tri, mesh.panels), zeta
         assert np.array_equal(self.el.tri, mesh.tri)
 
@@ -70,17 +70,17 @@ class Accelerator:
         self.flow = splu((self.R @ S + coo_matrix((pv, (pr, pc)), shape=S.shape).tocsr()).tocsc())
         i, k, f = zip(*self.pin)
         self.P = coo_matrix((f, (i, k)), shape=(S.shape[0], len(zeta))).tocsr()
-        # heat: q = -(5/4) (n / (2 sig)) grad theta, wall: q.n = (5/8) n theta / T_JUMP
+        # heat: q = -(5/4) (n / (2 sig)) grad theta, wall: q.n = (5/8) n theta / self.t_jump
         nv = np.bincount(e.tri.ravel(), np.repeat(n * e.area, 3), NV) / np.bincount(e.tri.ravel(), np.repeat(e.area, 3), NV)
         self.nv = nv
-        H = matrix(np.einsum("k,kix,kjx->kij", 1.25 * n * visc * e.area, e.grad, e.grad), e.tri, e.tri, (NV, NV))
+        H = matrix(np.einsum("k,kix,kjx->kij", 1.25 / self.pr * n * visc * e.area, e.grad, e.grad), e.tri, e.tri, (NV, NV))
         nb = (nv[e.a] + nv[e.b]) / 2
-        H = H + matrix(np.einsum("k,q,qi,qj->kij", e.L * 0.625 * nb / T_JUMP, _GW, e.q1, e.q1), e.edge_v, e.edge_v, (NV, NV))
+        H = H + matrix(np.einsum("k,q,qi,qj->kij", e.L * 0.625 * nb / self.t_jump, _GW, e.q1, e.q1), e.edge_v, e.edge_v, (NV, NV))
         self.heat = splu(H.tocsc())
 
     def __call__(self, z):
         e, K = self.el, self.el.K
-        r, rb = z[:12 * K].reshape(K, 3, 4), z[12 * K:]
+        r, rb = z[:18 * K].reshape(K, 3, 6), z[18 * K:]
         N2, NV = e.N2, e.NV
         rq = np.einsum("qi,kix->kqx", _BARY, r) * (e.w * self.sig[:, None])[..., None]           # nu r at the quadrature points
         to_v = lambda f: np.bincount(e.tri.ravel(), np.einsum("kq,qi->ki", f, _BARY).ravel(), NV)
@@ -96,7 +96,7 @@ class Accelerator:
         m, p = np.stack([x[:N2], x[N2:2 * N2]], 1), x[2 * N2:]
         nt = self.nv * theta
         dn = 2 * p - nt
-        d = np.concatenate([dn[e.tri][..., None], m[e.tri], nt[e.tri][..., None]], 2)
+        d = np.concatenate([dn[e.tri][..., None], m[e.tri], nt[e.tri][..., None], np.zeros((K, 3, 2))], 2)
         nb = (dn[e.a] + dn[e.b]) / 2 + (nt[e.a] + nt[e.b]) / 4
         # a wall that emits rb more than it receives has a density jump of jump(1) times the net flux in front of it
         J = self.g * (p[e.a] + p[e.b]) + J0

@@ -20,18 +20,20 @@ int order(long K, long ND, const double *xy, const int *tri, const int *nb, cons
     return bad ? -1 : 0;
 }
 
-/* src, mom (K,3,4): n, n ux, n uy, n theta per cell corner. sig (K): nu / v0 [1/m]. em (B): emitted density at the wall
+/* src, mom (K,3,6): n, n ux, n uy, n theta, Qx, Qy per cell corner; Q = int C C^2 f, C relative to the flow (twice the heat flux),
+   only with full. pr: Prandtl number of the Shakhov model, 1 = BGK. sig (K): nu / v0 [1/m]. em (B): emitted density at the wall
    temperature T0. gin (B,ND,S,2) or NULL: gas coming in from outside (g, h); gout (same) or NULL: mean g, h leaving per panel.
    arr, arrE (B): arriving particle and energy flux per length. w: weight of a direction. */
 void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri, const int *nb, const int *ord,
               const double *ex, const double *ey, double w, const double *c, const double *q, const double *sig,
-              const double *src, const double *em, long full, const double *gin, double *gout, double *mom, double *arr, double *arrE)
+              const double *src, const double *em, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE)
 {
-    memset(mom, 0, 12 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double));
+    double *tot = calloc(27 * K, sizeof(double));
+    memset(mom, 0, 18 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double));
 #pragma omp parallel
     {
         double *g = malloc(3 * K * S * sizeof(double)), *h = malloc(3 * K * S * sizeof(double));
-        double *m = calloc(12 * K, sizeof(double)), *ar = calloc(B, sizeof(double)), *aE = calloc(B, sizeof(double));
+        double *m = calloc(27 * K, sizeof(double)), *ar = calloc(B, sizeof(double)), *aE = calloc(B, sizeof(double));
 #pragma omp for schedule(dynamic, 1)
         for (long d = 0; d < ND; d++) for (long r = 0; r < K; r++) {
             long t = ord[d * K + r]; const int *v = tri + 3 * t; double f[3], L[3][3], rg[3][64], rh[3][64];
@@ -56,12 +58,20 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
             }
             double Mg[3][64], Mh[3][64];
             for (int i = 0; i < 3; i++) {
-                const double *x = src + 12 * t + 4 * i;
+                const double *x = src + 18 * t + 6 * i;
                 if (full) {
                     double n0 = x[0], ux = x[1] / n0, uy = x[2] / n0, T = 1 + x[3] / n0 - (ux * ux + uy * uy) / 1.5, bb = 1 / T;
                     double y = ex[d] * ux + ey[d] * uy, pre = n0 * bb * exp(-bb * (ux * ux + uy * uy));
 #pragma omp simd
                     for (long s = 0; s < S; s++) { Mg[i][s] = pre * exp((1 - bb) * c[s] * c[s] + 2 * bb * y * c[s]); Mh[i][s] = .5 * T * Mg[i][s]; }
+                    if (pr != 1) {
+                        double aS = .8 * (1 - pr) * bb * bb / n0, qe = ex[d] * x[4] + ey[d] * x[5], qu = ux * x[4] + uy * x[5], u2 = ux * ux + uy * uy;
+#pragma omp simd
+                        for (long s = 0; s < S; s++) {
+                            double qc = aS * (c[s] * qe - qu), C2 = (c[s] * c[s] - 2 * c[s] * y + u2) * bb;
+                            Mg[i][s] *= 1 + qc * (C2 - 2); Mh[i][s] *= 1 + qc * (C2 - 1);
+                        }
+                    }
                 } else {
                     double y = 2 * (ex[d] * x[1] + ey[d] * x[2]);
                     for (long s = 0; s < S; s++) { Mg[i][s] = x[0] + y * c[s] + (c[s] * c[s] - 1) * x[3]; Mh[i][s] = .5 * (x[0] + y * c[s] + c[s] * c[s] * x[3]); }
@@ -81,9 +91,9 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
                 Hh[s] = D * (c00 * x0 + c10 * x1 + c20 * x2); Hh[S + s] = D * (c01 * x0 + c11 * x1 + c21 * x2); Hh[2 * S + s] = D * (c02 * x0 + c12 * x1 + c22 * x2);
             }
             for (int i = 0; i < 3; i++) {
-                double *gi = G + i * S, *hi = Hh + i * S;
-                for (long s = 0; s < S; s++) { An[i] += q[s] * gi[s]; P[i] += q[s] * c[s] * gi[s]; En[i] += q[s] * (c[s] * c[s] * gi[s] + hi[s]); }
-                double *mi = m + 12 * t + 4 * i; mi[0] += w * An[i]; mi[1] += w * ex[d] * P[i]; mi[2] += w * ey[d] * P[i]; mi[3] += w * (En[i] / 1.5 - An[i]);
+                double *gi = G + i * S, *hi = Hh + i * S, R = 0, P2 = 0;
+                for (long s = 0; s < S; s++) { An[i] += q[s] * gi[s]; P[i] += q[s] * c[s] * gi[s]; double e2 = c[s] * c[s] * gi[s] + hi[s]; En[i] += q[s] * e2; R += q[s] * c[s] * e2; P2 += q[s] * c[s] * c[s] * gi[s]; }
+                double *mi = m + 27 * t + 9 * i; mi[4] += w * ex[d] * R; mi[5] += w * ey[d] * R; mi[6] += w * ex[d] * ex[d] * P2; mi[7] += w * ex[d] * ey[d] * P2; mi[8] += w * ey[d] * ey[d] * P2; mi[0] += w * An[i]; mi[1] += w * ex[d] * P[i]; mi[2] += w * ey[d] * P[i]; mi[3] += w * (En[i] / 1.5 - An[i]);
             }
             for (int k = 0; k < 3; k++) if (nb[3 * t + k] < 0 && f[k] > 0) {
                 int B0 = -1 - nb[3 * t + k], u = (k + 1) % 3; double E = 0;
@@ -93,7 +103,16 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
             }
         }
 #pragma omp critical
-        { for (long i = 0; i < 12 * K; i++) mom[i] += m[i]; for (long i = 0; i < B; i++) { arr[i] += ar[i]; arrE[i] += aE[i]; } }
+        { for (long i = 0; i < 3 * K; i++) for (int j = 0; j < 9; j++) tot[9 * i + j] += m[9 * i + j]; for (long i = 0; i < B; i++) { arr[i] += ar[i]; arrE[i] += aE[i]; } }
         free(g); free(h); free(m); free(ar); free(aE);
     }
+    for (long i = 0; i < 3 * K; i++) {
+        const double *a = tot + 9 * i; double *o = mom + 6 * i;
+        for (int j = 0; j < 4; j++) o[j] = a[j];
+        if (!full) continue;
+        double ux = a[1] / a[0], uy = a[2] / a[0], E = 1.5 * (a[3] + a[0]), u2 = ux * ux + uy * uy;
+        o[4] = a[4] - 2 * (a[6] * ux + a[7] * uy) - ux * E + 2 * a[0] * u2 * ux;
+        o[5] = a[5] - 2 * (a[7] * ux + a[8] * uy) - uy * E + 2 * a[0] * u2 * uy;
+    }
+    free(tot);
 }

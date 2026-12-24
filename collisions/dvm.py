@@ -62,11 +62,11 @@ class Mesh:
         if self.lib.order(_L(self.K), _L(2 * D), _p(xy), _p(tri), _p(self.nb), _p(self.ex), _p(self.ey), _p(self.order)):
             raise RuntimeError("no sweep order for a direction")
 
-    def sweep(self, src, em, sig, c, q, full=False, gin=None, gout=None):
-        mom, arr, arrE = np.empty((self.K, 3, 4)), np.empty(self.B), np.empty(self.B)
+    def sweep(self, src, em, sig, c, q, full=False, gin=None, gout=None, pr=1.0):
+        mom, arr, arrE = np.empty((self.K, 3, 6)), np.empty(self.B), np.empty(self.B)
         src, em = np.ascontiguousarray(src, float), np.ascontiguousarray(em, float)
         self.lib.dg_sweep(_L(self.K), _L(self.B), _L(self.ND), _L(len(c)), _p(self.xy), _p(self.tri), _p(self.nb), _p(self.order),
-                          _p(self.ex), _p(self.ey), ctypes.c_double(self.w), _p(c), _p(q), _p(sig), _p(src), _p(em), _L(int(full)),
+                          _p(self.ex), _p(self.ey), ctypes.c_double(self.w), _p(c), _p(q), _p(sig), _p(src), _p(em), _L(int(full)), ctypes.c_double(pr),
                           None if gin is None else _p(gin), None if gout is None else _p(gout), _p(mom), _p(arr), _p(arrE))
         return mom, arr, arrE
 
@@ -81,10 +81,11 @@ def speeds(S, T_max=1.0):
 
 
 def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=48, S=12, tol=1e-6, outer=30,
-          mesh=None, start=None, accelerate=False, T_max=None):
+          mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0):
     """Walls, and what gates and pump re-emit, at 300 K. Fields are averages per triangle.
     gates: label -> {"n", "T", optional "V": drift (x, y, z) [m/s]} or a list of such Maxwellians. The energy of a drift out of the
     plane is kept, its momentum is not. T_max [K] sets the speed points (default from the gates).
+    prandtl: 1 = BGK, 2/3 = Shakhov model (right heat conduction at the same viscosity).
     Result "gates": per gate the returning molecules by panel, direction and speed:
     flux [1/(m s)] that leaves through the gate, angle [rad] in the plane, in-plane speed [m/s], energy [J] per molecule.
     tol: relative error of the moments (without accelerate: their change in one flight). accelerate: fluid preconditioner (collisions/synthetic.py), for low Kn."""
@@ -111,32 +112,34 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     N = np.stack([P["p1"][:, 1] - P["p0"][:, 1], P["p0"][:, 0] - P["p1"][:, 0]], 1)
     into = -(N @ np.stack([mesh.ex, mesh.ey]))
     unit = mesh.w * np.clip(into, 0, None).sum(1) * (q * c).sum()
-    refl, M = (1 - zeta) / unit, 12 * K
+    refl, M = (1 - zeta) / unit, 18 * K
     inflow = mesh.w * np.einsum("bd,bds,s->b", np.clip(into, 0, None), gin[..., 0], q * c)
     sweeps = [0]
 
     def once(x, gin, sig, full, gout=None):
         sweeps[0] += 1
-        mom, arr, _ = mesh.sweep(x[:M].reshape(K, 3, 4), x[M:], sig, c, q, full, gin, gout)
+        mom, arr, _ = mesh.sweep(x[:M].reshape(K, 3, 6), x[M:], sig, c, q, full, gin, gout, prandtl)
+        if prandtl == 1 and gout is None:
+            mom[..., 4:] = 0            # BGK does not use the heat flux
         return np.concatenate([mom.ravel(), refl * arr]), arr
 
     cold = start is None
     if cold and rate > 0:
         # the collisionless solution has the right temperatures and flow to begin with
-        start = solve(geometry, mesh_size, gates, rate=0, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=1e-4, mesh=mesh, T_max=T_max)
+        start = solve(geometry, mesh_size, gates, rate=0, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=1e-4, mesh=mesh, T_max=T_max, prandtl=prandtl)
         sweeps[0] += start["sweeps"]
-    x = np.concatenate([np.tile([n_in.max(), 0, 0, 0], 3 * K), np.zeros(B)]) if start is None else start["x"].copy()
+    x = np.concatenate([np.tile([n_in.max(), 0, 0, 0, 0, 0], 3 * K), np.zeros(B)]) if start is None else start["x"].copy()
     its = []
-    mean = lambda x: x[:M].reshape(K, 3, 4).mean(1)
+    mean = lambda x: x[:M].reshape(K, 3, 6).mean(1)
     nu = lambda x: rate * n0 / v0 * np.maximum(mean(x)[:, 0], 0)
 
     def physical(x):
-        m = x[:M].reshape(-1, 4)
+        m = x[:M].reshape(-1, 6)
         return (m[:, 0] > 0).all() and (1 + m[:, 3] / m[:, 0] - 2 / 3 * ((m[:, 1:3] / m[:, :1])**2).sum(1) > 0).all()
 
     # Jacobian-free Newton-Krylov: GMRES on finite differences of the full residual, rate and Maxwellian included
     residual = lambda x: once(x, gin, nu(x), rate > 0)[0] - x
-    fluid = Accelerator(mesh, zeta) if accelerate else None
+    fluid = Accelerator(mesh, zeta, prandtl) if accelerate else None
 
     def error(x, r):
         """Error of x relative to x. In dense gas the residual (the change in one flight) is far smaller than the error, so with
@@ -176,9 +179,9 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
                 raise RuntimeError(f"Newton step fails at residual {history[-1]:.1e}; start from a solution at higher Kn")
             # cold start too far off: first a rough solution at a quarter of the density
             thin = solve(geometry, mesh_size, {g: [{**x, "n": x["n"] / 4} for x in v] for g, v in gas.items()}, rate=rate, zeta_pump=zeta_pump,
-                         absorbance=absorbance, D=D, S=S, tol=1e-3, outer=outer, mesh=mesh, accelerate=accelerate, T_max=T_max)
+                         absorbance=absorbance, D=D, S=S, tol=1e-3, outer=outer, mesh=mesh, accelerate=accelerate, T_max=T_max, prandtl=prandtl)
             s = solve(geometry, mesh_size, gates, rate=rate, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=tol,
-                      outer=outer, mesh=mesh, start=thin, accelerate=accelerate, T_max=T_max)
+                      outer=outer, mesh=mesh, start=thin, accelerate=accelerate, T_max=T_max, prandtl=prandtl)
             return {**s, "sweeps": s["sweeps"] + thin["sweeps"] + sweeps[0], "time_mesh": t1 - t0, "time_solve": time.perf_counter() - t1}
         x, r = y, r_new
         history.append(error(x, r))
@@ -199,6 +202,6 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         ez = np.divide(gout[k][..., 1], gout[k][..., 0], out=np.zeros_like(flux), where=gout[k][..., 0] > 0)
         ret[g] = {"panels": np.flatnonzero(k), "angle": np.arctan2(mesh.ey, mesh.ex), "speed": c * v0, "flux": flux,
                   "energy": 0.5 * M_D2 * v0**2 * (c**2 + ez)}
-    return {"n": m[:, 0] * n0, "u": u * v0, "T": 300 * (1 + m[:, 3] / m[:, 0] - 2 / 3 * (u**2).sum(1)), "fractions": frac, "gates": ret, "inflow": inflow.sum() * n0 * v0,
+    return {"n": m[:, 0] * n0, "u": u * v0, "T": 300 * (1 + m[:, 3] / m[:, 0] - 2 / 3 * (u**2).sum(1)), "q": m[:, 4:] / 2 * n0 * M_D2 * v0**3, "fractions": frac, "gates": ret, "inflow": inflow.sum() * n0 * v0,
             "balance": sum(frac.values()), "mesh": mesh, "x": x, "sweeps": sweeps[0], "gmres": its, "history": history,
             "time_mesh": t1 - t0, "time_solve": time.perf_counter() - t1}
