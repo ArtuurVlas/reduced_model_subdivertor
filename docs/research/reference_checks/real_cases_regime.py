@@ -16,6 +16,6 @@ for r in names:
         m2, at = neutrals(f46, tria, "m", 4), neutrals(f46, tria, "a", 2); n2, na = np.average(m2.n[ins], weights=A), np.average(at.n[ins], weights=A)
         T2 = np.average(m2.t[ins], weights=A * m2.n[ins]) * 11604.518; Ta = np.average(at.t[ins], weights=A * at.n[ins])
         e = {k.replace(" ", ""): np.asarray(v, float) for k, v in read_eirene_data_fields(d + "fort.44").items() if k.startswith("wld")}; hm, ha = e["wldnm(0)"], e["wldna(0)"]
-        print("%-22s %9.3g %6.0f %6.2g %7.3g %9.3g %7.3g %11.2f %11.3g" % (r, n2, T2, 9e19 / n2 * max(T2, 1) / 300, n2 * 1.380649e-23 * T2, na, 1.5 * Ta, ha[w].sum() / (ha[w].sum() + hm[w].sum()), (.3 * hm[pump].sum() if r.startswith("shielded") else .05 * hm[102])))
+        print("%-22s %9.3g %6.0f %6.2g %7.3g %9.3g %7.3g %11.2f %11.3g" % (r, n2, T2, 9e19 / n2 * (T2 / 300)**.5, n2 * 1.380649e-23 * T2, na, 1.5 * Ta, ha[w].sum() / (ha[w].sum() + hm[w].sum()), (.3 * hm[pump].sum() if r.startswith("shielded") else .05 * hm[102])))
     except Exception as x: print("%-22s %s: %s" % (r, type(x).__name__, str(x)[:90]))
     inside = True
