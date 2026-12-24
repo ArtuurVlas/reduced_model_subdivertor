@@ -57,7 +57,8 @@ long lay_tracks(long B, const double *xy, const int *tri, const int *nb, const i
 /* One transport sweep along all tracks, forward and backward, for S speeds.
    seg_dir-ordered input: D line directions; tracks dir_tr[k] .. dir_tr[k+1]; cs, sn (D) direction.
    tau0 (segments): collision rate x length / v0. Speeds c (S), weights q (S) for int c exp(-c^2) F dc.
-   Source per cell  src (K,4): n, n ux, n uy, n theta  (linearised Maxwellian, units n0, v0).
+   Source per cell  src (K,4): n, n ux, n uy, n theta  (units n0, v0): linearised Maxwellian (full = 0), or the full one
+   with n theta = n (T - 1) + 2/3 n u^2 (full = 1).
    Boundary emission per edge: em (B): density of the emitted Maxwellian at T0; emT (B) T_edge / T0.
    gin (B,2D,S) or NULL: extra prescribed incoming distribution.
    Out: mom (K,4) = sum over tracks of weight x (cell average of f x moments) (not yet divided by volume),
@@ -65,7 +66,7 @@ long lay_tracks(long B, const double *xy, const int *tri, const int *nb, const i
 void sweep(long K, long B, long D, long S, const long *dir_tr, const double *cs, const double *sn, const double *wtr,
            const int *tr_in, const int *tr_out, const long *tr_start, const int *seg_cell, const float *tau0, const float *seg_w,
            const double *c, const double *q, const double *src, const double *em, const double *emT, const double *gin,
-           double *mom, double *arr, double *arrE)
+           long full, double *mom, double *arr, double *arrE)
 {
     memset(mom, 0, 4 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double));
 #pragma omp parallel
@@ -86,7 +87,24 @@ void sweep(long K, long B, long D, long S, const long *dir_tr, const double *cs,
                 long i0 = tr_start[t], n = tr_start[t + 1] - i0;
                 for (long r = 0; r < n; r++) {
                     long i = back ? i0 + n - 1 - r : i0 + r, j = seg_cell[i];
-                    const double *x = src + 4 * j; double dr = 2 * (ex * x[1] + ey * x[2]), t0 = tau0[i], wl = W * seg_w[i];
+                    const double *x = src + 4 * j;
+                    if (full) {
+                        double n0 = x[0], ux = x[1] / n0, uy = x[2] / n0, T = 1 + x[3] / n0 - (ux * ux + uy * uy) / 1.5;
+                        double a = ex * ux + ey * uy, b = 1 / T, pre = n0 * b * exp(-b * (ux * ux + uy * uy));
+                        double t0 = tau0[i], wl = W * seg_w[i], A = 0, P = 0, En = 0;
+#pragma omp simd reduction(+ : A, P, En)
+                        for (long s = 0; s < S; s++) {
+                            double ta = t0 * ic[s], eo = 1 - exp(-ta), av = ta > 1e-5 ? eo / ta : 1 - 0.5 * ta;
+                            double Mg = pre * exp((1 - b) * c2[s] + 2 * b * a * c[s]), Mh = 0.5 * T * Mg;
+                            double dg = g[s] - Mg, dh = hh[s] - Mh, fg = Mg + dg * av, fh = Mh + dh * av;
+                            g[s] -= dg * eo; hh[s] -= dh * eo;
+                            A += q[s] * fg; P += qc[s] * fg; En += q[s] * (c2[s] * fg + fh);
+                        }
+                        double *mj = m + 4 * j;
+                        mj[0] += wl * A; mj[1] += wl * ex * P; mj[2] += wl * ey * P; mj[3] += wl * (En / 1.5 - A);
+                        continue;
+                    }
+                    double dr = 2 * (ex * x[1] + ey * x[2]), t0 = tau0[i], wl = W * seg_w[i];
                     double A = 0, P = 0, En = 0;
 #pragma omp simd reduction(+ : A, P, En)
                     for (long s = 0; s < S; s++) {

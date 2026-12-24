@@ -8,8 +8,8 @@ Walls and pump re-emit diffusely what they do not capture; gates let a Maxwellia
 Method (long characteristics, as in neutron transport codes):
 - parallel tracks in many directions through a triangle mesh; density, velocity and temperature are constant
   per triangle, so f is known in closed form along every track, for every speed;
-- M is linearised in u and T - T0 (not in the density): n [1 + 2 c.u + (c^2 - 3/2) theta]. Mass, momentum and
-  energy are conserved exactly in the collisions; the dropped terms are of order u^2 and theta^2;
+- M is the full Maxwellian. Inside GMRES it is linearised in u and T - T0 (not in the density),
+  n [1 + 2 c.u + (c^2 - 3/2) theta]; the outer loop corrects for the difference (full=False leaves it out);
 - the speeds out of the plane are integrated out (distributions g and h);
 - unknowns: n, n u, n theta per triangle and the re-emission per panel. For a fixed nu the problem is linear and
   solved with GMRES, one sweep over the tracks per iteration, no matrix stored; nu follows n in an outer loop.
@@ -136,18 +136,18 @@ class Tracks:
         # length of each panel as the tracks see it (used for all rates)
         self.length = 0.5 * d * dphi * (np.bincount(self.tr_in, minlength=B) + np.bincount(self.tr_out, minlength=B))
 
-    def sweep(self, src, em, emT, tau, c, q, gin=None):
+    def sweep(self, src, em, emT, tau, c, q, gin=None, full=False):
         """New moments per cell (K, 4), arriving particle and energy flux per panel (scaled units)."""
         mom, arr, arrE = np.empty((self.K, 4)), np.empty(self.B), np.empty(self.B)
         L = ctypes.c_long
         self.lib.sweep(L(self.K), L(self.B), L(self.D), L(len(c)), _p(self.dir_tr), _p(self.cs), _p(self.sn), _p(self.wtr),
                        _p(self.tr_in), _p(self.tr_out), _p(self.tr_start), _p(self.seg_cell), _p(tau), _p(self.seg_len),
-                       _p(c), _p(q), _p(src), _p(em), _p(emT), _p(gin), _p(mom), _p(arr), _p(arrE))
+                       _p(c), _p(q), _p(src), _p(em), _p(emT), _p(gin), L(int(full)), _p(mom), _p(arr), _p(arrE))
         return mom / self.area[:, None], arr / self.length, arrE / self.length
 
 
 def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, T_wall=300.0, D=48, d=None,
-          S=12, tol=1e-6, outer=30, tracks=None, start=None, verbose=False):
+          S=12, tol=1e-6, outer=30, tracks=None, start=None, full=True, verbose=False):
     """Solve the case; gates: label -> {"n": [m^-3], "T": [K]} (gas at rest outside the gate).
 
     rate [m^3/s]: collision rate per particle and density (0: free-molecular). D line directions over half a turn,
@@ -175,10 +175,10 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     refl = (1 - zeta) / unit
     sweeps = [0]
 
-    def once(x, n_in, tau):
+    def once(x, n_in, tau, full=False):
         """x = (moments, re-emitted density) -> the same after one flight."""
         sweeps[0] += 1
-        mom, arr, _ = tr.sweep(x[:4 * K].reshape(K, 4).copy(), x[4 * K:] + n_in, emT, tau, c, q)
+        mom, arr, _ = tr.sweep(x[:4 * K].reshape(K, 4).copy(), x[4 * K:] + n_in, emT, tau, c, q, full=full)
         return np.concatenate([mom.ravel(), refl * arr]), arr
 
     x = np.concatenate([np.tile([n_in.max(), 0, 0, 0], K), np.zeros(B)]) if start is None else start["x"].copy()
@@ -186,14 +186,13 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     for it in range(outer):
         n_old = x[:4 * K:4].copy()
         tau = (rate * n0 / v0 * np.maximum(n_old, 0)[tr.seg_cell] * tr.seg_len).astype(np.float32)
-        y, _ = once(x, n_in, tau)                                   # residual of the current state
+        y, _ = once(x, n_in, tau, full and rate > 0)                                   # residual of the current state
         r = y - x
         change0 = np.abs(r).max()
         op = LinearOperator((len(x),) * 2, matvec=lambda z: z - once(z, zero, tau)[0], dtype=float)
         count = [0]
-        rtol = 1e-2 if it < 2 and rate > 0 else 1e-2
         atol = 0.1 * tol * np.linalg.norm(x)
-        dx, info = gmres(op, r, rtol=rtol if rate > 0 else 0, atol=atol, restart=60, maxiter=10,
+        dx, info = gmres(op, r, rtol=1e-2 if rate > 0 else 0, atol=atol, restart=60, maxiter=10,
                          callback=lambda _: count.__setitem__(0, count[0] + 1), callback_type="pr_norm")
         x = x + dx
         n = x[:4 * K:4]
@@ -204,7 +203,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         if change < tol:
             break
     tau = (rate * n0 / v0 * np.maximum(x[:4 * K:4], 0)[tr.seg_cell] * tr.seg_len).astype(np.float32)
-    y, arr = once(x, n_in, tau)
+    y, arr = once(x, n_in, tau, full and rate > 0)
     t2 = time.perf_counter()
     mom = y[:4 * K].reshape(K, 4)
     n = mom[:, 0]
