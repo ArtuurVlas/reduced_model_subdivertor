@@ -137,12 +137,14 @@ class Tracks:
         self.length = 0.5 * d * dphi * (np.bincount(self.tr_in, minlength=B) + np.bincount(self.tr_out, minlength=B))
 
     def sweep(self, src, em, emT, tau, c, q, gin=None, full=False):
-        """New moments per cell (K, 4), arriving particle and energy flux per panel (scaled units)."""
-        mom, arr, arrE = np.empty((self.K, 4)), np.empty(self.B), np.empty(self.B)
+        """New moments per cell (K, 4), arriving particle and energy flux per panel (scaled units);
+        self.arrM: arriving in-plane momentum flux (B, 2)."""
+        mom, arr, arrE, arrM = np.empty((self.K, 4)), np.empty(self.B), np.empty(self.B), np.empty((self.B, 2))
         L = ctypes.c_long
         self.lib.sweep(L(self.K), L(self.B), L(self.D), L(len(c)), _p(self.dir_tr), _p(self.cs), _p(self.sn), _p(self.wtr),
                        _p(self.tr_in), _p(self.tr_out), _p(self.tr_start), _p(self.seg_cell), _p(tau), _p(self.seg_len),
-                       _p(c), _p(q), _p(src), _p(em), _p(emT), _p(gin), L(int(full)), _p(mom), _p(arr), _p(arrE))
+                       _p(c), _p(q), _p(src), _p(em), _p(emT), _p(gin), L(int(full)), _p(mom), _p(arr), _p(arrE), _p(arrM))
+        self.arrM = arrM / self.length[:, None]
         return mom / self.area[:, None], arr / self.length, arrE / self.length
 
 

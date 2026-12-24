@@ -31,8 +31,8 @@ long lay_tracks(long B, const double *xy, const int *tri, const int *nb, const i
             long step = 0;
             for (;;) {
                 if (++step > max_steps) return -2;
-                int u = tri[3 * t + l], v = tri[3 * t + (l + 1) % 3], w = tri[3 * t + (l + 2) % 3];
-                double hw = H(w);               /* h(v) <= h < h(u); the line leaves through (v,w) or (w,u) */
+                int w = tri[3 * t + (l + 2) % 3];
+                double hw = H(w);               /* entry edge (u,v): h(v) <= h < h(u); out through (v,w) or (w,u) */
                 int le = hw > h ? (l + 1) % 3 : (l + 2) % 3, p, q;
                 p = tri[3 * t + le]; q = tri[3 * t + (le + 1) % 3];
                 double hp = H(p), hq = H(q);
@@ -62,16 +62,17 @@ long lay_tracks(long B, const double *xy, const int *tri, const int *nb, const i
    Boundary emission per edge: em (B): density of the emitted Maxwellian at T0; emT (B) T_edge / T0.
    gin (B,2D,S) or NULL: extra prescribed incoming distribution.
    Out: mom (K,4) = sum over tracks of weight x (cell average of f x moments) (not yet divided by volume),
-        arr (B): sum of w x arriving particle flux, arrE (B): energy (c^2 total) arriving; wtr (D): d x dphi.          */
+        arr (B): sum of w x arriving particle flux, arrE (B): energy (c^2 total) arriving,
+        arrM (B,2): in-plane momentum (units v0) arriving; wtr (D): d x dphi.          */
 void sweep(long K, long B, long D, long S, const long *dir_tr, const double *cs, const double *sn, const double *wtr,
            const int *tr_in, const int *tr_out, const long *tr_start, const int *seg_cell, const float *tau0, const float *seg_w,
            const double *c, const double *q, const double *src, const double *em, const double *emT, const double *gin,
-           long full, double *mom, double *arr, double *arrE)
+           long full, double *mom, double *arr, double *arrE, double *arrM)
 {
-    memset(mom, 0, 4 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double));
+    memset(mom, 0, 4 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double)); memset(arrM, 0, 2 * B * sizeof(double));
 #pragma omp parallel
     {
-        double *m = calloc(4 * K, sizeof(double)), *ar = calloc(B, sizeof(double)), *aE = calloc(B, sizeof(double));
+        double *m = calloc(4 * K, sizeof(double)), *ar = calloc(B, sizeof(double)), *aE = calloc(B, sizeof(double)), *aM = calloc(2 * B, sizeof(double));
         double ic[64], g[64], hh[64], c2[64], qc[64];
         for (long s = 0; s < S; s++) { ic[s] = 1 / c[s]; c2[s] = c[s] * c[s]; qc[s] = q[s] * c[s]; }
 #pragma omp for schedule(dynamic, 1)
@@ -117,16 +118,16 @@ void sweep(long K, long B, long D, long S, const long *dir_tr, const double *cs,
                     double *mj = m + 4 * j;
                     mj[0] += wl * A; mj[1] += wl * ex * P; mj[2] += wl * ey * P; mj[3] += wl * (En / 1.5 - A);
                 }
-                double A = 0, En = 0;
-                for (long s = 0; s < S; s++) { A += qc[s] * g[s]; En += qc[s] * (c2[s] * g[s] + hh[s]); }
-                ar[bo] += W * A; aE[bo] += W * En;
+                double A = 0, En = 0, P = 0;
+                for (long s = 0; s < S; s++) { A += qc[s] * g[s]; P += qc[s] * c[s] * g[s]; En += qc[s] * (c2[s] * g[s] + hh[s]); }
+                ar[bo] += W * A; aE[bo] += W * En; aM[2 * bo] += W * ex * P; aM[2 * bo + 1] += W * ey * P;
             }
         }
 #pragma omp critical
         {
             for (long i = 0; i < 4 * K; i++) mom[i] += m[i];
-            for (long i = 0; i < B; i++) { arr[i] += ar[i]; arrE[i] += aE[i]; }
+            for (long i = 0; i < B; i++) { arr[i] += ar[i]; arrE[i] += aE[i]; arrM[2 * i] += aM[2 * i]; arrM[2 * i + 1] += aM[2 * i + 1]; }
         }
-        free(m); free(ar); free(aE);
+        free(m); free(ar); free(aE); free(aM);
     }
 }
