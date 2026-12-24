@@ -2,8 +2,8 @@
 
 GMRES solves x - K x = r (x: moments per cell corner and re-emission per panel; K: one flight). The rest of the error after the
 flight, d = K (r + d), obeys the conservation laws with sources nu r. Here d is estimated with the linear fluid equations
-(Stokes and heat conduction, BGK coefficients, velocity slip, temperature jump, partly absorbing openings):
-    div m = nu r_n,   grad p - div sigma(m) = nu r_m,   div q = nu (3/4 r_theta - 1/2 r_n),
+(Oseen flow and heat transport around the present solution, BGK coefficients, velocity slip, temperature jump, partly absorbing openings):
+    div m = nu r_n,   u.grad m + grad p - div sigma(m) = nu r_m,   div q + 5/4 n u.grad theta = nu (3/4 r_theta - 1/2 r_n),
 and the preconditioner returns r + d. The converged solution is that of the kinetic solver, whatever the quality of d.
 Differs from published GSIS: no stress and heat flux from the kinetic solution are carried into the fluid equations; GMRES corrects.
 """
@@ -21,13 +21,16 @@ class Accelerator:
         self.el, self.zeta = Elements(mesh.xy, mesh.tri, mesh.panels), zeta
         assert np.array_equal(self.el.tri, mesh.tri)
 
-    def update(self, sig, n):
-        """sig: collision rate / v0 per cell [1/m]; n: density per cell (scaled)."""
+    def update(self, sig, m):
+        """sig: collision rate / v0 per cell [1/m]; m (K,6): moments per cell the equations are linearised around: density, temperature, flow."""
+        n = np.maximum(m[:, 0], 1e-6)
+        u = m[:, 1:3] / n[:, None]
+        T = np.maximum(1 + m[:, 3] / n - 2 / 3 * (u**2).sum(1), 0.05)
         e = self.el
-        N2, NV, visc = e.N2, e.NV, 1 / (2 * np.maximum(sig, 1e-6))
+        N2, NV, visc = e.N2, e.NV, T / (2 * np.maximum(sig, 1e-6))
         self.sig, zeta = sig, self.zeta
         G = np.einsum("kq,kqix,kqjy->kijxy", e.w * visc[:, None], e.dphi, e.dphi, optimize=True)
-        lap = G[..., 0, 0] + G[..., 1, 1]
+        lap = G[..., 0, 0] + G[..., 1, 1] + np.einsum("kq,qi,kqjx,kx->kij", e.w, e.phi, e.dphi, u, optimize=True)      # + momentum carried by the flow
         A = [[matrix(lap * (x == y) + G[..., y, x] - 2 / 3 * G[..., x, y], e.dof, e.dof, (N2, N2)) for y in range(2)] for x in range(2)]
         for x in range(2):
             for y in range(2):
@@ -74,6 +77,7 @@ class Accelerator:
         nv = np.bincount(e.tri.ravel(), np.repeat(n * e.area, 3), NV) / np.bincount(e.tri.ravel(), np.repeat(e.area, 3), NV)
         self.nv = nv
         H = matrix(np.einsum("k,kix,kjx->kij", 1.25 / self.pr * n * visc * e.area, e.grad, e.grad), e.tri, e.tri, (NV, NV))
+        H = H + matrix(np.einsum("k,kjx,kx,i->kij", 1.25 * e.area / 3, e.grad, m[:, 1:3], np.ones(3)), e.tri, e.tri, (NV, NV))      # heat carried by the flow
         nb = (nv[e.a] + nv[e.b]) / 2
         H = H + matrix(np.einsum("k,q,qi,qj->kij", e.L * 0.625 * nb / self.t_jump, _GW, e.q1, e.q1), e.edge_v, e.edge_v, (NV, NV))
         self.heat = splu(H.tocsc())

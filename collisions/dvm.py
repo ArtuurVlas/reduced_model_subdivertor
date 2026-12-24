@@ -157,7 +157,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         """Error of x relative to x. In dense gas the residual (the change in one flight) is far smaller than the error, so with
         the accelerator its estimate of the error is used."""
         if fluid:
-            fluid.update(nu(x), mean(x)[:, 0])
+            fluid.update(nu(x), mean(x))
         return np.linalg.norm(fluid(r) if fluid else r) / np.linalg.norm(x)
 
     r = residual(x)
@@ -178,12 +178,13 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         if fluid:
             dx = fluid(dx)
         its.append(count[0])
-        step = 1.0
-        while step > 1e-3:
+        step, size_r = 1.0, np.linalg.norm(fluid(r) if fluid else r)
+        while step > (0.1 if cold else 1e-3):        # a cold start that needs small steps is better served by the detour below
             y = x + step * dx
             if physical(y):
                 r_new = residual(y)
-                if np.linalg.norm(r_new) < (1 - 1e-4 * step) * np.linalg.norm(r):
+                # in dense gas the residual says little about the error: compare the estimated errors, same estimator for both
+                if np.linalg.norm(fluid(r_new) if fluid else r_new) < (1 - step / 4) * size_r:
                     break
             step /= 2
         else:
