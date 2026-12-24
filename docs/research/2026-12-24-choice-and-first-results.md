@@ -162,12 +162,26 @@ Change of the pumped fraction by collisions, x1e5. EIRENE at Kn 0.5 is provision
 |---|---|---|---|
 | 2.5 | 1764 | 1700 | 1644 |
 | 1 | 3785 | 3589 | 3522 |
-| 0.5 | 5849 | (running) | 5330 |
+| 0.5 | 5849 | 5394 | 5330 |
 
-So at low Kn EIRENE's own cells are too coarse to be the reference: half of the gap at Kn 2.5 and three quarters at Kn 1.
+So at low Kn EIRENE's own cells are too coarse to be the reference: half of the gap at Kn 2.5, three quarters at Kn 1, almost 90 % at Kn 0.5.
+
+## Predictions for two EIRENE runs, made before they ran (predict_hot_cases.py)
+Gate density 3.6e19 (Kn 2.5), 10 mm, 48 directions, 16 speeds. Compare with BGK; EIRENE uses BGK, and its cells will shift it a little.
+- shielded_kn2p5_coll_hotwall (job 63355078): walls, pump and what the gates send back 812 K; inflow 300 K.
+- shielded_kn2p5_coll_hotgas (job 63355079): all surfaces 300 K; inflow 1500 K, V (-500, -500) m/s at gate 1 and 1000 K, V (300, -500) at gate 2.
+
+| Case | | pumped | gate 1 | gate 2 | mean n [1e19 m^-3] | mean T [K], by mass |
+|---|---|---|---|---|---|---|
+| hotwall | no collisions | 0.3606 | 0.3430 | 0.2965 | 2.197 | 723 |
+| | **BGK** | **0.3441** | **0.3549** | **0.3010** | **2.055** | **750** |
+| | Shakhov | 0.3482 | 0.3522 | 0.2996 | 2.069 | 750 |
+| hotgas | no collisions | 0.3751 | 0.3551 | 0.2698 | 10.51 | 361 |
+| | **BGK** | **0.4949** | **0.2698** | **0.2353** | **10.77** | **410** |
+| | Shakhov | 0.4815 | 0.2783 | 0.2403 | 10.69 | 405 |
 
 ## Next
 1. EIRENE at Kn 0.5 when it has finished. Kn 0.1 only with a finer EIRENE mesh: the mean free path is 4.5 mm there, the cells 15 mm.
-2. EIRENE runs with collisions and (a) hot walls, (b) hot, drifting inflow, to check the coupling case.
+2. Compare the two EIRENE runs above with the predictions.
 3. Integral equation with hierarchical matrices: tried in a separate worktree (av/integral-equation).
 4. Momentum of a drift out of the plane (a third velocity moment); faster convergence at Kn 0.1 with hot inflow.
