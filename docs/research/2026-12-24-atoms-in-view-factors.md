@@ -63,7 +63,10 @@ Reflection chance, averaged over cosine incidence **[table]**:
     N_i^M = (1 - zeta_i) A_i^M + sum_h (1 - zeta_i - sum_g r_i^{h->g}) A_i^h       (D2, counted in nuclei)
 
 - Atoms only lose energy, so there is one matrix solve per group and no iteration. The view factors are the same for all groups. If r depends on the angle of arrival, it goes inside the view factor integral (still geometry only).
-- **Adding all equations removes r**: N = (1 - zeta)(F^T N + Y), the present model. Hence the total pumped flux does not depend on r. Conditions: diffuse, equal capture for D and D2 at every surface.
+- **Adding all equations removes r**: N = (1 - zeta)(F^T N + Y), the present model. Hence the total pumped flux does not depend on r. Conditions: diffuse, equal capture for D and D2 at every surface, no collisions.
+  It holds on every panel, not only in total (reviewer: 4 energy groups, random reflection, equal to 1e-15). Equal capture matters: with pump capture 0.3 for D and 0.15 for D2 a toy case
+  drops from 0.55 to 0.43 pumped. run1-run10 and run_fixed_reflection have 0.05 for both, so there it holds; the shielded inputs
+  have 0.05 for D and 0.3 for D2 (they carry D2 only, but the closed-loop test made from them has both).
 - What the groups add: the split into D and D2 at gates and pump, the energy, and where the D2 is set free.
 
 **Direction.** Published ways:

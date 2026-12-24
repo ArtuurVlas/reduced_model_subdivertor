@@ -217,8 +217,9 @@ Both 51 iterations. Left out and errors (correlation between iterations included
 | | predicted (BGK) | 0.4949 | 0.2698 | 0.2353 | 1.077e20 | 410 |
 
 EIRENE confirms that collisions lower the pumped fraction with hot walls (0.3605 to 0.3439) and raise it strongly with hot inflow (first iteration, without
-collisions, 0.3747, to 0.4904). Predicted change: -0.0165 against -0.0166, and +0.120 against +0.116 (4 % too large). The density without collisions is 0.9 % higher in the
-model as well, so that part does not come from collisions.
+collisions, 0.3747, to 0.4904). Predicted change: -0.0165 against -0.0166, and +0.120 against +0.116 (4 % too large). The differences in mean
+density are mostly not real: the EIRENE side of that average leaves out 36 cells cut by the walls and gates. Totals from run.log differ from the model by only +0.17 %
+(no collisions), -0.20 % (hot walls) and +0.24 % (hot gas) (reviewer).
 
 All eight EIRENE runs with collisions have a converged BGK background (separate check, note above). Corrections to earlier statements here: Kn 0.5 needs about 35
 iterations, not 10, and the error of the mean at Kn 2.5 and Kn 1 is 0.0001, not 0.00005. The differences with this solver are far larger than that.

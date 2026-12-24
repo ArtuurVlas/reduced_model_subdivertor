@@ -26,6 +26,9 @@ Walls (newest version): half-range kinetic flux plus a Maxwellian increment; at 
 - Subtract: `div F_NSF(W_new - W*) = nu (W* - W_old)`. That is the equation in `collisions/synthetic.py` (source nu r). The HoT are hidden in the residual r.
 - Check in a 1D slab, 1, 10 and 100 mfp thick: both forms give the same iterates to 1e-12 (12, 11, 20 iterations). Density only, same discrete fluxes in both.
 
+Limits (reviewer): `synthetic.py` leaves out the terms with gradients of the background flow, so for hot drifting inflow it only approximates the GSIS step; and the 1D check
+tests the algebra, not our code. The converged answer does not depend on the preconditioner.
+
 **What really differs**
 | | Published GSIS | Ours |
 |---|---|---|
@@ -113,7 +116,7 @@ TRIM reflection data: part returns fast, the rest would leave as molecules. AFN 
 - AFN does have a switch for such regions: `b2tqna_afn_vnn`, **default 1**, adds a neutral-neutral rate to nu. The documentation calls it an "ad-hoc model ... where plasma density is extremely low and CX effectively absent (e.g. below dome ...)" (`B/documentation/b2cdci.F` 2742-2748) [S].
 - **Why that cannot replace our model** [I]: collisions between equal molecules conserve momentum, so they do not brake the flow. They only pass momentum on to the walls (viscosity). As a brake in the diffusion law they give the wrong trend:
   - flow through a channel of width h for a given pressure drop: viscous / diffusive = `(h / mfp)^2 / 6` (no slip, mfp = sqrt(2T/m)/nu);
-  - equal near Kn 0.4, but diffusion gives **17 times too little flow at Kn 0.1**, 67 times at 0.05. Denser gas flows worse in AFN, better in reality.
+  - equal near Kn 0.4, but diffusion gives **17 times too little flow at Kn 0.1**, 67 times at 0.05. With wall slip, left out here, about 27 and 88 times, equal near Kn 1-1.5 (reviewer's estimate). Denser gas flows worse in AFN, better in reality.
 - KU Leuven has newer work on AFN with neutral-neutral collisions (Hilbert expansion, ITER tungsten case, approximate molecules; slides Nov/Dec 2024) [search snippet only, site did not answer]. It could change this verdict.
 - UEDGE has fluid molecules (in plasma, not in an empty sub-divertor), within about 20 % of EIRENE in one test with absorbing boundaries (Holm et al. 2021) [snippet].
 - **Right fluid partner below the gates:** Navier-Stokes with slip for D2, which we have (`collisions/fluid.py`).
