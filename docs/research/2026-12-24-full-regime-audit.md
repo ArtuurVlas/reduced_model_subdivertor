@@ -1,0 +1,125 @@
+# Audit: D2 from free molecular to fluid, is it in place and is it accurate? (2026-12-24)
+
+**[R]** run by the auditor, **[N]** taken from notes or messages, **[P]** read in a paper. Scripts: `reference_checks/audit_*.py`. Times come from a loaded node.
+Kn is the *nominal* one, n = 9e19/Kn at the gates. The real mean free path / 45 mm (from the viscosity in the model, at the mean density and temperature) at 300 K is
+0.56 / 0.27 / 0.050 / 0.0048 at Kn 1 / 0.5 / 0.1 / 0.01; with hot walls 2.3-2.9 times, with hot inflow 0.4-0.7 times that.
+
+## Answer
+| Part (nominal Kn) | Working model? | Error against EIRENE | Independent evidence without EIRENE | Real D2 |
+|---|---|---|---|---|
+| Free molecular (inf to 30) | **yes**, view factors and dvm | pumped 0.03 % | view factor model = dvm | exact without collisions |
+| Transitional (30 to 0.5) | **yes**, dvm | pumped 0.03-1.8 %, all or nearly all explained by EIRENE's cells | channel flow [P] within 0.5-1 % | 300 K: about 3 % at Kn 1 (rate); hot gas: **no** |
+| Near-fluid (0.5 to 0.05) | **yes**, dvm; fluid.py within 1-6 % | **never compared** | channel flow [P] within 0.01-0.1 % | not tested |
+| Fluid (0.05 to 0.01) | **yes** at 300 K and with hot walls; hot inflow stops at 0.05 (15 mm) | **never compared** | slip limit within 0.3-0.6 %; fluid model (weak flow) | not tested |
+
+The numerics are in place over the whole range. The weak spot is the **collision model when hot D2 enters cold gas**: there agreement with EIRENE is not agreement with real D2.
+
+## 1. Convergence and time (dvm, 15 mm, 48 directions, 12 speeds, each Kn started from the one above) [R]
+| Kn | 300 K: pumped, time | walls 812 K | hot inflow (1500/1000 K, drift) |
+|---|---|---|---|
+| 100 | 0.3611, 4 s | 0.3596, 8 s | 0.3835, 4 s |
+| 10 | 0.3649, 1 s | 0.3525, 2 s | 0.4289, 1 s |
+| 1 | 0.3992, 0.6 s | 0.3431, 0.9 s | 0.5445, 0.9 s |
+| 0.1 | 0.4725, 0.9 s | 0.3822, 0.8 s | 0.6184, 3 s |
+| 0.05 | 0.4867, 1.5 s | 0.4000, 0.9 s | 0.6250, 7 s |
+| 0.02 | 0.4971, 9 s | 0.4193, 1.7 s | **fails** (Newton) after 46 s |
+| 0.01 | 0.4999, 18 s | 0.4294, 4 s | not reached |
+| 0.005 | **fails** | not tried | not tried |
+
+- Mesh 15 to 7.5 mm: at most 0.0006 (300 K, Kn 0.05), 0.0015 (300 K, Kn 0.01), 0.0003 (hot walls), 0.003 (hot inflow, Kn 0.1 and 0.05).
+- 96 directions and 20 speeds: 0.00005 (300 K, Kn 0.5 to 0.05). Hot cases: directions not varied below Kn 0.5.
+- In thin gas the accelerator only costs time (184-369 sweeps at Kn 100).
+
+## 2. Against EIRENE beyond the pumped fraction (10 mm; fort.44 and fort.46 are one iteration; cut cells left out) [R]
+| Case | pumped, dvm - EIRENE | same, EIRENE's cells copied in | density rms | flow rms (of) | T rms | flux per surface, rms / worst |
+|---|---|---|---|---|---|---|
+| no collisions | +0.0001 | | 0.09 % | 1.0 (111) m/s | 0.1 K | 0.2 / 0.6 % |
+| Kn 30 (7.5 mm) | +0.0001 | +0.00003 | 0.2 % | 1.6 (112) | 0.5 K | 0.2 / 1.0 % |
+| Kn 10 (7.5 mm) | +0.0004 | +0.0001 | 0.3 % | 1.6 (112) | 0.5 K | 0.3 / 1.3 % |
+| Kn 5 (7.5 mm) | +0.0007 | +0.0001 | 0.2 % | 1.5 (114) | 0.4 K | 0.2 / 0.9 % |
+| Kn 2.5 | +0.0014 | +0.0003 | 0.5 % | 1.6 (116) | 0.4 K | 0.6 / 1.6 % |
+| Kn 1 | +0.0034 | +0.0000 | 0.8 % | 1.9 (121) | 0.4 K | 1.0 / 2.4 % |
+| Kn 0.5 | +0.0074 | -0.0004 | 1.3 % | 2.8 (126) | 0.4 K | 1.6 / 3.6 % |
+| 2.5 hot walls | +0.0002 | +0.0001 | 0.3 % | 2.7 (174) | 1.4 K | 0.3 / 0.8 % |
+| 2.5 hot inflow | +0.0045 | +0.0001 | 0.6 % | 2.9 (195) | 1.8 K | 0.9 / 3.2 % |
+
+- The noise of one iteration is 0.23 % in density, 1.6 m/s, about 1 K [N]: most field differences are at that level. With EIRENE's cells copied in, Kn 0.5 falls to 0.4 % (density and flux).
+- "EIRENE's cells explain the gap" holds in all eight cases, for fractions, fields and fluxes, without a fitted number. It stays a model of EIRENE's error, made with our own solver.
+
+## 3. Published benchmarks (not JT-60SA, not EIRENE) [R], values from Sharipov & Seleznev 1998 [P]
+| Test | delta (0.89 height / mean free path) | dvm error | fluid.py error |
+|---|---|---|---|
+| Long channel, pressure (BGK) | 0.1 / 0.5 / 1 / 2 / 5 / 10 | -2.4 / -0.5 / -0.4 / -0.1 / 0.00 / 0.00 % | no solution / -31 / -23 / -15 / -7 / -3 % |
+| same, against the slip limit | 50 / 100 | -0.3 / -0.6 % (cells of 7 and 14 mean free paths) | +0.4 / +0.4 % |
+| Thermal creep, BGK and Shakhov | 1 / 10 | +0.3 to +0.4 / -0.8 to -1.0 % | - |
+| Heat along the channel, BGK and Shakhov | 1 / 10 | -0.6 to -0.8 / within 0.1 % | - |
+| Short channel between reservoirs, L/a 1 | 0 / 1 / 4 | -0.2 / -2.0 / +1.7 % (reservoir 14 a); up to -5.4 % with 6 a | - |
+
+The value at delta 0.1 is limited by the directions in a very long, narrow channel. The short channel still depends on the reservoir size, so it shows agreement within about 2 %, no better.
+
+## 4. Fluid end: dvm against Navier-Stokes with slip (sub-divertor, 10 mm) [R]
+| | Kn 1 | 0.5 | 0.25 | 0.1 | 0.05 | 0.02 |
+|---|---|---|---|---|---|---|
+| Real case: pumped flux | -13 % | -6 % | -2.5 % | -0.8 % | -0.4 % | -0.2 % |
+| density rms / flow rms | 7 / 12 % | 3 / 7 % | 1.9 / 5 % | 2.1 / 4 % | 2.4 / 4 % | 2.8 / 5 % |
+| Weak flow: net flow through gate 2 | -10 % | -5 % | -3 % | -1.6 % | -1.4 % | |
+| density rms / flow rms | 0.6 / 6 % | 0.2 / 4 % | 0.1 / 2 % | 0.1 / 1 % | 0.1 / 2 % | |
+
+- With weak flow the two meet. In the real case the density error **grows** again below Kn 0.25: fluid.py is isothermal (dvm: 273-303 K) and its gate condition holds for small net flow only (here up to
+  Mach 0.4). So fluid.py is usable below about Kn 0.25 for the pumped flux, not for fields; dvm covers its range at similar cost.
+
+## 5. Physics: BGK, Shakhov and real collisions [R]
+Reference: DSMC (Bird's method, own implementation, binary collisions, same viscosity as EIRENE's rate). Without collisions it gives 0.3600 +- 0.0003, dvm 0.3607 on that mesh: trust it to about 0.001.
+Pumped fraction:
+| Case | no collisions | BGK (= EIRENE's model) | Shakhov | **DSMC** | DSMC, viscosity of D2 |
+|---|---|---|---|---|---|
+| 300 K, Kn 1 | 0.3605 | 0.3990 | 0.4004 | **0.3973** | **0.3881** |
+| walls 812 K, Kn 0.5 | 0.3606 | 0.3482 | 0.3530 | **0.3510** | |
+| hot inflow, Kn 2.5 | 0.3751 | 0.4949 | 0.4815 | **0.4795** | |
+| D2 from the walls at 300 K + 12 % at 2900 K | 0.2990 | 0.3148 | 0.3044 | **0.3021** | 0.3039 |
+| same, 12 % at 20 000 K | 0.2990 | 0.3377 | 0.2736 | **0.2993** | 0.3071 |
+
+- **Shakhov is nearer than BGK** for hot inflow and for 2900 K gas in cold gas. BGK makes the effect of collisions there 5 times too strong (0.0158 against 0.0031). EIRENE (0.3167) has the same error.
+- **At 20 000 K neither works**: +0.038 and -0.026, where real collisions change almost nothing. Shakhov's density is 15 % too low. The target distribution of Shakhov is negative for 0.5 % of the gas
+  (6 % in the worst cell) there, against 0.02 % (0.8 %) at 2900 K and under 0.01 % in the hot inflow case.
+- The measured D2 coming down is 80 % cold and 20 % hot, with a mean of 13 eV for the hot part [N]. That lies beyond the last row.
+- Published: Shakhov and ES-BGK are within about 10 % of DSMC for heat flux and shear between plates, 1-5000 K (Ambrus et al. 2020, arXiv 1909.11552, conclusions read [P]). No paper found on a hot minority in cold gas.
+- **Rate**: EIRENE's gives 9.2 uPa s at 300 K, D2 has about 12.6 (search snippet and memory). The two agree near 812 K, EIRENE's is 11 % high at 1160 K. With the D2 value at 300 K BGK gives 0.3906 instead of
+  0.3990 at Kn 1. A constant rate equals EIRENE's as long as *cells* stay below 1160 K, because EIRENE uses the cell temperature (xstel, fpath.f). They do, also with 20 000 K inflow (1015 K at most).
+- **Expected to fail in any case, whatever the geometry**: a small fast group in slow gas (one relaxation rate for all speeds); heat in D2 with rotation (both models are for atoms: about 0.05 and 0.07 W/mK
+  against 0.13-0.14 at 300 K, snippet); constant rate over a wide temperature range; strong shocks; above roughly 1 eV vibration and dissociation; mixtures with D or impurities.
+
+## 6. Not fitted to JT-60SA?
+| Number | Where | Set with a JT-60SA result? |
+|---|---|---|
+| rate 4.505e-16, Prandtl number 1 | moc.py, dvm.py | no: copied from EIRENE. **Right for comparing with EIRENE, wrong as default for real D2** |
+| pump 0.3, 300 K walls, gate absorbance | arguments | case input |
+| directions 48, speeds 12, tol, mesh | dvm.py | resolution; defaults chosen on this geometry. Check again elsewhere |
+| Newton and GMRES limits, restart, detour at a quarter of the density | dvm.py | robustness only; partly found on our hot inflow case. No effect on a converged answer |
+| speed grid 1.4 + 0.58 ln T, 5.6, switch at 8 | dvm.py | fitted to moments of Maxwellians, not to a case |
+| slip 1.016, jump 2.132, temperature jump 1.302 / Pr | synthetic.py, fluid.py | published; in synthetic.py no effect on the answer, in fluid.py physics |
+| corner rule 0.3; floors 1e-6, 0.05 | fluid.py, synthetic.py | 0.3 was added after a failure at shallow corners, very likely ours. It can shift fluid.py, not dvm |
+| surface numbers, 3 mm match, temperatures 200-20 000 K, share 1e-3 | coupling.py | the numbers are JT-60SA specific; the 20 000 K limit is **too low** for the measured gas |
+| tolerances 1e-9 to 1e-15, 16 and 64 points | radiosity/ | no |
+
+No number was fitted to an EIRENE result. What *is* tied to JT-60SA is the evidence: apart from section 3 and box tests, everything was tested in one geometry.
+
+## 7. Gaps, ranked
+1. **Hot D2 in cold gas: no valid collision model.** Now: use `prandtl=2/3` for real D2 up to about 3000 K and do not trust either model above. Then literature on models with separate groups (hot and cold
+   as two species, or first collisions treated apart). Check the DSMC here with a public code (SPARTA) and the measured spectrum. No EIRENE run can answer this: EIRENE is BGK.
+2. **Viscosity of real D2.** 3 % of the pumped flux at Kn 1. A rate that follows the measured viscosity: one argument at one temperature, a small change for rate(T).
+3. **EIRENE on a finer mesh, one run.** Copy of shielded_kn0p5_coll, sub-divertor triangles of 5 mm with edges along the gates, 201 iterations. Expected 0.421 instead of 0.4137. The present run took 1.2 h on
+   96 cores (from run.log); guess 1.5-2 times that. Below Kn 0.25 not worth it (cells under 2 mm, more and more iterations).
+4. **Missing benchmarks, by value for ITER and DEMO (10-45 Pa, 300 K: nominal Kn 0.04-0.008 on 45 mm; hot D2 coming in):** (a) heat between plates with a large temperature ratio against DSMC;
+   (b) slit or short channel with a large pressure ratio, dense gas (near-sonic flow is tested nowhere); (c) D2 with rotation; (d) cavity for dvm (only the older moc.py has it).
+5. **Hot inflow below Kn 0.05**: Newton fails on 15 mm. First try a finer mesh and smaller steps in Kn.
+6. A second geometry in the standard tests, and the channel benchmark as a pytest (about 10 s).
+
+## 8. Bugs and corrections
+- Overflow with very hot inflow (NaN without a message): reproduced at 7000 K; fixed in eabaa94 during the audit. Hot walls, hot inflow and Kn 1 give the same five digits after the fix.
+- `audit_regime.py hotgas 0.015 48 12 1 scan 100 30 10 5 2.5 1 0.5 0.25 0.1 0.05 0.02` and `cold ... 0.01 0.005` end with "start from a solution at higher Kn", although that was done: misleading message.
+- The main note says "BGK is good enough for the pumped flux here" for the hot inflow. Section 5 contradicts that: 3 % high at Kn 2.5.
+- The main note says the solver "itself is right to about 0.0002". That is agreement with EIRENE after copying its mesh errors, not accuracy for D2.
+
+## 9. Not checked
+EIRENE below Kn 0.5 (no runs); DSMC below Kn 0.5; DSMC cell size for hot walls and hot inflow (10 mm, or 15 and 10 mm); ES-BGK; the measured hot spectrum; other pump and gate values. The DSMC code is new and unreviewed.
