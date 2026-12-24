@@ -91,3 +91,24 @@ Copy of shielded_kn2p5_nocoll; the original is only read, the Eirene module is u
 3. Not linear any more in the gas below the gates, but EIRENE's part still is: keep EIRENE's response to one returned unit and iterate dvm only, 3-5 rounds of seconds.
 4. Reference: EIRENE with BGK collisions and open gates, iterated on the interactive session. Its mesh error (0.001-0.007 in the pumped fraction) has to be kept in mind.
 5. Missing in both: collisions of D with D2 (13-29 times longer mean free path or more, see the atoms note).
+
+## Corrections (2026-12-24, 21:30)
+- **Too dense by about 14.** The shielded cases are a 1 m straight slice (NLTRZ, ZAA 100 cm); the production runs are the full torus (NLTRA, ZAA 360). The closed-loop test puts the plasma
+  sources of the whole torus into the 1 m slice. Both sides do the same, so EIRENE alone against coupled stays a fair test, but Kn 2.4 there is not a real density.
+- **Wrong plasma side in the first closed-loop runs.** The file eirene_physics_model_nocollisions has no BGK reaction; EIRENE then keeps one ion temperature for all 5 background species
+  (NPLSTI = 1) and D+ is spoiled: about half the D hits. Again the same on both sides. Now the D2-D2 reaction stays in, with rate 1e-12 for "no collisions". The shielded results do not depend on it.
+- **Repeats need another seed:** EIRENE gives the plasma strata fixed seeds. REPEAT=1, 2, ... shifts ERMIN by 0.3 % so that the histories run apart.
+- Hits within a surface now spread as the D2 from the walls flies: pumped D2 +0.08 % against EIRENE (first pair, wrong plasma side) instead of -0.29 %.
+
+## Which regime are the production runs in? (real_cases_regime.py, real_cases_collisions.py)
+Gas below the gates, from fort.46; walls 812 K, pump 5 % (surface 103). Collisions switched on in our solver, sources from fort.44, density matched without collisions:
+| Run | mean n D2 [m^-3] | Kn = 9e19 / n | D share of the wall hits | D2 pumped | up through gate 1 / 2 |
+|---|---|---|---|---|---|
+| run1 | 2.8e18 | 33 | 0.23 | +0.1 % | +0.3 / -0.4 % |
+| run5 | 5.7e18 | 16 | 0.19 | +0.5 % | +0.4 / -0.6 % |
+| run8 | 1.2e19 | 7.8 | 0.17 | +0.9 % | +0.7 / -0.9 % |
+| run9 | 2.1e19 | 4.4 | 0.18 | +1.8 % | +1.2 / -1.3 % |
+| run10 | 3.9e19 | 2.3 | 0.13 | +1.9 % | +1.0 / -1.5 % |
+
+Check: hits on the pump without collisions agree with EIRENE within 8 %. Estimate only: the D2 coming down is spread evenly over both gates at 900 K, and these runs have the fixed 10 % reflection.
+So D2-D2 collisions change little up to run10; a denser case is needed before they matter much.

@@ -42,7 +42,7 @@ for rate, name in ((0, "no collisions"), (dvm.RATE_EIRENE, "with collisions")):
             return out
         gas, Lg = {}, {g: np.hypot(*(S[i][1] - S[i][0])) for g, i in gate.items()}
         for j, g in enumerate(gate): gas[g] = {"n": down[j] / Lg[g] * 2 * np.sqrt(np.pi) / np.sqrt(2 * K_B * Tdown / M_D2), "T": Tdown}
-        s = dvm.solve(geo, .015, gas, rate=rate, absorbance=None, D=48, S=16, mesh=mesh, start=start, accelerate=rate > 0, released=released, tol=1e-5, T_max=max(Tdown, 1000.)); mesh, start = s["mesh"], s
+        s = dvm.solve(geo, .015, gas, rate=rate, absorbance=None, D=48, S=int(os.environ.get("S", 16)), mesh=mesh, start=start, accelerate=rate > 0, released=released, tol=1e-6, T_max=max(Tdown, 1000.)); mesh, start = s["mesh"], s
         f = np.array(list(s["fractions"].values())) * s["inflow"]; new = f[1:] - w @ up
         print(f"   {name}, round {step}: pumped {f[0]:.4g}, returned {new[0]:.4g} {new[1]:.4g}, change {abs(new - a).max() / new.max():.1e}"); done = abs(new - a).max() < 1e-4 * new.max(); a = new
         if done: break

@@ -7,7 +7,7 @@ Closed loop, open gates (they only count) and all plasma strata on:
   "gate"   for a model with collisions: as "loop", but the gates take out D2 (from both sides) and let D through
   "open_coll"   as "open" with BGK collisions, iterated [iterations] times: reference for the model with collisions. Time step 1e-12 s: plasma frozen
 Usage: coupling_test_inputs.py <new folder> <particles per stratum> [open|loop|gate|open_coll] [iterations]; run it with coupling_test_run.csh. The original case is only read."""
-import json, shutil, sys, copy
+import json, os, shutil, sys, copy
 from pathlib import Path
 R = Path("/data/leuven/380/vsc38070/solps-iter/runs/JT60SA_narrow_Donly"); src = R / "shielded_kn2p5_nocoll"
 new, npts = Path(sys.argv[1]), int(sys.argv[2]); mode = sys.argv[3] if len(sys.argv) > 3 else "first"
@@ -48,20 +48,27 @@ if mode in ("loop", "gate"):
     for c in pump["CHANGES"]:
         if c["SPECIES"].strip() == "D2" and c["VARIABLE"].strip() == "RECYCT": c["VALUE"] = 0.0; changed += 1
     assert changed == 1; mods.extend([hit, pump]); use = {"SURFMOD_2_TUNGSTEN_812K": hit["NAME"], "SURFMOD_4_TUNGSTEN_PUMP_SMTRANS_812K": pump["NAME"]}
-    for k in (8, 9): st[k]["SUBSTRATA"][0]["SORIFL"] = 2000.0; particles[k] = 3 * npts
+    for k in (8, 9): st[k]["SUBSTRATA"][0]["SORIFL"] = 2000.0; particles[k] = npts
 if mode == "gate":
     for n in ("SURFMOD_5_GATE1", "SURFMOD_6_GATE2"):
         model(n)["RECYCT"] = 0.0
         model(n)["CHANGES"] = [{"VARIABLE": v.ljust(8), "SPECIES": "D".ljust(8), "VALUE": 1.0} for v in ("TRANSP1", "TRANSP2")]
 for s in S["STRATA"]: s["NPTS"] = particles[s["ISTRA"]]
-share = {1: 1, 2: 2, 3: .2, 4: .5, 5: .1, 6: .1} if mode == "open_coll" else {}        # most particles where most D2 comes from
+share = {1: 1, 2: 2, 3: .2, 4: .5, 5: .1, 6: .1} if mode != "first" else {}        # most particles where most D2 comes from
 for t in targets: t["NPTC"] = int(particles["targets"] * share.get(t["ITARG"], 1))
 st6 = next(s for s in S["STRATA"] if s["ISTRA"] == 6); st6["NPTS"] = int(st6["NPTS"] * share.get(6, 1))
-if mode == "open_coll":
-    coll = "eirene_physics_model_collisions.input.json"; shutil.copy(R / "shielded_kn2p5_coll" / coll, new); shutil.copy(new / coll, work); k = 0
+if mode != "first":
+    # Never without a collision reaction when the plasma matters: EIRENE then keeps one ion temperature for all 5 background species
+    # (NPLSTI = 1, read_json.F 2412-2434) and the empty ones spoil D+ (half the D hits). So: D2-D2 always there, rate 1e-12 for "no collisions".
+    coll = "eirene_physics_model_collisions.input.json"; ph = json.loads((R / "shielded_kn2p5_coll" / coll).read_text()); spec = ph["PHYSICS_MODEL"]["SPECIES_SPEC"]; k = 0
+    d, m2 = spec["ATOMS"]["SPECIES"][0], spec["MOLECULES"]["SPECIES"][0]
+    assert d["REACTIONS"].pop(0)["IBGKA"] == 111 and m2["REACTIONS"][0]["IBGKM"] == 112; d["NRCA"] -= 1         # D-D collisions out: not in the model either
+    if mode != "open_coll": m2["REACTIONS"][0]["FREACM"] = 1e-12
+    for f in (new, work): (f / coll).write_text(json.dumps(ph, indent=2))
     for m in find(e, "INCLUDE"):
         if m["INCLUDE"] == "eirene_physics_model_nocollisions.input.json": m["INCLUDE"] = coll; k += 1
     assert k == 1
+if mode == "open_coll":
     for m in find(e, "NSPCPR"): m["NSPCPR"] = 0
     t = (new / "b2mn.dat").read_text().split("\n"); k = 0
     for i, l in enumerate(t):
@@ -69,6 +76,8 @@ if mode == "open_coll":
             if l.lstrip().startswith(key): t[i] = f"{key}\t'{v}'"; k += 1
     assert k == 2, k
     (new / "b2mn.dat").write_text("\n".join(t))
+# EIRENE gives the plasma strata fixed seeds (ITARG * 1001, eirmod_infcop.F). REPEAT=1, 2, ...: ERMIN 0.3 % higher per step, so the histories run apart
+for m in find(e, "ERMIN"): m["ERMIN"] *= 1 + 3e-3 * int(os.environ.get("REPEAT", 0)); ermin = m["ERMIN"]
 (new / "eirene.input.json").write_text(json.dumps(e, indent=2))
 a = json.loads((src / "eirene_add_surfaces.input.json").read_text()); n = 0
 for s in a["ADDITIONAL_SURFACES"]["SURFACES"]:
@@ -78,4 +87,4 @@ assert n == 56, n
 (new / "eirene_add_surfaces.input.json").write_text(json.dumps(a, indent=2)); (new / "fort.1").symlink_to("eirene.input.json")
 for f in ("b2mn.dat", "b2fstati", "b2faveri", "user_data.input", "fort.33", "fort.34", "fort.35", *(p.name for p in new.glob("eirene*.json"))): shutil.copy(new / f, work)
 for f in ("AMJUEL", "AMMONX", "HYDHEL", "METHANE", "H2VIBR", "SPUTER", "fort.21", "fort.22", "fort.1"): (work / f).symlink_to(Path("..") / f)
-print("written", new, mode, particles)
+print("written", new, mode, particles, "ERMIN", ermin)
