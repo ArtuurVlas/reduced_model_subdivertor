@@ -1,0 +1,95 @@
+/* Upwind sweep of a linear discontinuous Galerkin discretisation on triangles (see collisions/dvm.py). */
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* Order of the cells per direction: every cell after its upwind neighbours. ord (ND, K). Returns 0, or -1 for a cycle. */
+int order(long K, long ND, const double *xy, const int *tri, const int *nb, const double *ex, const double *ey, int *ord)
+{
+    int bad = 0;
+#pragma omp parallel for reduction(+ : bad)
+    for (long d = 0; d < ND; d++) {
+        int *deg = calloc(K, sizeof(int)), *o = ord + d * K; long n = 0;
+#define FLOW(t, i) (ex[d] * (xy[2 * tri[3 * (t) + ((i) + 1) % 3] + 1] - xy[2 * tri[3 * (t) + (i)] + 1]) - ey[d] * (xy[2 * tri[3 * (t) + ((i) + 1) % 3]] - xy[2 * tri[3 * (t) + (i)]]))
+        for (long t = 0; t < K; t++) for (int i = 0; i < 3; i++) { int m = nb[3 * t + i]; if (m >= 0 && FLOW(t, i) > 0) deg[m]++; }
+        for (long t = 0; t < K; t++) if (!deg[t]) o[n++] = (int)t;
+        for (long r = 0; r < n; r++) for (int i = 0; i < 3; i++) { long t = o[r]; int m = nb[3 * t + i]; if (m >= 0 && FLOW(t, i) > 0 && --deg[m] == 0) o[n++] = m; }
+        if (n != K) bad++;
+        free(deg);
+    }
+    return bad ? -1 : 0;
+}
+
+/* src, mom (K,3,4): n, n ux, n uy, n theta per cell corner. sig (K): nu / v0 [1/m]. em (B): emitted density at the wall
+   temperature T0. arr, arrE (B): arriving particle and energy flux per length. w: weight of a direction. */
+void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri, const int *nb, const int *ord,
+              const double *ex, const double *ey, double w, const double *c, const double *q, const double *sig,
+              const double *src, const double *em, long full, double *mom, double *arr, double *arrE)
+{
+    memset(mom, 0, 12 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double));
+#pragma omp parallel
+    {
+        double *g = malloc(3 * K * S * sizeof(double)), *h = malloc(3 * K * S * sizeof(double));
+        double *m = calloc(12 * K, sizeof(double)), *ar = calloc(B, sizeof(double)), *aE = calloc(B, sizeof(double));
+#pragma omp for schedule(dynamic, 1)
+        for (long d = 0; d < ND; d++) for (long r = 0; r < K; r++) {
+            long t = ord[d * K + r]; const int *v = tri + 3 * t; double f[3], L[3][3], rg[3][64], rh[3][64];
+            const double *a = xy + 2 * v[0], *b = xy + 2 * v[1], *e = xy + 2 * v[2];
+            double A = 0.5 * ((b[0] - a[0]) * (e[1] - a[1]) - (b[1] - a[1]) * (e[0] - a[0]));
+            for (int i = 0; i < 3; i++) f[i] = FLOW(t, i);
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) L[i][j] = f[(i + 1) % 3] / 6;
+            memset(rg, 0, sizeof rg); memset(rh, 0, sizeof rh);
+            for (int k = 0; k < 3; k++) {
+                int p = k, u = (k + 1) % 3; double F = f[k] / 6; int nn = nb[3 * t + k];
+                if (f[k] > 0) { L[p][p] += 2 * F; L[u][u] += 2 * F; L[p][u] += F; L[u][p] += F; continue; }
+                if (nn < 0) { double x = -3 * F * em[-1 - nn]; for (long s = 0; s < S; s++) { rg[p][s] += x; rg[u][s] += x; rh[p][s] += .5 * x; rh[u][s] += .5 * x; } continue; }
+                int np = 0, nu = 0; for (int i = 0; i < 3; i++) { if (tri[3 * nn + i] == v[p]) np = i; if (tri[3 * nn + i] == v[u]) nu = i; }
+                const double *gp = g + (3L * nn + np) * S, *gu = g + (3L * nn + nu) * S, *hp = h + (3L * nn + np) * S, *hu = h + (3L * nn + nu) * S;
+#pragma omp simd
+                for (long s = 0; s < S; s++) {
+                    rg[p][s] -= F * (2 * gp[s] + gu[s]); rg[u][s] -= F * (gp[s] + 2 * gu[s]);
+                    rh[p][s] -= F * (2 * hp[s] + hu[s]); rh[u][s] -= F * (hp[s] + 2 * hu[s]);
+                }
+            }
+            double Mg[3][64], Mh[3][64];
+            for (int i = 0; i < 3; i++) {
+                const double *x = src + 12 * t + 4 * i;
+                if (full) {
+                    double n0 = x[0], ux = x[1] / n0, uy = x[2] / n0, T = 1 + x[3] / n0 - (ux * ux + uy * uy) / 1.5, bb = 1 / T;
+                    double y = ex[d] * ux + ey[d] * uy, pre = n0 * bb * exp(-bb * (ux * ux + uy * uy));
+#pragma omp simd
+                    for (long s = 0; s < S; s++) { Mg[i][s] = pre * exp((1 - bb) * c[s] * c[s] + 2 * bb * y * c[s]); Mh[i][s] = .5 * T * Mg[i][s]; }
+                } else {
+                    double y = 2 * (ex[d] * x[1] + ey[d] * x[2]);
+                    for (long s = 0; s < S; s++) { Mg[i][s] = x[0] + y * c[s] + (c[s] * c[s] - 1) * x[3]; Mh[i][s] = .5 * (x[0] + y * c[s] + c[s] * c[s] * x[3]); }
+                }
+            }
+            double *G = g + 3 * t * S, *Hh = h + 3 * t * S, An[3] = {0}, P[3] = {0}, En[3] = {0};
+#pragma omp simd
+            for (long s = 0; s < S; s++) {
+                double z = sig[t] / c[s] * A / 12;
+                double a00 = L[0][0] + 2 * z, a01 = L[0][1] + z, a02 = L[0][2] + z, a10 = L[1][0] + z, a11 = L[1][1] + 2 * z, a12 = L[1][2] + z, a20 = L[2][0] + z, a21 = L[2][1] + z, a22 = L[2][2] + 2 * z;
+                double c00 = a11 * a22 - a12 * a21, c01 = a12 * a20 - a10 * a22, c02 = a10 * a21 - a11 * a20, D = 1 / (a00 * c00 + a01 * c01 + a02 * c02);
+                double c10 = a02 * a21 - a01 * a22, c11 = a00 * a22 - a02 * a20, c12 = a01 * a20 - a00 * a21, c20 = a01 * a12 - a02 * a11, c21 = a02 * a10 - a00 * a12, c22 = a00 * a11 - a01 * a10;
+                double sg = Mg[0][s] + Mg[1][s] + Mg[2][s], sh = Mh[0][s] + Mh[1][s] + Mh[2][s];
+                double x0 = rg[0][s] + z * (sg + Mg[0][s]), x1 = rg[1][s] + z * (sg + Mg[1][s]), x2 = rg[2][s] + z * (sg + Mg[2][s]);
+                G[s] = D * (c00 * x0 + c10 * x1 + c20 * x2); G[S + s] = D * (c01 * x0 + c11 * x1 + c21 * x2); G[2 * S + s] = D * (c02 * x0 + c12 * x1 + c22 * x2);
+                x0 = rh[0][s] + z * (sh + Mh[0][s]); x1 = rh[1][s] + z * (sh + Mh[1][s]); x2 = rh[2][s] + z * (sh + Mh[2][s]);
+                Hh[s] = D * (c00 * x0 + c10 * x1 + c20 * x2); Hh[S + s] = D * (c01 * x0 + c11 * x1 + c21 * x2); Hh[2 * S + s] = D * (c02 * x0 + c12 * x1 + c22 * x2);
+            }
+            for (int i = 0; i < 3; i++) {
+                double *gi = G + i * S, *hi = Hh + i * S;
+                for (long s = 0; s < S; s++) { An[i] += q[s] * gi[s]; P[i] += q[s] * c[s] * gi[s]; En[i] += q[s] * (c[s] * c[s] * gi[s] + hi[s]); }
+                double *mi = m + 12 * t + 4 * i; mi[0] += w * An[i]; mi[1] += w * ex[d] * P[i]; mi[2] += w * ey[d] * P[i]; mi[3] += w * (En[i] / 1.5 - An[i]);
+            }
+            for (int k = 0; k < 3; k++) if (nb[3 * t + k] < 0 && f[k] > 0) {
+                int B0 = -1 - nb[3 * t + k], u = (k + 1) % 3; double E = 0;
+                for (long s = 0; s < S; s++) E += q[s] * c[s] * (c[s] * c[s] * (G[k * S + s] + G[u * S + s]) + Hh[k * S + s] + Hh[u * S + s]);
+                ar[B0] += w * f[k] / 2 * (P[k] + P[u]); aE[B0] += w * f[k] / 2 * E;
+            }
+        }
+#pragma omp critical
+        { for (long i = 0; i < 12 * K; i++) mom[i] += m[i]; for (long i = 0; i < B; i++) { arr[i] += ar[i]; arrE[i] += aE[i]; } }
+        free(g); free(h); free(m); free(ar); free(aE);
+    }
+}
