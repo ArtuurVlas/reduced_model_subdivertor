@@ -206,17 +206,21 @@ JET's SOLPS-DSMC coupling needed two rounds (scout-fusion.md). To find out: how 
 molecules (dvm.py gives the full distribution), what EIRENE can print about the arriving ones, atoms and D+ at the gates.
 
 ## The two EIRENE runs against the predictions (compare_hot_cases.py)
-Both 51 iterations, mean after the first 15; error of the mean 0.00005 (hotwall) and 0.00012 (hotgas), not corrected for correlation between iterations.
+Both 51 iterations. Left out and errors (correlation between iterations included) from 2026-12-24-bgk-background-convergence.md: hotwall 10, +-0.00005; hotgas 35,
++-0.0002 (temperature settles slowly; with only 15 left out the pumped fraction came out at 0.4908). Mean n and T are from the last iteration.
 | Case | | pumped | gate 1 | gate 2 | mean n [m^-3] | mean T [K] |
 |---|---|---|---|---|---|---|
 | hotwall | EIRENE | 0.3439 | 0.3550 | 0.3011 | 2.030e19 | 755 |
 | | predicted (BGK) | 0.3441 | 0.3549 | 0.3010 | 2.055e19 | 750 |
-| hotgas | EIRENE | 0.4908 | 0.2718 | 0.2374 | 1.072e20 | 406 |
+| hotgas | EIRENE | 0.4904 | 0.2721 | 0.2375 | 1.072e20 | 406 |
 | | predicted (BGK) | 0.4949 | 0.2698 | 0.2353 | 1.077e20 | 410 |
 
 EIRENE confirms that collisions lower the pumped fraction with hot walls (0.3605 to 0.3439) and raise it strongly with hot inflow (first iteration, without
-collisions, 0.3747, to 0.4908). Predicted change: -0.0165 against -0.0166, and +0.120 against +0.116 (3 % too large). The density without collisions is 0.9 % higher in the
+collisions, 0.3747, to 0.4904). Predicted change: -0.0165 against -0.0166, and +0.120 against +0.116 (4 % too large). The density without collisions is 0.9 % higher in the
 model as well, so that part does not come from collisions.
+
+All eight EIRENE runs with collisions have a converged BGK background (separate check, note above). Corrections to earlier statements here: Kn 0.5 needs about 35
+iterations, not 10, and the error of the mean at Kn 2.5 and Kn 1 is 0.0001, not 0.00005. The differences with this solver are far larger than that.
 
 ## Next
 1. Done: EIRENE at Kn 0.5. Kn 0.1 only with a finer EIRENE mesh: the mean free path is 4.5 mm there, the cells 15 mm.

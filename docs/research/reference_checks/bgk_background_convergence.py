@@ -1,8 +1,8 @@
 """Has the BGK background of an EIRENE run stopped changing? Uses only what run.log prints per iteration (read as a stream).
-Use: python3 bgk_background_convergence.py [-v] <case folder> ...
+Use: python3 bgk_background_convergence.py [-v] [skip=20] <case folder> ...
 Per iteration: pumped and gate fractions; RESDEN / RESENE = sum over cells of |background used - field produced| (density, energy density);
 RATM = the same difference for momentum, times the collision rate, with sign, so its running sum is the history of the gas momentum;
-density in 7 cells (the spectra). Fit: mean + two decaying exponentials from iteration 2 on.
+density in 7 cells (the spectra). Fit: see fit(). Without skip= the number of iterations left out follows from the fit.
 tau = 1 + 2 sum(autocorrelation); error of the mean = scatter * sqrt(tau / N)."""
 import sys, numpy as np
 from scipy.optimize import least_squares
@@ -44,37 +44,36 @@ def tau(w):
         if M >= 5 * max(t, 1): break
     return max(t, 1.) * (1 + (2 * M + 1) / N)
 
-def fit(v, start=1):
-    """mean + A1 r1^k + A2 r2^k, from the second iteration (the first one runs without collisions)."""
-    k = np.arange(start, len(v)); s = v[len(v) // 3:].std(); best = None
-    def dec(p):
-        X = np.stack([np.ones(len(k)), p[0] ** (k - start), p[1] ** (k - start)], 1); c = np.linalg.lstsq(X, v[start:], rcond=None)[0]; return X, c
-    for p0 in ((.3, .7), (.5, .85), (.1, .5)):
-        r = least_squares(lambda p: (dec(p)[0] @ dec(p)[1] - v[start:]) / s, p0, bounds=(0, .97))
-        if best is None or r.cost < best.cost: best = r
-    X, c = dec(best.x); return c[0], X[:, 1:] @ c[1:], best.x, c[1:]
+def fit(q, s0):
+    """All series but E/N: mean + A r^k, or + A1 r1^k + A2 r2^k if that is clearly better (BIC, chi^2 halved because the noise is correlated); rates shared, from the second iteration on.
+    Returns rates, their errors, limit and its error, and offset from the limit per iteration, for pumped, gate1, gate2."""
+    names = [a for a in q if a[0] != "E"]; Y = np.array([q[a] for a in names]).T; sd = np.diff(Y[s0:], axis=0).std(0) / 2 ** .5; Y = Y[1:] / sd; t = np.arange(len(Y)); best = None
+    X = lambda p: np.stack([np.ones(len(t))] + [a ** t for a in p], 1)
+    res = lambda p: (X(p) @ np.linalg.lstsq(X(p), Y, rcond=None)[0] - Y).ravel()
+    for starts in (([.2], [.5], [.8]), ([.2, .6], [.5, .85], [.6, .95])):
+        r = min((least_squares(res, p0, bounds=(0, .985)) for p0 in starts), key=lambda r: r.cost); bic = 2 * r.cost / 2 + len(r.x) * (len(names) + 1) * np.log(Y.size)
+        if best is None or bic < best[0]: best = bic, r
+    r = best[1]; o = np.argsort(r.x); x = X(r.x); c = np.linalg.lstsq(x, Y, rcond=None)[0]; e = np.linalg.inv(x.T @ x)[0, 0] ** .5
+    return r.x[o], np.sqrt(np.diag(np.linalg.pinv(r.jac.T @ r.jac)))[o], c[0, :3] * sd[:3], e * sd[:3], (x[:, 1:] @ c[1:, :3]) * sd[:3]
 
 if __name__ == "__main__":
-    verbose = "-v" in sys.argv
-    for d in [a for a in sys.argv[1:] if a != "-v"]:
+    verbose = "-v" in sys.argv; SKIP = next((int(a[5:]) for a in sys.argv if a.startswith("skip=")), 0)
+    for d in [a for a in sys.argv[1:] if a != "-v" and "skip=" not in a]:
         its = read(d); q, L1n, L1e = series(its); N = len(its); seeds = [i["seed"] % 10000 for i in its]
         rn = np.array([i["ratn"] for i in its]); n = np.array([i["n"] for i in its]); s0 = max(12, N // 5)
         print("== %s: %d iterations, distinct seeds %d, correlation of RATN with N(k-1)-N(k) %.3f" % (d.rstrip("/").split("/")[-1], N, len(set(seeds)), np.corrcoef(rn[2:], n[1:-1] - n[2:])[0, 1]))
         for name, L in (("RESDEN", L1n), ("RESENE", L1e)):
             t = L[s0:]; h = len(t) // 2
             print("  %s/total, first: %s | after %d: median %.2e, halves %.2e %.2e, last %.2e" % (name, " ".join("%.1e" % x for x in L[1:11]), s0, np.median(t), np.median(t[:h]), np.median(t[h:]), L[-1]))
-        skips = []
-        for name in ("pumped", "gate1", "gate2"):
-            v = q[name]; m, dev, r, A = fit(v); w = v[s0:]; sd = w.std(ddof=1)
-            one = 1 + next((i for i in range(len(dev)) if (abs(dev[i:]) < sd).all()), len(dev))
-            for k0 in range(2, N // 2):
-                x = v[k0:]; err = x.std(ddof=1) * np.sqrt(tau(x) / len(x)); left = dev[k0 - 1:].mean()
-                if abs(left) < .2 * err: break
-            skips.append(k0); print("  %-7s fit: rates %.2f %.2f, remaining < scatter after %d iterations, bias of the mean < 0.2 error after %d" % (name, *sorted(r), one, k0))
-        k0 = max(skips)
+        rates, er, limit, el, off = fit(q, s0); three = [q[a] for a in ("pumped", "gate1", "gate2")]
+        print("  decay per iteration of what is left from the start: %s; limit of the fit %s +- %s" % (", ".join("%.2f +- %.2f" % x for x in zip(rates, er)), limit.round(5), el.round(5)))
+        for k0 in range(3, N - 8):
+            if all(abs(off[k0 - 1:, i].mean()) < .2 * v[k0:].std() / (N - k0) ** .5 for i, v in enumerate(three)): break
+        print("  offset of pumped/gate1/gate2 at iteration 5, 10, 20, last: %s; mean after leaving out %d is free of it (< 0.2 error)" % (" ".join(str((off[min(j, N) - 2] * 1e5).round(1)) for j in (5, 10, 20, N)) + " x1e-5", k0))
+        if SKIP: k0 = SKIP
         for name in q:
             if name[0] == "n" and not verbose: continue
-            x = q[name][k0:]; M = len(x); sd = x.std(ddof=1); t = tau(x); err = sd * np.sqrt(t / M); b = max(3, int(np.ceil(2 * t))); nb = M // b
+            x = q[name][k0:]; M = len(x); sd = x.std(ddof=1); t = tau(x); err = sd * np.sqrt(t / M); b = 5 if M < 100 else 10; nb = M // b
             be = x[M - nb * b:].reshape(nb, b).mean(1).std(ddof=1) / nb ** .5 if nb > 2 else np.nan
             k = np.arange(M) - (M - 1) / 2; sl = (k @ x) / (k @ k); ds = sl * M; de_ = sd / np.sqrt(k @ k) * M * np.sqrt(t)
             print("  %-8s from %3d: mean %.5g  scatter %.2g  rho1 %5.2f tau %.1f  error %.2g (blocks of %d: %.2g)  drift over the rest %.2g +- %.2g (%.1f sigma)" % (name, k0, x.mean(), sd, np.corrcoef(x[:-1], x[1:])[0, 1], t, err, b, be, ds, de_, ds / de_))
