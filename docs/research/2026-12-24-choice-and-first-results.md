@@ -224,18 +224,20 @@ All eight EIRENE runs with collisions have a converged BGK background (separate 
 iterations, not 10, and the error of the mean at Kn 2.5 and Kn 1 is 0.0001, not 0.00005. The differences with this solver are far larger than that.
 
 ## EIRENE's cells in the nonlinear solver (reference_checks/cells_nonlinear.py)
-Rate, flow and temperature averaged over EIRENE's own triangles, molecules still restart where they collided. Pumped fraction, differences x1e-5:
-| Case | solver | in EIRENE's cells | EIRENE | solver - EIRENE | in cells - EIRENE |
-|---|---|---|---|---|---|
-| Kn 2.5 | 0.37819 | 0.37731 | 0.3769 +- 0.0001 | 129 | 41 |
-| Kn 1 | 0.39902 | 0.39605 | 0.3957 +- 0.0001 | 332 | 35 |
-| Kn 0.5 | 0.42110 | 0.41377 | 0.41366 +- 0.00004 | 744 | 11 |
-| 2.5 hot walls | 0.34412 | 0.34384 | 0.34393 +- 0.00005 | 19 | -9 |
-| 2.5 hot gas | 0.49485 | 0.49202 | 0.4904 +- 0.0002 | 445 | 162 |
+Two properties of EIRENE's mesh, put into the solver (mesh 8 mm). Pumped fraction, difference with EIRENE x1e-5:
+| Case | EIRENE | solver | + EIRENE's cells | + cells cut by the gates |
+|---|---|---|---|---|
+| Kn 2.5 | 0.3769 +- 0.0001 | 133 | 47 | 22 |
+| Kn 1 | 0.3957 +- 0.0001 | 326 | 49 | 4 |
+| Kn 0.5 | 0.41366 +- 0.00004 | 738 | 51 | -7 |
+| 2.5 hot walls | 0.34393 +- 0.00005 | 13 | -13 | 17 |
+| 2.5 hot gas | 0.4904 +- 0.0002 | 447 | 170 | -20 |
 
-Mesh 6 mm for Kn 2.5 and hot gas, 10 mm for the others; for those two 6 and 10 mm give the same within 0.0002. So the gap that grows towards low Kn is EIRENE's cell size, not the solver. This
-replaces the linearised estimate (1/2, 3/4, 90 % of the gap). Left over: 0.0004 at Kn 2.5 and 1, and 0.0016 with hot gas, not explained. EIRENE's higher rate above
-1160 K is not the cause: the hottest cell is 881 K.
+- EIRENE's cells: rate, flow and temperature averaged over its 15 mm triangles; molecules still restart where they collided.
+- Cut cells (found by the reviewer, seen in fort.46): 29 cells are cut by the gates. EIRENE divides by their full volume while only about 65 % has gas, so density and rate there are too low.
+- So the whole gap is EIRENE's mesh, and the solver itself is right to about 0.0002. This replaces the linearised estimate (1/2, 3/4, 90 % of the gap).
+  It is a model of EIRENE's averaging: an EIRENE run on a finer mesh with edges along the gates would prove it directly.
+- EIRENE's higher rate above 1160 K changes nothing here: the hottest cell is about 880 K.
 
 ## Next
 1. Done: EIRENE at Kn 0.5. Kn 0.1 only with a finer EIRENE mesh: the mean free path is 4.5 mm there, the cells 15 mm.

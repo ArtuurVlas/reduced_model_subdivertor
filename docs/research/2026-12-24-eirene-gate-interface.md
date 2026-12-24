@@ -110,4 +110,5 @@ Finer walls need more additional surfaces (NLIMI, limit DEF_NLIM 300); the effec
 **Reference for (b):** the same case with open counting gates (`"ILIIN": -2`) and normal walls. Its fluxes in both directions must equal the exchanged fluxes.
 
 ## 7. Never tried in a run
+Since tried (2026-12-24, coupling_test_*): absorbing walls and SORIFL=2000, both work.
 ILSIDE=-3, ILIIN=-2, SORIFL=2000, extra strata, absorbing walls, ISPTYP=3 with ISPCOPT=1, the D/D2 split. Test (a) is the cheapest and does not depend on most of these.

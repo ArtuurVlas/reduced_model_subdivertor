@@ -28,7 +28,8 @@ class Cells(dvm.Mesh):
         self.cell = np.empty(self.K, int)
         for i, p in enumerate(self.xy[self.tri].mean(1)):
             q = np.stack([cr(b - a, p - a), cr(c - b, p - b), cr(a - c, p - c)]); q = np.where(q.sum(0) > 0, q, -q); self.cell[i] = np.argmax(q.min(0) / q.sum(0))
-        self.volume = np.bincount(self.cell, self.area, len(tri)); self.on = self.warm = False
+        self.volume = np.bincount(self.cell, self.area, len(tri)); self.on = self.warm = self.cut = False
+        self.share = np.minimum(E["share"], 1)[self.cell]
 
     def average(self, m):
         return np.stack([np.bincount(self.cell, self.area * x, len(tri)) / np.maximum(self.volume, 1e-30) for x in m.T], 1)[self.cell]
@@ -36,6 +37,8 @@ class Cells(dvm.Mesh):
     def sweep(self, src, em, shape, sig, *args, **kw):
         if self.on:
             m = src.mean(1); M = self.average(m); sig = sig * M[:, 0] / m[:, 0]
+            if self.cut:        # EIRENE divides by the whole cell, also where a gate cuts it and only a part has gas (found by the reviewer)
+                sig = sig * self.share
             if self.warm:       # EIRENE's rate: constant below 1160 K, then T^0.25
                 T = T0 * (1 + M[:, 3] / M[:, 0] - 2 / 3 * ((M[:, 1:3] / M[:, :1])**2).sum(1)); self.T = T
                 sig = sig * np.maximum(T / 1160, 1)**.25
@@ -47,7 +50,8 @@ geo = load_geometry(W + "/geometries/jt60sa_subdivertor.toml"); panels, nodes, t
 run = lambda rate, start=None: dvm.solve(geo, size, g, rate=rate, absorbance=A, D=48, S=16, mesh=mesh, accelerate=rate > 0, T_wall=Tw, T_reflect={k: Tw for k in A}, tol=1e-5, start=start)
 f = lambda s: np.array([float(x) for x in s["fractions"].values()])
 t = time.time(); s0 = run(0); s = run(dvm.RATE_EIRENE); mesh.on = True; e = run(dvm.RATE_EIRENE, s); R = np.array(EIRENE[case])
-mesh.warm = True; h = run(dvm.RATE_EIRENE, e)
+mesh.cut = True; k = run(dvm.RATE_EIRENE, e); mesh.warm = True; h = run(dvm.RATE_EIRENE, k)
 print(f"{case:8s} mesh {size*1e3:g} mm, {len(np.unique(mesh.cell))} EIRENE cells | no collisions {f(s0)[0]:.5f} | solver {f(s).round(5)} | in EIRENE's cells {f(e).round(5)} | EIRENE {R}")
 print(f"         solver - EIRENE {(1e5*(f(s)-R)).round()}  in cells - EIRENE {(1e5*(f(e)-R)).round()} x1e-5 [{time.time()-t:.0f} s]", flush=True)
-print(f"         and EIRENE's rate above 1160 K {f(h).round(5)}  - EIRENE {(1e5*(f(h)-R)).round()} x1e-5, hottest cell {mesh.T.max():.0f} K", flush=True)
+print(f"         and cells cut by the gates {f(k).round(5)}  - EIRENE {(1e5*(f(k)-R)).round()} x1e-5")
+print(f"         and the higher rate above 1160 K: pumped {f(h)[0]:.5f}, hottest cell {mesh.T.max():.0f} K", flush=True)

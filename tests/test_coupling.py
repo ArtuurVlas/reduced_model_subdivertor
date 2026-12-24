@@ -4,7 +4,7 @@ import json
 import numpy as np
 import pytest
 
-from collisions.coupling import crossing_moments, exit_table, match, maxwellian_from_flux, maxwellians_from_spectrum, read_surfaces, returned
+from collisions.coupling import crossing_moments, exit_table, match, maxwellian_from_flux, maxwellians_from_spectrum, read_surfaces, return_sources, returned
 from radiosity.constants import K_B, M_D2
 from radiosity.gatesource import inflow_per_length
 from radiosity.geometry import box_geometry
@@ -75,3 +75,39 @@ def test_gas_released_at_the_walls_leaves_as_the_table_says():
     np.testing.assert_allclose([s["fractions"]["pumped"], s["fractions"]["gate1"], s["fractions"]["gate2"]], want, atol=3e-3)
     dense = dvm.solve(box_geometry(), 0.05, gates, D=16, released=10 * flux, accelerate=True, **kw)
     assert dense["balance"] == pytest.approx(1, abs=1e-5) and abs(dense["fractions"]["pumped"] - want[0]) > 0.01
+
+
+@pytest.mark.parametrize("pieces", [1, 2, 8])
+def test_return_sources_gives_the_maxwellian_back_on_every_piece(pieces):
+    # a gate of 8 panels along x, twice as much gas on every next panel; the gas drifts out of the gate (+y) and along it
+    from types import SimpleNamespace
+    x, n, T, V = np.linspace(0, 0.8, 9), 1e19 * 2.0**np.arange(8), 500.0, np.array([150.0, 300.0])
+    P = {"p0": np.stack([x[:-1], 0 * x[1:]], 1), "p1": np.stack([x[1:], 0 * x[1:]], 1), "length": np.diff(x)}
+    phi, c = (np.arange(400) + 0.5) * 2 * np.pi / 400, (np.arange(300) + 0.5) * 20.0
+    v2 = 2 * K_B * T / M_D2
+    vx, vy = np.cos(phi)[:, None] * c, np.sin(phi)[:, None] * c
+    f = np.clip(vy, 0, None) * np.exp(-((vx - V[0])**2 + (vy - V[1])**2) / v2) / (np.pi * v2) * c * 20.0 * 2 * np.pi / 400
+    flux = n[:, None, None] * P["length"][:, None, None] * f
+    energy = np.broadcast_to(0.5 * M_D2 * c**2 + 0.5 * K_B * T, flux.shape) * (1 + 0 * flux)
+    result = {"mesh": SimpleNamespace(panels=P), "gates": {"gate1": {"panels": np.arange(8), "angle": phi, "speed": c, "flux": flux, "energy": energy}}}
+    out = return_sources(result, pieces)["gate1"]
+    assert len(out) == pieces and sum(m["flux"] for m in out) == pytest.approx(flux.sum())
+    for m, part in zip(out, np.array_split(np.arange(8), pieces)):
+        assert m["n"] == pytest.approx(n[part].mean(), rel=2e-3) and m["T"] == pytest.approx(T, rel=2e-3)
+        assert m["V"][:2] == pytest.approx(V, abs=2)
+        assert m["p0"] == pytest.approx(P["p0"][part[0]]) and m["p1"] == pytest.approx(P["p1"][part[-1]])
+
+
+def test_too_slow_gas_warns():
+    with pytest.warns(UserWarning, match="drift"):
+        maxwellian_from_flux(1e22, 10.0, 2 * K_B * 300, N)
+
+
+def test_table_with_expected_hits_is_exact_for_whole_walls():
+    rest = [{"n": 1e19, "T": 300.0, "V": np.zeros(3)}]
+    m = run_model(0.05, 0.3, {"gate1": rest, "gate2": []}, geometry=box_geometry(), absorbance={"gate2": 0.5}, T_reflect={"gate2": 300.0})
+    k = np.unique(m["panels"]["label"], return_inverse=True)[1]        # one number for a whole wall: hits within it far from even
+    hits = {i: m["Y"][k == i].sum() for i in range(k.max() + 1)}
+    outlets, T = exit_table(m, k, m["Y"])
+    assert dict(zip(outlets, returned(T, hits) / m["Y"].sum()))["pump"] == pytest.approx(m["pumped_fraction"], abs=1e-6)
+    assert all(t.sum() == pytest.approx(1) for t in T.values())

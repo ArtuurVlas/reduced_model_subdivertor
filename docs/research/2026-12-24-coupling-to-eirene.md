@@ -60,3 +60,18 @@ Kn 0.5 with share 0.6, extrapolated: 3. Idealised: no noise, and the plasma itse
 1. Test in EIRENE without collisions: absorbing sub-divertor walls -> table -> returned fluxes, against the finished nocoll runs. Needs a job (ask).
 2. The same with collisions, joined at the gates. Number of rounds: exchange_rounds.py (stand-in for the plasma side).
 3. What EIRENE's input can report and accept at a gate: 2026-12-24-eirene-gate-interface.md (separate agent).
+
+## First run with EIRENE itself (2026-12-24, reference_checks/coupling_test_*)
+EIRENE runs on the interactive session: b2mn.exe directly, in a copy of the case in scratch, 4 local processes, no Slurm job and no credits. 3e6 particles take 3 minutes.
+Copy of shielded_kn2p5_nocoll; the original is only read, the Eirene module is untouched, only input files differ.
+- **First hits + table** (sub-divertor walls and gates absorb everything): pumped / gate 1 / gate 2
+  | | pumped | gate 1 | gate 2 |
+  |---|---|---|---|
+  | EIRENE with normal walls | 0.36045 | 0.34308 | 0.29647 |
+  | EIRENE to the first hit + table, even spread per surface | 0.36196 | 0.34235 | 0.29569 |
+  | the same, spread within a surface from the view factor model | 0.36055 | 0.34284 | 0.29661 |
+
+  The even spread was expected to give 0.3619. `exit_table(..., hits=)` takes the expected spread; the inflow of every gate needs its own stratum for that.
+- **Returned gas** (stratum 6, SORIFL 2000 on gate 1): starts towards the plasma, nothing arrives below the gates. Of 8e20 D/s, 1.1e20 comes back to gate 1 as D atoms and 0.05e20 as D2 (in D/s).
+- Bug found by the reviewer and fixed: return_sources mixed up the energies when a gate is split into pieces (T of thousands of K). Earlier numbers used one piece and stand.
+- Still to do: the whole loop, both directions, until it no longer changes, against a run with open gates.

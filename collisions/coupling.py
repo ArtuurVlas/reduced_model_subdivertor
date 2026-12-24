@@ -7,6 +7,7 @@ what goes back through every gate. The table depends on the geometry, the pump c
 With collisions: hand over at the gates (second half of this file).
 """
 import json
+import warnings
 
 import numpy as np
 from scipy.optimize import brentq, nnls
@@ -47,15 +48,16 @@ def match(panels, surfaces, far=0.003):
     return np.array(keys)[d.argmin(1)]
 
 
-def exit_table(model, number):
+def exit_table(model, number, hits=None):
     """(outlets, {surface: chance per outlet}) from a radiosity.solver.run_model result; number: EIRENE surface per panel (match).
-    First hits are taken as evenly spread over a surface. Every column adds up to 1."""
+    hits: expected first hits per panel (for instance "Y" of a run_model with inflow through this gate only); only their spread within
+    a surface is used. Default: evenly spread. Every column adds up to 1."""
     P, z = model["panels"], model["zeta"]
     outlets = ["pump", *model["gates"]]
     out = np.stack([P["label"] == o for o in outlets]) * z
     T = np.linalg.solve((np.eye(len(z)) - model["F"].T * (1 - z)).T, out.T).T
-    L = P["length"]
-    return outlets, {int(k): (T * L)[:, number == k].sum(1) / L[number == k].sum() for k in np.unique(number)}
+    w = P["length"] if hits is None else np.maximum(hits, 0) + 1e-9 * np.max(hits) * P["length"] / P["length"].max()     # no hits expected: even
+    return outlets, {int(k): (T * w)[:, number == k].sum(1) / w[number == k].sum() for k in np.unique(number)}
 
 
 def returned(table, hits):
@@ -81,6 +83,8 @@ def maxwellian_from_flux(flux, normal_speed, energy, normal, along=0.0):
     want = M_D2 * normal_speed**2 / energy
     ratio = lambda s: 2 * (_half(s)[1] / _half(s)[0])**2 / (1 + _half(s)[2] / _half(s)[0])
     lo, hi = -2.0, 20.0
+    if not ratio(lo) < want < ratio(hi):
+        warnings.warn("no drifting Maxwellian has this mean speed and energy: drift limited, flux and energy kept")
     s = lo if want <= ratio(lo) else hi if want >= ratio(hi) else brentq(lambda s: ratio(s) - want, lo, hi)
     i1, _, i3 = _half(s)
     T = energy / (1 + i3 / i1) / K_B
@@ -139,6 +143,6 @@ def return_sources(result, pieces=1):
             vn = (normal @ e)[:, None] * r["speed"]
             normal *= np.sign((f * vn).sum())
             vt = (np.array([-normal[1], normal[0]]) @ e)[:, None] * r["speed"]
-            m = maxwellian_from_flux(f.sum() / L, abs((f * vn).sum()) / f.sum(), (f * r["energy"]).sum() / f.sum(), normal, (f * vt).sum() / f.sum())
+            m = maxwellian_from_flux(f.sum() / L, abs((f * vn).sum()) / f.sum(), (f * r["energy"][part]).sum() / f.sum(), normal, (f * vt).sum() / f.sum())
             out[g].append({"p0": P["p0"][k[0]], "p1": P["p1"][k[-1]], "flux": f.sum(), **m})
     return out
