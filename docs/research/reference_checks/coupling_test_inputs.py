@@ -83,6 +83,7 @@ a = json.loads((src / "eirene_add_surfaces.input.json").read_text()); n = 0
 for s in a["ADDITIONAL_SURFACES"]["SURFACES"]:
     if 39 <= s["ILIM"] <= 73 or 75 <= s["ILIM"] <= 81 or 89 <= s["ILIM"] <= 102: s["SURFMOD"] = use.get(s["SURFMOD"].strip(), s["SURFMOD"]); n += 1
     if s["ILIM"] in (104, 105) and mode in ("open", "loop", "open_coll"): s["ILIIN"] = -2         # open, counts both directions
+    if s["ILIM"] in (104, 105) and os.environ.get("FLIP"): s["P1"], s["P2"] = s["P2"], s["P1"]         # wldnm and its energy ewldm then count what comes down
 assert n == 56, n
 (new / "eirene_add_surfaces.input.json").write_text(json.dumps(a, indent=2)); (new / "fort.1").symlink_to("eirene.input.json")
 for f in ("b2mn.dat", "b2fstati", "b2faveri", "user_data.input", "fort.33", "fort.34", "fort.35", *(p.name for p in new.glob("eirene*.json"))): shutil.copy(new / f, work)

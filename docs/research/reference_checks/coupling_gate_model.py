@@ -46,6 +46,7 @@ for rate, name in ((0, "no collisions"), (dvm.RATE_EIRENE, "with collisions")):
         f = np.array(list(s["fractions"].values())) * s["inflow"]; new = f[1:] - w @ up
         print(f"   {name}, round {step}: pumped {f[0]:.4g}, returned {new[0]:.4g} {new[1]:.4g}, change {abs(new - a).max() / new.max():.1e}"); done = abs(new - a).max() < 1e-4 * new.max(); a = new
         if done: break
+    src = rel.sum() + down.sum(); print(f"{name}, per D2 made or coming down: pumped {f[0] / src:.4f}, up gate 1 {f[1] / src:.4f}, up gate 2 {f[2] / src:.4f}; source {src:.4g}")
     A = mesh.area; print(f"{name}: D2 pumped {f[0]:.5g} [1/s], up through the gates {f[1:]}, mean n {np.average(s['n'], weights=A):.3g} m^-3 (Kn {9e19 / np.average(s['n'], weights=A):.2g}), T {np.average(s['T'], weights=A * s['n']):.0f} K [{time.time() - t:.1f} s]")
 if len(runs) > 1:
     o = {q: sum(np.array(runs[1][q][str(s)]) for s in range(1, 10)) for q in ("wldnm", "wldrm")}; print("EIRENE alone, no collisions: D2 pumped %.5g, up through the gates %.4g %.4g, down %.4g %.4g" % (.3 * o["wldnm"][57:65].sum(), *o["wldnm"][[103, 104]], *-o["wldrm"][[103, 104]]))

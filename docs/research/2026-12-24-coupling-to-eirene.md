@@ -112,3 +112,20 @@ Gas below the gates, from fort.46; walls 812 K, pump 5 % (surface 103). Collisio
 
 Check: hits on the pump without collisions agree with EIRENE within 8 %. Estimate only: the D2 coming down is spread evenly over both gates at 900 K, and these runs have the fixed 10 % reflection.
 So D2-D2 collisions change little up to run10; a denser case is needed before they matter much.
+
+## With collisions, against EIRENE itself (right plasma side, still about 14x too dense)
+EIRENE alone with D2-D2 BGK collisions and open gates (case open_coll, 50 iterations, 10 left out, 14 minutes on 5 cores), per D2 molecule made or coming down below the gates:
+| | pumped | up gate 1 | up gate 2 |
+|---|---|---|---|
+| EIRENE, no collisions (3 runs) | 0.303 | 0.352 | 0.345 |
+| EIRENE, collisions | 0.3167 +- 0.001 | 0.3665 +- 0.001 | 0.3187 +- 0.001 |
+| our solver, same gas going in, D2 from above at 2900 K | 0.3148 | 0.3663 | 0.3188 |
+| the same at 1000 K / 5000 K | 0.3007 / 0.3222 | 0.3762 / 0.3607 | 0.3231 / 0.3170 |
+| the same at 2900 K with Shakhov instead of BGK | 0.3044 | 0.3720 | 0.3236 |
+
+- Below the gates the solver agrees (coupling_below_gates.py). The temperature of the D2 coming down matters; 2900 K was measured in the run with the wrong plasma side: being redone with flipped gates.
+- The whole loop does not agree yet: 0.3048 pumped. EIRENE's part of it had no collisions above the gates, while in EIRENE alone twice as much D2 falls back through gate 1 (5.0e20 against 2.3e20 per s).
+  So EIRENE needs its collisions above the gates, iterated together with the exchange.
+- BGK against Shakhov: a factor 3 in the effect of collisions when hot D2 meets cold gas. Agreement with EIRENE is then not agreement with real D2.
+- Without collisions, three independent pairs: pumped D2 -1.4 +- 1.5 %, up gate 1 -0.7 %, up gate 2 +2.7 +- 0.5 % (coupled minus EIRENE alone). Gate 2 stands out; two pairs with 4x the particles are running.
+- Bug: dvm.solve gives NaN for inflow above about 5000-7000 K (exp(c^2) overflows). To be fixed.
