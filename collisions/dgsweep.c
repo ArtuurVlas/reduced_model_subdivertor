@@ -26,7 +26,7 @@ int order(long K, long ND, const double *xy, const int *tri, const int *nb, cons
    arr, arrE (B): arriving particle and energy flux per length. w: weight of a direction. */
 void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri, const int *nb, const int *ord,
               const double *ex, const double *ey, double w, const double *c, const double *q, const double *sig,
-              const double *src, const double *em, const double *shape, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE)
+              const double *src, const double *em, const double *shape, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE, double ref)
 {
     double *tot = calloc(27 * K, sizeof(double));
     memset(mom, 0, 18 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double));
@@ -63,7 +63,7 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
                     double n0 = x[0], ux = x[1] / n0, uy = x[2] / n0, T = 1 + x[3] / n0 - (ux * ux + uy * uy) / 1.5, bb = 1 / T;
                     double y = ex[d] * ux + ey[d] * uy, pre = n0 * bb * exp(-bb * (ux * ux + uy * uy));
 #pragma omp simd
-                    for (long s = 0; s < S; s++) { Mg[i][s] = pre * exp((1 - bb) * c[s] * c[s] + 2 * bb * y * c[s]); Mh[i][s] = .5 * T * Mg[i][s]; }
+                    for (long s = 0; s < S; s++) { Mg[i][s] = pre * exp((ref - bb) * c[s] * c[s] + 2 * bb * y * c[s]); Mh[i][s] = .5 * T * Mg[i][s]; }
                     if (pr != 1) {
                         double aS = .8 * (1 - pr) * bb * bb / n0, qe = ex[d] * x[4] + ey[d] * x[5], qu = ux * x[4] + uy * x[5], u2 = ux * ux + uy * uy;
 #pragma omp simd

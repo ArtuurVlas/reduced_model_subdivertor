@@ -63,22 +63,28 @@ class Mesh:
         if self.lib.order(_L(self.K), _L(2 * D), _p(xy), _p(tri), _p(self.nb), _p(self.ex), _p(self.ey), _p(self.order)):
             raise RuntimeError("no sweep order for a direction")
 
-    def sweep(self, src, em, shape, sig, c, q, full=False, gin=None, gout=None, pr=1.0):
+    def sweep(self, src, em, shape, sig, c, q, full=False, gin=None, gout=None, pr=1.0, ref=1.0):
         mom, arr, arrE = np.empty((self.K, 3, 6)), np.empty(self.B), np.empty(self.B)
         src, em = np.ascontiguousarray(src, float), np.ascontiguousarray(em, float)
         self.lib.dg_sweep(_L(self.K), _L(self.B), _L(self.ND), _L(len(c)), _p(self.xy), _p(self.tri), _p(self.nb), _p(self.order),
                           _p(self.ex), _p(self.ey), ctypes.c_double(self.w), _p(c), _p(q), _p(sig), _p(src), _p(em), _p(shape), _L(int(full)), ctypes.c_double(pr),
-                          None if gin is None else _p(gin), None if gout is None else _p(gout), _p(mom), _p(arr), _p(arrE))
+                          None if gin is None else _p(gin), None if gout is None else _p(gout), _p(mom), _p(arr), _p(arrE), ctypes.c_double(ref))
         return mom, arr, arrE
 
 
 def speeds(S, T_max=1.0):
-    """Speed points and weights for int c exp(-c^2) F dc that also resolve a gas at T_max (in units of the reference temperature)."""
-    if T_max <= 1:
-        return speed_quadrature(S)
-    c, w = speed_quadrature(S)
-    c, w = c * np.sqrt(T_max), w * T_max
-    return c, w * np.exp(c**2 / T_max - c**2)
+    """Speed points, weights and ref for int c exp(-ref c^2) F dc that also resolve a gas at T_max (in units of the reference temperature).
+    The solver keeps f exp(ref c^2), ref = 1 / T_max: exp(c^2) itself overflows for the fastest points of a very hot gas.
+    Well above the reference temperature the points crowd towards low speeds, so that the cold gas is resolved too: moments up to c^4 of every
+    Maxwellian in between within 3e-3 with 16 points and 4e-4 with 20, up to T_max = 100."""
+    if T_max <= 8:
+        c, w = speed_quadrature(S)
+        return (c, w, 1.0) if T_max <= 1 else (c * np.sqrt(T_max), w * T_max, 1 / T_max)
+    x, w = np.polynomial.legendre.leggauss(S)
+    a = 1.4 + 0.58 * np.log(T_max)
+    scale = 5.6 * np.sqrt(T_max) / np.sinh(a)
+    c = scale * np.sinh(a * (x + 1) / 2)
+    return c, w / 2 * scale * a * np.cosh(a * (x + 1) / 2) * c * np.exp(-c**2 / T_max), 1 / T_max
 
 
 def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=48, S=12, tol=1e-6, outer=30,
@@ -110,10 +116,10 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     free = np.zeros(B) if released is None else np.asarray(released(P) if callable(released) else released, float)
     n0 = max([sum(x["n"] for x in v) for v in gas.values()] + [2 * np.sqrt(np.pi) * free.max() / v0])
     hot = max([0.0, *(x["T"] + M_D2 * np.dot(x.get("V", (0, 0, 0)), x.get("V", (0, 0, 0))) / (3 * K_B) for v in gas.values() for x in v)])
-    c, q = speeds(S, (max(hot, T_panel[emits].max()) if T_max is None else T_max) / T0)
+    c, q, ref = speeds(S, (max(hot, T_panel[emits].max()) if T_max is None else T_max) / T0)
     t = np.where(emits, T_panel / T0, 1.0)[:, None]
-    shape = np.exp(c**2 * (1 - 1 / t))
-    shape *= (q * c).sum() / (shape @ (q * c))[:, None]     # the same flux at every temperature, exactly
+    shape, unit = np.exp(c**2 * (ref - 1 / t)), (q * c * np.exp(c**2 * (ref - 1))).sum()
+    shape *= unit / (shape @ (q * c))[:, None]     # the same flux at every temperature, exactly
     shape = np.stack([shape, t / 2 * shape], -1)
     zeta = panel_zeta(P, zeta_pump, absorb)
     n_in, gin = np.zeros(B), np.zeros((B, mesh.ND, S, 2))
@@ -122,12 +128,12 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         for x in v:
             t, U = x["T"] / T0, np.asarray(x.get("V", (0, 0, 0)), float) / v0
             along = (mesh.ex * U[0] + mesh.ey * U[1])[:, None]
-            f = x["n"] / n0 / t * np.exp(c**2 - ((c - along)**2 + U[0]**2 + U[1]**2 - along**2) / t)
+            f = x["n"] / n0 / t * np.exp(ref * c**2 - ((c - along)**2 + U[0]**2 + U[1]**2 - along**2) / t)
             gin[label == g] += np.stack([f, (t / 2 + U[2]**2) * f], -1)
     # emitted flux of density 1 with these directions, per panel: exact conservation
     N = np.stack([P["p1"][:, 1] - P["p0"][:, 1], P["p0"][:, 0] - P["p1"][:, 0]], 1)
     into = -(N @ np.stack([mesh.ex, mesh.ey]))
-    unit = mesh.w * np.clip(into, 0, None).sum(1) * (q * c).sum()
+    unit = mesh.w * np.clip(into, 0, None).sum(1) * unit
     refl, M = (1 - zeta) / unit, 18 * K
     free = free * P["length"] / (n0 * v0)
     if (free[unit * emits == 0] > 0).any():
@@ -138,7 +144,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
 
     def once(x, gin, sig, full, gout=None):
         sweeps[0] += 1
-        mom, arr, _ = mesh.sweep(x[:M].reshape(K, 3, 6), x[M:], shape, sig, c, q, full, gin, gout, prandtl)
+        mom, arr, _ = mesh.sweep(x[:M].reshape(K, 3, 6), x[M:], shape, sig, c, q, full, gin, gout, prandtl, ref)
         if prandtl == 1 and gout is None:
             mom[..., 4:] = 0            # BGK does not use the heat flux
         return np.concatenate([mom.ravel(), refl * arr + (0 if gin is None else free)]), arr

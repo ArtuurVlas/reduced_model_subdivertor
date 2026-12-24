@@ -177,3 +177,23 @@ def test_hot_dense_inflow_converges_from_a_cold_start():
     s = dvm.solve(BOX, 0.05, g, D=12, S=12, absorbance={x: 0.5 for x in g}, T_reflect={x: 300.0 for x in g}, accelerate=True, tol=1e-5)
     assert s["history"][-1] < 1e-5 and s["sweeps"] < 600
     assert s["balance"] == pytest.approx(1, abs=1e-4)
+
+
+@pytest.mark.parametrize("T", [8000, 30000])
+def test_very_hot_inflow(T):
+    """exp(c^2) of the hottest speed point no longer fits in a double from about 5000 K. Without collisions the fractions must stay those of the
+    view factor model; with collisions the case met below a real plasma: cold gas with a hot part."""
+    gas = {"gate1": {"n": 2e19, "T": float(T)}, "gate2": {"n": 1e19, "T": float(T)}}
+    m = run_model(0.05, 0.3, {g: [{**v, "V": np.zeros(3)}] for g, v in gas.items()}, geometry=BOX)
+    s = dvm.solve(BOX, 0.05, gas, rate=0, D=48, S=20)
+    assert s["fractions"]["pumped"] == pytest.approx(m["pumped_fraction"], abs=2e-3)
+    s = dvm.solve(BOX, 0.05, {g: [{"n": v["n"], "T": 400.0}, {"n": 0.02 * v["n"], "T": float(T)}] for g, v in gas.items()}, D=24, S=20, accelerate=True)
+    assert np.isfinite(s["T"]).all() and (s["n"] > 0).all() and s["balance"] == pytest.approx(1, abs=1e-3)
+
+
+@pytest.mark.parametrize("T_max", [1, 3, 9, 27, 100])
+def test_speed_points_resolve_cold_and_hot_gas(T_max):
+    c, q, ref = dvm.speeds(20, T_max)
+    for T in np.geomspace(1, T_max, 9):
+        f = np.exp((ref - 1 / T) * c**2) / T
+        np.testing.assert_allclose([(q * f).sum(), (q * c * f).sum(), (q * c**2 * f).sum()], [0.5, np.sqrt(np.pi * T) / 4, 0.5 * T], rtol=1e-3)
