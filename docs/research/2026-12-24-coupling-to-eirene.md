@@ -17,6 +17,10 @@ the returning gas is a surface source on the gates. The walls have to be split f
 **With collisions** a molecule can collide before the first wall, and it feels all the others: no fixed table. Hand over at the gates, let
 collisions/dvm.py do the whole sub-divertor (2-17 s), repeat. For a frozen gas background the response is linear again (as in EIRENE's own BGK iteration).
 
+**Atoms.** In the SOLPS runs 1-10 an estimated 55-80 % of the particles arriving at the gates are D atoms (2026-12-24-eirene-gate-interface.md, section 5, under
+review); the reduced models only know D2. The hand-over at the wall solves this: EIRENE follows the atoms, they recombine at the wall, and the D2 that is set free there goes to
+the reduced model (dvm.solve(..., released=flux per panel)). Not included then: collisions between D and D2.
+
 ## Which Knudsen number
 - EIRENE stops an atom at a charge exchange when mean free path / length < a set limit; length = one fixed number (L_MACRO)
   (Eirene/src/particle-tracing/eirmod_collide.F, "CONDENSATION"). B2.5 has the same choice per wall face with a blend between two limits, and prints the
@@ -28,8 +32,8 @@ collisions/dvm.py do the whole sub-divertor (2-17 s), repeat. For a frozen gas b
 - A switch per particle is not needed: the collision solver goes over into the view factor model at high Kn, and costs seconds.
 
 ## What EIRENE can report at a surface (manual, block 10, additional spectra; chap2b10.tex)
-Incident flux and energy flux per energy bin, per species, and the angle of incidence (histogram of the cosine, or Legendre series). Not: emitted flux,
-nor the direction along the surface. So density, temperature and drift normal to the gate can be had from input settings alone.
+Incident flux and energy flux per energy bin, per species, and the angle of incidence (histogram of the cosine; the Legendre series does not work from the
+JSON input, see 2026-12-24-eirene-gate-interface.md). Not: emitted flux, nor the direction along the surface. So density, temperature and drift normal to the gate can be had from input settings alone.
 
 ## Tests of the hand-over, without EIRENE (collisions/coupling.py)
 **First hits per EIRENE surface** (58 surfaces of 2-5 cm; first_hit_eirene_surfaces.py), five inflows: pumped fraction off by 0.0006-0.0019, returned

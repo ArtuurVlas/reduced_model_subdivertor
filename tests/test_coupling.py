@@ -57,3 +57,21 @@ def test_spectrum_keeps_flux_speed_and_energy():
     moved = crossing_moments(maxwellians_from_spectrum(edges, spectrum, N, vn, 200.0), N)
     assert moved[0] == pytest.approx(flux, rel=1e-6) and moved[1] == pytest.approx(vn, rel=1e-6)
     assert moved[2] == pytest.approx(E, rel=1e-6) and moved[3] == pytest.approx(200.0, rel=1e-6)
+
+
+def test_gas_released_at_the_walls_leaves_as_the_table_says():
+    dvm = pytest.importorskip("collisions.dvm")
+    gates = {"gate1": [], "gate2": []}
+    seed = [{"n": 1e19, "T": 300.0, "V": np.zeros(3)}]
+    kw = dict(absorbance={"gate2": 0.5}, T_reflect={"gate2": 300.0})
+    m = run_model(0.05, 0.3, {"gate1": seed, "gate2": []}, geometry=box_geometry(), **kw)
+    P = m["panels"]
+    flux = np.where(P["label"] == "wall", 1e22 * (1 + np.arange(len(P["p0"])) % 3), 0.0)
+    outlets, T = exit_table(m, np.arange(len(flux)))
+    hits = flux * P["length"]                                    # walls capture nothing
+    want = returned(T, dict(enumerate(hits))) / hits.sum()
+    s = dvm.solve(box_geometry(), 0.05, gates, rate=0, D=96, released=flux, **kw)
+    assert s["balance"] == pytest.approx(1, abs=1e-3) and s["inflow"] == pytest.approx((flux * P["length"]).sum())
+    np.testing.assert_allclose([s["fractions"]["pumped"], s["fractions"]["gate1"], s["fractions"]["gate2"]], want, atol=3e-3)
+    dense = dvm.solve(box_geometry(), 0.05, gates, D=16, released=10 * flux, accelerate=True, **kw)
+    assert dense["balance"] == pytest.approx(1, abs=1e-5) and abs(dense["fractions"]["pumped"] - want[0]) > 0.01

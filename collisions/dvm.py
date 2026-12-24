@@ -82,10 +82,12 @@ def speeds(S, T_max=1.0):
 
 
 def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=48, S=12, tol=1e-6, outer=30,
-          mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0, T_wall=300.0, T_reflect=None):
+          mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0, T_wall=300.0, T_reflect=None, released=None):
     """Fields are averages per triangle.
     T_wall [K]: walls and pump, one value or segment -> T. T_reflect: gate -> T [K] of what a partly absorbing gate sends back
     (default: the temperature of its inflow). Both as in radiosity.solver.run_model.
+    released: gas set free at the surfaces besides the inflow, per panel [1/(m^2 s)] (array, or function of the panels), diffuse at the
+    temperature of the surface: molecules that another code followed to the wall, or atoms that recombined there. Counts as inflow.
     gates: label -> {"n", "T", optional "V": drift (x, y, z) [m/s]} or a list of such Maxwellians. The energy of a drift out of the
     plane is kept, its momentum is not. T_max [K] sets the speed points (default from the gates).
     prandtl: 1 = BGK, 2/3 = Shakhov model (right heat conduction at the same viscosity).
@@ -104,8 +106,10 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     T_panel = panel_temperatures(P, T_wall, gate_temperatures(P, rest, absorb, T_reflect))[1]
     emits = np.isfinite(T_panel)                            # a fully absorbing gate sends nothing back
     T0 = np.average(T_panel[emits], weights=P["length"][emits])          # reference temperature
-    n0, v0 = max(sum(x["n"] for x in v) for v in gas.values()), np.sqrt(2 * K_B * T0 / M_D2)
-    hot = max(x["T"] + M_D2 * np.dot(x.get("V", (0, 0, 0)), x.get("V", (0, 0, 0))) / (3 * K_B) for v in gas.values() for x in v)
+    v0 = np.sqrt(2 * K_B * T0 / M_D2)
+    free = np.zeros(B) if released is None else np.asarray(released(P) if callable(released) else released, float)
+    n0 = max([sum(x["n"] for x in v) for v in gas.values()] + [2 * np.sqrt(np.pi) * free.max() / v0])
+    hot = max([0.0, *(x["T"] + M_D2 * np.dot(x.get("V", (0, 0, 0)), x.get("V", (0, 0, 0))) / (3 * K_B) for v in gas.values() for x in v)])
     c, q = speeds(S, (max(hot, T_panel[emits].max()) if T_max is None else T_max) / T0)
     t = np.where(emits, T_panel / T0, 1.0)[:, None]
     shape = np.exp(c**2 * (1 - 1 / t))
@@ -125,7 +129,11 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     into = -(N @ np.stack([mesh.ex, mesh.ey]))
     unit = mesh.w * np.clip(into, 0, None).sum(1) * (q * c).sum()
     refl, M = (1 - zeta) / unit, 18 * K
-    inflow = mesh.w * np.einsum("bd,bds,s->b", np.clip(into, 0, None), gin[..., 0], q * c)
+    free = free * P["length"] / (n0 * v0)
+    if (free[unit * emits == 0] > 0).any():
+        raise ValueError("released: a fully absorbing gate has no temperature to release gas at; give it as inflow")
+    inflow = mesh.w * np.einsum("bd,bds,s->b", np.clip(into, 0, None), gin[..., 0], q * c) + free
+    free = free / unit
     sweeps = [0]
 
     def once(x, gin, sig, full, gout=None):
@@ -133,14 +141,14 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         mom, arr, _ = mesh.sweep(x[:M].reshape(K, 3, 6), x[M:], shape, sig, c, q, full, gin, gout, prandtl)
         if prandtl == 1 and gout is None:
             mom[..., 4:] = 0            # BGK does not use the heat flux
-        return np.concatenate([mom.ravel(), refl * arr]), arr
+        return np.concatenate([mom.ravel(), refl * arr + (0 if gin is None else free)]), arr
 
     cold = start is None
     if cold and rate > 0:
         # the collisionless solution has the right temperatures and flow to begin with
-        start = solve(geometry, mesh_size, gates, rate=0, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=1e-4, mesh=mesh, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect)
+        start = solve(geometry, mesh_size, gates, rate=0, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=1e-4, mesh=mesh, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=released)
         sweeps[0] += start["sweeps"]
-    x = np.concatenate([np.tile([n_in.max(), 0, 0, 0, 0, 0], 3 * K), np.zeros(B)]) if start is None else start["x"].copy()
+    x = np.concatenate([np.tile([n_in.max() or 1.0, 0, 0, 0, 0, 0], 3 * K), np.zeros(B)]) if start is None else start["x"].copy()
     its = []
     mean = lambda x: x[:M].reshape(K, 3, 6).mean(1)
     nu = lambda x: rate * n0 / v0 * np.maximum(mean(x)[:, 0], 0)
@@ -192,9 +200,9 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
                 raise RuntimeError(f"Newton step fails at residual {history[-1]:.1e}; start from a solution at higher Kn")
             # cold start too far off: first a rough solution at a quarter of the density
             thin = solve(geometry, mesh_size, {g: [{**x, "n": x["n"] / 4} for x in v] for g, v in gas.items()}, rate=rate, zeta_pump=zeta_pump,
-                         absorbance=absorbance, D=D, S=S, tol=1e-3, outer=outer, mesh=mesh, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect)
+                         absorbance=absorbance, D=D, S=S, tol=1e-3, outer=outer, mesh=mesh, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=None if released is None else lambda P: np.asarray(released(P) if callable(released) else released, float) / 4)
             s = solve(geometry, mesh_size, gates, rate=rate, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=tol,
-                      outer=outer, mesh=mesh, start=thin, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect)
+                      outer=outer, mesh=mesh, start=thin, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=released)
             return {**s, "sweeps": s["sweeps"] + thin["sweeps"] + sweeps[0], "time_mesh": t1 - t0, "time_solve": time.perf_counter() - t1}
         x, r = y, r_new
         history.append(error(x, r))
