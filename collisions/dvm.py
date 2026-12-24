@@ -120,6 +120,11 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         mom, arr, _ = mesh.sweep(x[:M].reshape(K, 3, 4), x[M:], sig, c, q, full, gin, gout)
         return np.concatenate([mom.ravel(), refl * arr]), arr
 
+    cold = start is None
+    if cold and rate > 0:
+        # the collisionless solution has the right temperatures and flow to begin with
+        start = solve(geometry, mesh_size, gates, rate=0, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=1e-4, mesh=mesh, T_max=T_max)
+        sweeps[0] += start["sweeps"]
     x = np.concatenate([np.tile([n_in.max(), 0, 0, 0], 3 * K), np.zeros(B)]) if start is None else start["x"].copy()
     its = []
     mean = lambda x: x[:M].reshape(K, 3, 4).mean(1)
@@ -167,7 +172,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
                     break
             step /= 2
         else:
-            if start is not None:
+            if not cold:
                 raise RuntimeError(f"Newton step fails at residual {history[-1]:.1e}; start from a solution at higher Kn")
             # cold start too far off: first a rough solution at a quarter of the density
             thin = solve(geometry, mesh_size, {g: [{**x, "n": x["n"] / 4} for x in v] for g, v in gas.items()}, rate=rate, zeta_pump=zeta_pump,
@@ -183,7 +188,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     u = m[:, 1:3] / m[:, :1]
     out = zeta * arr / inflow.sum()
     frac = {"pumped": out[label == "pump"].sum(), **{g: out[label == g].sum() for g in gates}}
-    if abs(sum(frac.values()) - 1) > 1e-3 or history[-1] > tol:
+    if (abs(sum(frac.values()) - 1) > 1e-3 or history[-1] > tol) and tol < 1e-3:
         warnings.warn(f"not converged: fractions add up to {sum(frac.values()):.4f}, error {history[-1]:.1e}; "
                       + ("take a smaller tol" if accelerate else "use accelerate=True"))
     # flux of returning molecules [1/(m s)] by panel, direction and speed, and their energy [J] in the plane + mean out of it

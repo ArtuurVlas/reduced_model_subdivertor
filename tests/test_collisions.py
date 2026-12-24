@@ -92,12 +92,14 @@ def test_fluid_model_equals_kinetic_solver_for_weak_flow_in_dense_gas():
     np.testing.assert_allclose(a["n"], b["n"], rtol=0.02)
 
 
-def test_no_silent_false_convergence_in_very_dense_gas():
-    """Cells of 140 mean free paths are beyond the solver: it has to say so."""
+def test_no_false_convergence_in_very_dense_gas():
+    """Cells of 140 mean free paths; the change per flight is far smaller than the error there."""
     g = {"gate1": {"n": 4e21, "T": 300.0}, "gate2": {"n": 3.6e21, "T": 300.0}}
-    with pytest.warns(UserWarning, match="not converged"):
-        s = dvm.solve(BOX, 0.05, g, D=8, S=8, zeta_pump=0.02, accelerate=True, outer=4)
-    assert abs(s["balance"] - 1) > 1e-3
+    s = dvm.solve(BOX, 0.05, g, D=8, S=8, zeta_pump=0.02, accelerate=True)
+    f = fluid.solve(BOX, 0.05, g, relax=0.5, zeta_pump=0.02)
+    assert s["balance"] == pytest.approx(1, abs=1e-6)
+    for k in f["fractions"]:
+        assert s["fractions"][k] == pytest.approx(f["fractions"][k], abs=2e-3)
 
 
 HOT = {"gate1": [{"n": 1e19, "T": 1500.0, "V": np.array([600.0, -900.0, 0.0])}], "gate2": [{"n": 2e19, "T": 600.0, "V": np.array([-300.0, 0.0, 0.0])}]}

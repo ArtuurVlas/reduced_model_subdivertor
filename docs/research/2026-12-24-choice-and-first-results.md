@@ -90,7 +90,8 @@ left after a flight. The answer stays that of the kinetic solver. Unlike publish
 - Linear test at 4 mean free paths per cell: 14-17 iterations, not converged after 250 without.
 - Kn 0.1 on 15 mm: 2-3 s from Kn 0.25, 5 s from a cold start; without acceleration 22 s and a particle balance of only 5e-4 (now 1e-9).
 - The stop criterion uses the estimated error, not the change per flight (which gave false convergence in dense gas).
-- Limit: iterations rise when cells are many mean free paths wide (Kn 0.05 on 15 mm: about 70, on 7.5 mm: about 45). At 140 it fails, with a warning.
+- Limit: iterations rise when cells are many mean free paths wide (Kn 0.05 on 15 mm: about 70, on 7.5 mm: about 45). From a bad cold start it failed at 140; since cold starts
+  begin from the collisionless solution it converges there too (box, weak flow, within 0.0012 of the fluid model).
 
 ## Comparison: pumped fraction
 | Kn | EIRENE | DG + acceleration | free-molecular | fluid with slip |
@@ -109,12 +110,24 @@ left after a flight. The answer stays that of the kinetic solver. Unlike publish
 | Kn range | 10 to 0.05 tested | down to 0.5; 0.1 not finished in 10 min | above about 5 | below about 0.25 |
 | Time per case | 2-9 s, 1 core | 6 s to 80 s | under 1 s once the view factors exist | 1-5 s |
 | Deterministic | yes | yes | yes | yes |
-| Returning molecules by speed and angle (EIRENE coupling) | yes, in the solver; not written out yet | yes, same | yes | no, only n, u |
+| Returning molecules by speed and angle (EIRENE coupling) | yes, `result["gates"]` | not written out | yes | no, only n, u |
 
 **Best so far: DG with acceleration.** The two simple models together leave an error of about 6-14 % between Kn 0.5 and 1.
 
+## Coupling to EIRENE: gates (DG solver)
+- In: any sum of Maxwellians per gate, with temperature and drift (as the view factor model). Out: per gate panel the returning flux by angle and
+  in-plane speed, and the energy per molecule. The energy of a drift out of the plane is kept, its momentum is not.
+- Check without collisions: same fractions as the view factor model within 0.002 (test, box, 1500 / 600 K with drift).
+- Made-up hot inflow on the sub-divertor (1500 / 1000 K, drift about 600-700 m/s, Kn = 9e19 / n as before; reference_checks/hot_inflow.py):
+  pumped 0.375 without collisions, 0.495 (Kn 2.5), 0.544 (1), 0.577 (0.5), 0.600 (0.25), 0.618 (0.1).
+  Returning molecules carry the energy of gas at 687 / 488 K at Kn 1, 301 / 302 K without collisions.
+- Resolution: 12 or 20 speeds 0.4949 / 0.4950 (Kn 2.5); 24 or 48 directions 0.5444 / 0.5445 (Kn 1). Balance 1e-4 with 12 speeds.
+- Time 2-4 s per step down to Kn 0.25, 17 s at 0.1 (15 mm, one core, 24 directions).
+- **Not checked against EIRENE.** BGK conducts heat wrongly (Prandtl number 1 instead of 2/3), so temperatures are less certain than fluxes.
+
 ## Next
-1. Coupling: hot and drifting gas at the gates (dvm.py only takes gas at rest at 300 K), and the returning distribution as output.
-2. Compare with EIRENE at Kn 0.5 when it has run; then decide about Kn 0.1.
-3. Hot inflow: Shakhov model, because BGK has the wrong heat conduction.
-4. The unexplained 4 % of the collision effect against EIRENE.
+1. EIRENE at Kn 0.5 when it has run; then decide about Kn 0.1.
+2. One EIRENE run with hot, drifting inflow and collisions, to check the coupling case.
+3. Shakhov model for the heat conduction.
+4. Connect to the case files and run script of the reduced model.
+5. The unexplained 4 % of the collision effect against EIRENE.
