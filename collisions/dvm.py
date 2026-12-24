@@ -11,12 +11,14 @@ import os
 import subprocess
 import tempfile
 import time
+import warnings
 from pathlib import Path
 
 import numpy as np
 from scipy.sparse.linalg import LinearOperator, gmres
 
 from collisions.moc import RATE_EIRENE, speed_quadrature
+from collisions.synthetic import Accelerator
 from radiosity.constants import K_B, M_D2
 from radiosity.gatesource import complete_absorbance
 from radiosity.mesh import build_mesh
@@ -70,9 +72,9 @@ class Mesh:
 
 
 def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=48, S=12, tol=1e-6, outer=30,
-          mesh=None, start=None):
+          mesh=None, start=None, accelerate=False):
     """As collisions.moc.solve, for walls and gate gas at 300 K. Fields are averages per triangle.
-    tol: residual of the moments relative to the moments."""
+    tol: relative error of the moments (without accelerate: their change in one flight). accelerate: fluid preconditioner (collisions/synthetic.py), for low Kn."""
     t0 = time.perf_counter()
     if mesh is None:
         panels, nodes, triangles, _ = build_mesh(geometry, mesh_size)
@@ -110,8 +112,17 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
 
     # Jacobian-free Newton-Krylov: GMRES on finite differences of the full residual, rate and Maxwellian included
     residual = lambda x: once(x, n_in, nu(x), rate > 0)[0] - x
+    fluid = Accelerator(mesh, zeta) if accelerate else None
+
+    def error(x, r):
+        """Error of x relative to x. In dense gas the residual (the change in one flight) is far smaller than the error, so with
+        the accelerator its estimate of the error is used."""
+        if fluid:
+            fluid.update(nu(x), mean(x)[:, 0])
+        return np.linalg.norm(fluid(r) if fluid else r) / np.linalg.norm(x)
+
     r = residual(x)
-    history = [np.linalg.norm(r) / np.linalg.norm(x)]
+    history = [error(x, r)]
     while len(its) < outer and history[-1] > tol:
         count, size = [0], np.linalg.norm(x)
 
@@ -121,9 +132,12 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
             e = 1e-6 * size / max(np.linalg.norm(z), 1e-300)
             return (r - residual(x + e * z)) / e
 
-        # solve no further than Newton can use, nor than the tolerance asks
-        dx, _info = gmres(LinearOperator((len(x),) * 2, matvec=jacobian, dtype=float), r, rtol=1e-2, atol=0.3 * tol * size,
+        # right preconditioning: GMRES keeps watching the true residual; solve no further than Newton can use, nor than the tolerance asks
+        dx, _info = gmres(LinearOperator((len(x),) * 2, matvec=(lambda z: jacobian(fluid(z))) if fluid else jacobian, dtype=float), r, rtol=1e-2,
+                          atol=0.3 * tol / history[-1] * np.linalg.norm(r),
                           restart=100, maxiter=2, callback=lambda _: count.__setitem__(0, count[0] + 1), callback_type="pr_norm")
+        if fluid:
+            dx = fluid(dx)
         its.append(count[0])
         step = 1.0
         while step > 1e-3:
@@ -134,14 +148,24 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
                     break
             step /= 2
         else:
-            raise RuntimeError(f"Newton step fails at residual {history[-1]:.1e}; start from a solution at higher Kn")
+            if start is not None:
+                raise RuntimeError(f"Newton step fails at residual {history[-1]:.1e}; start from a solution at higher Kn")
+            # cold start too far off: first a rough solution at a quarter of the density
+            thin = solve(geometry, mesh_size, {g: {**v, "n": v["n"] / 4} for g, v in gates.items()}, rate=rate, zeta_pump=zeta_pump,
+                         absorbance=absorbance, D=D, S=S, tol=1e-3, outer=outer, mesh=mesh, accelerate=accelerate)
+            s = solve(geometry, mesh_size, gates, rate=rate, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=tol,
+                      outer=outer, mesh=mesh, start=thin, accelerate=accelerate)
+            return {**s, "sweeps": s["sweeps"] + thin["sweeps"] + sweeps[0], "time_mesh": t1 - t0, "time_solve": time.perf_counter() - t1}
         x, r = y, r_new
-        history.append(np.linalg.norm(r) / np.linalg.norm(x))
+        history.append(error(x, r))
     y, arr = once(x, n_in, rate * n0 / v0 * np.maximum(mean(x)[:, 0], 0), rate > 0)
     m = mean(y)
     u = m[:, 1:3] / m[:, :1]
     out = zeta * arr / (unit * n_in).sum()
     frac = {"pumped": out[label == "pump"].sum(), **{g: out[label == g].sum() for g in gates}}
+    if abs(sum(frac.values()) - 1) > 1e-3 or history[-1] > tol:
+        warnings.warn(f"not converged: fractions add up to {sum(frac.values()):.4f}, error {history[-1]:.1e}; "
+                      + ("take a smaller tol" if accelerate else "use accelerate=True"))
     return {"n": m[:, 0] * n0, "u": u * v0, "T": 300 * (1 + m[:, 3] / m[:, 0] - 2 / 3 * (u**2).sum(1)), "fractions": frac,
             "balance": sum(frac.values()), "mesh": mesh, "x": x, "sweeps": sweeps[0], "gmres": its, "history": history,
             "time_mesh": t1 - t0, "time_solve": time.perf_counter() - t1}

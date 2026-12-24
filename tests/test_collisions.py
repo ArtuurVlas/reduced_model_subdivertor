@@ -9,7 +9,7 @@ from radiosity.solver import run_model
 
 if shutil.which("gcc") is None:
     pytest.skip("needs gcc", allow_module_level=True)
-from collisions import dvm
+from collisions import dvm, fluid
 from collisions.moc import solve, speed_quadrature
 
 BOX = box_geometry()
@@ -67,3 +67,34 @@ def test_both_solvers_agree_with_collisions():
     for k in a["fractions"]:
         assert a["fractions"][k] == pytest.approx(b["fractions"][k], abs=1e-3)
     assert np.average(a["n"], weights=a["tracks"].area) == pytest.approx(np.average(b["n"], weights=b["mesh"].area), rel=2e-3)
+
+
+@pytest.mark.parametrize("n", [5e19, 1e21])
+def test_accelerated_gives_the_same_answer(n):
+    g = {"gate1": {"n": n, "T": 300.0}, "gate2": {"n": n / 2, "T": 300.0}}
+    a = dvm.solve(BOX, 0.05, g, D=16, tol=1e-7)
+    b = dvm.solve(BOX, 0.05, g, D=16, tol=1e-7, accelerate=True)
+    assert b["sweeps"] < a["sweeps"]
+    assert b["balance"] == pytest.approx(1, abs=1e-6)
+    for k in a["fractions"]:
+        assert a["fractions"][k] == pytest.approx(b["fractions"][k], abs=1e-4)
+    np.testing.assert_allclose(a["n"], b["n"], rtol=1e-3)
+
+
+def test_fluid_model_equals_kinetic_solver_for_weak_flow_in_dense_gas():
+    # the condition at the gates and the pump is derived for a small net flux
+    g = {"gate1": {"n": 1e21, "T": 300.0}, "gate2": {"n": 0.9e21, "T": 300.0}}
+    a = fluid.solve(BOX, 0.05, g, relax=0.5, zeta_pump=0.02)
+    b = dvm.solve(BOX, 0.05, g, D=24, zeta_pump=0.02, accelerate=True)
+    assert a["balance"] == pytest.approx(1, abs=1e-6)
+    for k in a["fractions"]:
+        assert a["fractions"][k] == pytest.approx(b["fractions"][k], abs=2e-3)
+    np.testing.assert_allclose(a["n"], b["n"], rtol=0.02)
+
+
+def test_no_silent_false_convergence_in_very_dense_gas():
+    """Cells of 140 mean free paths are beyond the solver: it has to say so."""
+    g = {"gate1": {"n": 4e21, "T": 300.0}, "gate2": {"n": 3.6e21, "T": 300.0}}
+    with pytest.warns(UserWarning, match="not converged"):
+        s = dvm.solve(BOX, 0.05, g, D=8, S=8, zeta_pump=0.02, accelerate=True, outer=4)
+    assert abs(s["balance"] - 1) > 1e-3

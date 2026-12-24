@@ -78,7 +78,43 @@ Same equation and boundaries, but swept cell by cell with a linear profile per t
 
 Better than the 20-40 % from the literature at Kn < 0.5: gas and walls are at the same temperature here.
 
+## Third: fluid model with slip (collisions/fluid.py)
+Isothermal Navier-Stokes with BGK viscosity, slip, and the kinetic jump condition at gates and pump. 1-5 s.
+- Check: box with weak flow in dense gas, all fractions within 0.001 and density within 0.3 % of the DG solver (no shared transport code).
+- The gate condition is derived for small net flux: with a 2:1 density difference between two fully open gates, a gate fraction is up to 18 % off.
+- An early version failed above Kn 0.2 because of a wrong rule at shallow corners; it now runs up to Kn 1.5.
+
+## Fourth: DG solver with fluid acceleration (collisions/synthetic.py, accelerate=True)
+The idea of GSIS / diffusion synthetic acceleration, but as a preconditioner for GMRES: linear Stokes + heat equations estimate the error that is
+left after a flight. The answer stays that of the kinetic solver. Unlike published GSIS, no kinetic stress or heat flux enters the fluid equations.
+- Linear test at 4 mean free paths per cell: 14-17 iterations, not converged after 250 without.
+- Kn 0.1 on 15 mm: 2-3 s from Kn 0.25, 5 s from a cold start; without acceleration 22 s and a particle balance of only 5e-4 (now 1e-9).
+- The stop criterion uses the estimated error, not the change per flight (which gave false convergence in dense gas).
+- Limit: iterations rise when cells are many mean free paths wide (Kn 0.05 on 15 mm: about 70, on 7.5 mm: about 45). At 140 it fails, with a warning.
+
+## Comparison: pumped fraction
+| Kn | EIRENE | DG + acceleration | free-molecular | fluid with slip |
+|---|---|---|---|---|
+| 10 | 0.3643 | 0.3649 (+0.2 %) | -1.1 % | - |
+| 2.5 | 0.3769 | 0.3784 (+0.4 %) | -4.4 % | no solution |
+| 1 | 0.3956 | 0.3992 (+0.9 %) | -8.9 % | 0.348 (-12 %) |
+| 0.5 | queued | 0.4212 | -14 % * | 0.397 (-6 %) * |
+| 0.25 | - | 0.4452 | -19 % * | 0.435 (-2 %) * |
+| 0.1 | not submitted | 0.4725 | -24 % * | 0.469 (-1 %) * |
+
+\* against the DG solver, since there is no EIRENE run yet. 15 mm mesh; 7.5 mm changes the DG values by at most 0.0003 (Kn 0.05: 0.0006).
+
+| | DG + acceleration | characteristics | free-molecular | fluid with slip |
+|---|---|---|---|---|
+| Kn range | 10 to 0.05 tested | down to 0.5; 0.1 not finished in 10 min | above about 5 | below about 0.25 |
+| Time per case | 2-9 s, 1 core | 6 s to 80 s | under 1 s once the view factors exist | 1-5 s |
+| Deterministic | yes | yes | yes | yes |
+| Returning molecules by speed and angle (EIRENE coupling) | yes, in the solver; not written out yet | yes, same | yes | no, only n, u |
+
+**Best so far: DG with acceleration.** The two simple models together leave an error of about 6-14 % between Kn 0.5 and 1.
+
 ## Next
-1. Fluid model with slip, stretched to higher Kn (the other half of the simple baseline).
-2. GSIS on the DG solver for Kn 0.1 and lower: tests whether an accelerator pays.
-3. Compare all on error, time and coupling to EIRENE; only then refine the best one.
+1. Coupling: hot and drifting gas at the gates (dvm.py only takes gas at rest at 300 K), and the returning distribution as output.
+2. Compare with EIRENE at Kn 0.5 when it has run; then decide about Kn 0.1.
+3. Hot inflow: Shakhov model, because BGK has the wrong heat conduction.
+4. The unexplained 4 % of the collision effect against EIRENE.
