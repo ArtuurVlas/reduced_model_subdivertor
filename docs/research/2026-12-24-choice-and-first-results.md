@@ -157,12 +157,13 @@ Hot walls turn the effect of collisions around: the pump gets less instead of mo
 collision model (BGK or Shakhov) then matter as well. Not checked against EIRENE.
 
 ## EIRENE's cells at lower Kn (reference_checks/cells_extract.py, then cells_eirene.py)
-Change of the pumped fraction by collisions, x1e5. EIRENE at Kn 0.5 is provisional (137 iterations, still running): pumped 0.414, DG 0.421.
+Change of the pumped fraction by collisions, x1e5. EIRENE at Kn 0.5 is finished (201 iterations, first 40 left out): pumped 0.41366, gates 0.31394 / 0.27240,
+error of the mean 0.00003; DG 0.4212 / 0.31095 / 0.26785, so 1.8 % more pumped.
 | Kn | characteristics, 10 mm | same, rate and Maxwellian averaged over EIRENE's 15 mm cells | EIRENE |
 |---|---|---|---|
 | 2.5 | 1764 | 1700 | 1644 |
 | 1 | 3785 | 3589 | 3522 |
-| 0.5 | 5849 | 5394 | 5330 |
+| 0.5 | 5849 | 5394 | 5324 |
 
 So at low Kn EIRENE's own cells are too coarse to be the reference: half of the gap at Kn 2.5, three quarters at Kn 1, almost 90 % at Kn 0.5.
 
@@ -205,7 +206,7 @@ JET's SOLPS-DSMC coupling needed two rounds (scout-fusion.md). To find out: how 
 molecules (dvm.py gives the full distribution), what EIRENE can print about the arriving ones, atoms and D+ at the gates.
 
 ## Next
-1. EIRENE at Kn 0.5 when it has finished. Kn 0.1 only with a finer EIRENE mesh: the mean free path is 4.5 mm there, the cells 15 mm.
+1. Done: EIRENE at Kn 0.5. Kn 0.1 only with a finer EIRENE mesh: the mean free path is 4.5 mm there, the cells 15 mm.
 2. Compare the two EIRENE runs above with the predictions.
 3. Integral equation with hierarchical matrices: tried in a separate worktree (av/integral-equation).
 4. Coupling idea above: test the single-Maxwellian return, look up EIRENE's output at a surface.

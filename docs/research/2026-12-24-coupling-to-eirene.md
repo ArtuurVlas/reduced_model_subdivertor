@@ -43,6 +43,15 @@ Kn 2.5 and 0.5:
 | + speed along the gate | 0.009 | 0.008 |
 | + energy spectrum (as sum of Maxwellians) | 0.0014 | 0.006 |
 
+**Number of rounds** (exchange_rounds.py). Stand-in for the plasma side: it sends a fixed share of the returned gas back in. Rounds until the pumped flux is within 1 %:
+| Share sent back (Kn 2.5) | plain repetition | with the earlier answers extrapolated (Anderson, depth 2) |
+|---|---|---|
+| 0.3 | 3 | 3 |
+| 0.6 | 6 | 3 |
+| 0.9 | 9 | 3 |
+
+Kn 0.5 with share 0.6, extrapolated: 3. Idealised: no noise, and the plasma itself does not change. JET needed two rounds.
+
 ## Next
 1. Test in EIRENE without collisions: absorbing sub-divertor walls -> table -> returned fluxes, against the finished nocoll runs. Needs a job (ask).
 2. The same with collisions, joined at the gates. Number of rounds: exchange_rounds.py (stand-in for the plasma side).
