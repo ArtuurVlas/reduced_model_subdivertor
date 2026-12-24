@@ -1,0 +1,37 @@
+# Coupling the reduced model to EIRENE (first notes, 2026-12-24)
+Rule: the Eirene module in solps-iter is not changed. Everything below is meant to go through input files; none of it has been run in EIRENE yet.
+
+## User's idea: trace in EIRENE to the first wall hit, then hand over to the reduced model
+**Without collisions this is exact.** Walls re-emit diffusely, so a molecule forgets where it came from. The chance that a molecule which hits
+panel i ends in the pump, or goes back through gate 1 or 2, is a fixed table: geometry, pump capture and gates only, not density, temperature or
+drift of the inflow. Checked (reference_checks/first_hit_table.py, 233 panels, table in 2 ms from the view factor matrix of 2.3 s):
+| Inflow | view factor model | same table x first hits per panel | first hits only per straight wall piece (24) |
+|---|---|---|---|
+| 300 K | 0.36054 | 0.36054 | 0.36485 |
+| 1500 / 1000 K, drifting | 0.37514 | 0.37514 | 0.37875 |
+
+Advantage over a hand-over at the gate: no assumption about the velocities at the gate, EIRENE does the first flight itself.
+Input files only: sub-divertor walls that absorb everything (RECYCT = RECYCF = 0) give the first hits per surface in the pumped flux table;
+the returning gas is a surface source on the gates. The walls have to be split finely enough (last column: 24 pieces give +0.004).
+
+**With collisions** a molecule can collide before the first wall, and it feels all the others: no fixed table. Hand over at the gates, let
+collisions/dvm.py do the whole sub-divertor (2-17 s), repeat. For a frozen gas background the response is linear again (as in EIRENE's own BGK iteration).
+
+## Which Knudsen number
+- EIRENE stops an atom at a charge exchange when mean free path / length < a set limit; length = one fixed number (L_MACRO)
+  (Eirene/src/particle-tracing/eirmod_collide.F, "CONDENSATION"). B2.5 has the same choice per wall face with a blend between two limits, and prints the
+  versions with the gradient length of Ti and ne next to it, but decides on L_macro (B2.5/src/modules/b2mod_recycle.F, "compute Knudsen number").
+- Gradient length: Kn = (mean free path / Q) |grad Q|, Q = density, temperature, speed; limit about 0.05 (Bird, Boyd; search results only, papers not read).
+  It says when a *fluid* model fails. It cannot tell that a gas is free-molecular: at uniform temperature it is 0 at any density.
+- For "are collisions negligible": mean free path / size of the space. Own results (300 K): the view factor model is off by 0.3 % at Kn 30, 1.1 % at 10, 2.2 % at 5
+  (Kn with the 45 mm gap).
+- A switch per particle is not needed: the collision solver goes over into the view factor model at high Kn, and costs seconds.
+
+## What EIRENE can report at a surface (manual, block 10, additional spectra; chap2b10.tex)
+Incident flux and energy flux per energy bin, per species, and the angle of incidence (histogram of the cosine, or Legendre series). Not: emitted flux,
+nor the direction along the surface. So density, temperature and drift normal to the gate can be had from input settings alone.
+
+## Next
+1. Test in EIRENE without collisions: absorbing sub-divertor walls -> table -> returned fluxes, against the finished nocoll runs. Needs a job (ask).
+2. How finely the walls have to be split.
+3. The same with collisions, joined at the gates.
