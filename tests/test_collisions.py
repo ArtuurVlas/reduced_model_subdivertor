@@ -169,3 +169,11 @@ def test_accelerated_gives_the_same_answer_with_hot_walls():
     for k in a["fractions"]:
         assert a["fractions"][k] == pytest.approx(b["fractions"][k], abs=1e-4)
     np.testing.assert_allclose(a["T"], b["T"], rtol=1e-3)
+
+
+def test_hot_dense_inflow_converges_from_a_cold_start():
+    """Wandered off (fractions 1.9) when steps were judged by the residual instead of the estimated error."""
+    g = {"gate1": {"n": 2e20, "T": 1500.0, "V": (600.0, -900.0, 0.0)}, "gate2": {"n": 2e20, "T": 1000.0, "V": (-300.0, 0.0, 0.0)}}
+    s = dvm.solve(BOX, 0.05, g, D=12, S=12, absorbance={x: 0.5 for x in g}, T_reflect={x: 300.0 for x in g}, accelerate=True, tol=1e-5)
+    assert s["history"][-1] < 1e-5 and s["sweeps"] < 600
+    assert s["balance"] == pytest.approx(1, abs=1e-4)

@@ -27,6 +27,8 @@ class Accelerator:
         u = m[:, 1:3] / n[:, None]
         T = np.maximum(1 + m[:, 3] / n - 2 / 3 * (u**2).sum(1), 0.05)
         e = self.el
+        to_v = lambda f: np.bincount(e.tri.ravel(), np.repeat(f * e.area, 3), e.NV) / np.bincount(e.tri.ravel(), np.repeat(e.area, 3), e.NV)
+        self.T, self.Tv = T, to_v(T)
         N2, NV, visc = e.N2, e.NV, T / (2 * np.maximum(sig, 1e-6))
         self.sig, zeta = sig, self.zeta
         G = np.einsum("kq,kqix,kqjy->kijxy", e.w * visc[:, None], e.dphi, e.dphi, optimize=True)
@@ -39,8 +41,9 @@ class Accelerator:
         press = [matrix(-np.einsum("kq,kqi,qj->kij", e.w, e.dphi[..., x], _BARY), e.dof, e.tri, (N2, NV)) for x in range(2)]
         div = [matrix(np.einsum("kq,ki,qj->kij", e.w, e.grad[..., x], e.phi), e.tri, e.dof, (NV, N2)) for x in range(2)]
         self.open = zeta > 0
-        self.g = np.where(self.open, 1 / jump(np.where(self.open, zeta, 1)), 0)                # J = g (2 p - n_res)
-        out = matrix(np.einsum("k,q,qi,qj->kij", 2 * e.L * self.g, _GW, e.q1, e.q1), e.edge_v, e.edge_v, (NV, NV))
+        self.g = np.where(self.open, 1 / jump(np.where(self.open, zeta, 1)), 0)                # J = g (2 p / sqrt(T) - n_res)
+        self.gp = self.g / np.sqrt((self.Tv[e.a] + self.Tv[e.b]) / 2)
+        out = matrix(np.einsum("k,q,qi,qj->kij", 2 * e.L * self.gp, _GW, e.q1, e.q1), e.edge_v, e.edge_v, (NV, NV))
         S = bmat([[A[0][0], A[0][1], press[0]], [A[1][0], A[1][1], press[1]], [div[0], div[1], -out]]).tocsr()
         # boundary nodes: normal flow m.n = g (2 p - n_res) + injection; a row that also contains the pressure
         r, c, d, rows = [], [], [], []
@@ -57,14 +60,14 @@ class Accelerator:
                     for k, f in zip(ks, inv[x]):
                         self.pin.append((row, k, f))
                         for q, h in weight[node]:
-                            pr.append(row); pc.append(2 * N2 + q); pv.append(-2 * f * h * self.g[k])
+                            pr.append(row); pc.append(2 * N2 + q); pv.append(-2 * f * h * self.gp[k])
             else:
                 t = N.mean(0) / np.hypot(*N.mean(0))
                 rows.append(node); pr += [node, node]; pc += [node, node + N2]; pv += [t[0], t[1]]
                 for k in ks:
                     self.pin.append((node, k, 1 / len(ks)))
                     for q, h in weight[node]:
-                        pr.append(node); pc.append(2 * N2 + q); pv.append(-2 * h * self.g[k] / len(ks))
+                        pr.append(node); pc.append(2 * N2 + q); pv.append(-2 * h * self.gp[k] / len(ks))
                 r += [node + N2, node + N2]; c += [node, node + N2]; d += [-t[1], t[0]]
         nd = np.array(list(e.at))
         keep = np.ones(2 * N2 + NV)
@@ -74,7 +77,7 @@ class Accelerator:
         i, k, f = zip(*self.pin)
         self.P = coo_matrix((f, (i, k)), shape=(S.shape[0], len(zeta))).tocsr()
         # heat: q = -(5/4) (n / (2 sig)) grad theta, wall: q.n = (5/8) n theta / self.t_jump
-        nv = np.bincount(e.tri.ravel(), np.repeat(n * e.area, 3), NV) / np.bincount(e.tri.ravel(), np.repeat(e.area, 3), NV)
+        nv = to_v(n)
         self.nv = nv
         H = matrix(np.einsum("k,kix,kjx->kij", 1.25 / self.pr * n * visc * e.area, e.grad, e.grad), e.tri, e.tri, (NV, NV))
         H = H + matrix(np.einsum("k,kjx,kx,i->kij", 1.25 * e.area / 3, e.grad, m[:, 1:3], np.ones(3)), e.tri, e.tri, (NV, NV))      # heat carried by the flow
@@ -88,7 +91,7 @@ class Accelerator:
         N2, NV = e.N2, e.NV
         rq = np.einsum("qi,kix->kqx", _BARY, r) * (e.w * self.sig[:, None])[..., None]           # nu r at the quadrature points
         to_v = lambda f: np.bincount(e.tri.ravel(), np.einsum("kq,qi->ki", f, _BARY).ravel(), NV)
-        theta = self.heat.solve(to_v(0.75 * rq[..., 3] - 0.5 * rq[..., 0]))
+        theta = self.heat.solve(to_v(0.75 * rq[..., 3] + (0.75 - 1.25 * self.T[:, None]) * rq[..., 0]))
         b = np.zeros(2 * N2 + NV)
         for x in range(2):
             b[x * N2:(x + 1) * N2] = np.bincount(e.dof.ravel(), np.einsum("kq,qi->ki", rq[..., 1 + x], e.phi).ravel(), N2)
@@ -99,11 +102,12 @@ class Accelerator:
         x = self.flow.solve(self.R @ b + self.P @ J0)
         m, p = np.stack([x[:N2], x[N2:2 * N2]], 1), x[2 * N2:]
         nt = self.nv * theta
-        dn = 2 * p - nt
+        dn = (2 * p - nt) / self.Tv
+        nt = nt + (self.Tv - 1) * dn                # change of n (T - 1)
         d = np.concatenate([dn[e.tri][..., None], m[e.tri], nt[e.tri][..., None], np.zeros((K, 3, 2))], 2)
         nb = (dn[e.a] + dn[e.b]) / 2 + (nt[e.a] + nt[e.b]) / 4
         # a wall that emits rb more than it receives has a density jump of jump(1) times the net flux in front of it
-        J = self.g * (p[e.a] + p[e.b]) + J0
+        J = self.gp * (p[e.a] + p[e.b]) + J0
         arr = np.where(self.open, (2 * np.sqrt(np.pi) * J + rb) / np.where(self.open, self.zeta, 1),
                        nb - (1 - jump(1.0) / (2 * np.sqrt(np.pi))) * rb)
         return z + np.concatenate([d.ravel(), (1 - self.zeta) * arr])

@@ -180,8 +180,30 @@ Gate density 3.6e19 (Kn 2.5), 10 mm, 48 directions, 16 speeds. Compare with BGK;
 | | **BGK** | **0.4949** | **0.2698** | **0.2353** | **10.77** | **410** |
 | | Shakhov | 0.4815 | 0.2783 | 0.2403 | 10.69 | 405 |
 
+## Dense, hot inflow: solver made robust
+A cold start with hot inflow could wander off (Kn 0.5: 4466 sweeps, 62 s). Two changes, neither of which changes the answer:
+steps are accepted on the estimated error instead of the residual (natural monotonicity test), and the accelerator now has heat and
+momentum carried by the flow and the local temperature. Hot inflow (reference_checks/hot_inflow.py), 15 mm, 2 cores, four runs side by side:
+| Kn | sweeps before | sweeps now | time now [s] |
+|---|---|---|---|
+| 2.5 | 63 | 66 | 2.8 |
+| 0.5 | 4466 (from a cold start) | 166 | 4.7 |
+| 0.1 | 2566 (first change only) | 508 | 10.3 |
+| 0.05 | failed (first change only) | 869 | 16.6 |
+
+300 K inflow stays at 2-3 s down to Kn 0.05, same fractions as before.
+
+## Coupling to EIRENE: first idea, through input files only (no change to the Eirene module)
+Once the hot cases agree. Replace the sub-divertor in EIRENE by its gates:
+1. EIRENE runs the plasma side with gates that absorb everything; out: flux, temperature and drift of the D2 that reaches each gate.
+2. The reduced model takes that as inflow; out: the flux, temperature and drift that returns through each gate, and the pumped flux.
+3. The return is a Maxwellian source on each gate in EIRENE (as strata 8 and 9 in the present cases). Repeat until nothing changes.
+JET's SOLPS-DSMC coupling needed two rounds (scout-fusion.md). To find out: how good one Maxwellian per gate is for the returning
+molecules (dvm.py gives the full distribution), what EIRENE can print about the arriving ones, atoms and D+ at the gates.
+
 ## Next
 1. EIRENE at Kn 0.5 when it has finished. Kn 0.1 only with a finer EIRENE mesh: the mean free path is 4.5 mm there, the cells 15 mm.
 2. Compare the two EIRENE runs above with the predictions.
 3. Integral equation with hierarchical matrices: tried in a separate worktree (av/integral-equation).
-4. Momentum of a drift out of the plane (a third velocity moment); faster convergence at Kn 0.1 with hot inflow.
+4. Coupling idea above: test the single-Maxwellian return, look up EIRENE's output at a surface.
+5. Momentum of a drift out of the plane (a third velocity moment).
