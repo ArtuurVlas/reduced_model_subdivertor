@@ -1,0 +1,45 @@
+"""collisions/coupling.py: hand-over between EIRENE and the reduced models."""
+import json
+
+import numpy as np
+import pytest
+
+from collisions.coupling import crossing_moments, exit_table, match, maxwellian_from_flux, read_surfaces, returned
+from radiosity.constants import K_B, M_D2
+from radiosity.gatesource import inflow_per_length
+from radiosity.geometry import box_geometry
+from radiosity.solver import run_model
+
+N = np.array([0.6, 0.8])
+
+
+@pytest.mark.parametrize("V", [(0.0, 0.0), (900.0, 1200.0), (-300.0, -400.0), (500.0, -700.0)])
+def test_moments_give_the_maxwellian_back(V):
+    m = {"n": 2e19, "T": 700.0, "V": np.array([*V, 0.0])}
+    flux, vn, E, along = crossing_moments([m], N)
+    assert flux == pytest.approx(inflow_per_length(m, N), rel=1e-10)
+    back = maxwellian_from_flux(flux, vn, E, N, along)
+    assert back["n"] == pytest.approx(2e19, rel=1e-6) and back["T"] == pytest.approx(700, rel=1e-6)
+    np.testing.assert_allclose(back["V"], m["V"], atol=1e-3)
+
+
+def test_gas_at_rest_crosses_with_two_kT():
+    _, vn, E, along = crossing_moments([{"n": 1e19, "T": 300.0}], N)
+    assert E == pytest.approx(2 * K_B * 300) and along == 0
+    assert vn == pytest.approx(np.sqrt(np.pi * K_B * 300 / (2 * M_D2)))
+
+
+def test_first_hits_times_table_is_the_view_factor_model(tmp_path):
+    rest = [{"n": 1e19, "T": 300.0, "V": np.zeros(3)}]
+    m = run_model(0.05, 0.3, {"gate1": rest, "gate2": []}, geometry=box_geometry(), absorbance={"gate2": 0.5}, T_reflect={"gate2": 300.0})
+    P = m["panels"]
+    surfaces = [{"ILIM": i, "P1": [*(100 * P["p0"][i]), -1e20], "P2": [*(100 * P["p1"][i]), 1e20]} for i in range(len(P["p0"]))]
+    (tmp_path / "s.json").write_text(json.dumps({"SURFACES": surfaces}))
+    k = match(P, read_surfaces(tmp_path / "s.json", range(len(surfaces))))
+    assert (k == np.arange(len(k))).all()
+    outlets, T = exit_table(m, k)
+    assert all(t.sum() == pytest.approx(1) for t in T.values())
+    out = dict(zip(outlets, returned(T, dict(enumerate(m["Y"]))) / m["Y"].sum()))
+    assert out["pump"] == pytest.approx(m["pumped_fraction"], abs=1e-10)
+    for g, f in m["leaving_fraction"].items():
+        assert out[g] == pytest.approx(f, abs=1e-10)

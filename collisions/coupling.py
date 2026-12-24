@@ -1,0 +1,120 @@
+"""Coupling of the reduced models to EIRENE.
+
+Without collisions between the molecules: hand over at the first wall hit. EIRENE follows the gas to its first hit on a sub-divertor surface (all of them absorbing) and prints the absorbed flux per surface.
+Walls re-emit diffusely, so where a molecule goes next does not depend on where it came from: a fixed table gives what is pumped and
+what goes back through every gate. The table depends on the geometry, the pump capture and the gate absorbance only.
+
+With collisions: hand over at the gates (second half of this file).
+"""
+import json
+
+import numpy as np
+from scipy.optimize import brentq
+from scipy.special import erf
+
+from radiosity.constants import K_B, M_D2
+
+SUBDIVERTOR = [*range(39, 74), *range(75, 82), *range(89, 103), 104, 105]     # EIRENE surfaces, as in compare_eirene.py
+
+
+def read_surfaces(path, numbers=SUBDIVERTOR):
+    """{number: (2, 2) end points [m]} of additional surfaces in eirene_add_surfaces.input.json."""
+    out = {}
+
+    def walk(x):
+        if isinstance(x, dict):
+            if x.get("ILIM") in numbers and "P1" in x:
+                out[x["ILIM"]] = np.array([x["P1"][:2], x["P2"][:2]]) / 100
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    with open(path) as f:
+        walk(json.load(f))
+    return out
+
+
+def match(panels, surfaces, far=0.003):
+    """EIRENE surface number per panel: the one closest to the middle of the panel [m]."""
+    mid = (panels["p0"] + panels["p1"]) / 2
+    keys = list(surfaces)
+    a, b = np.array([surfaces[k][0] for k in keys]), np.array([surfaces[k][1] for k in keys])
+    s = np.clip(((mid[:, None] - a) * (b - a)).sum(-1) / ((b - a)**2).sum(-1), 0, 1)
+    d = np.linalg.norm(mid[:, None] - (a + s[..., None] * (b - a)), axis=-1)
+    if d.min(1).max() > far:
+        raise ValueError(f"a panel is {d.min(1).max():.4f} m away from every EIRENE surface")
+    return np.array(keys)[d.argmin(1)]
+
+
+def exit_table(model, number):
+    """(outlets, {surface: chance per outlet}) from a radiosity.solver.run_model result; number: EIRENE surface per panel (match).
+    First hits are taken as evenly spread over a surface. Every column adds up to 1."""
+    P, z = model["panels"], model["zeta"]
+    outlets = ["pump", *model["gates"]]
+    out = np.stack([P["label"] == o for o in outlets]) * z
+    T = np.linalg.solve((np.eye(len(z)) - model["F"].T * (1 - z)).T, out.T).T
+    L = P["length"]
+    return outlets, {int(k): (T * L)[:, number == k].sum(1) / L[number == k].sum() for k in np.unique(number)}
+
+
+def returned(table, hits):
+    """Flux per outlet for first hits {surface: flux}."""
+    return sum(f * table[k] for k, f in hits.items())
+
+
+# With collisions: hand over at the gates, collisions/dvm.py solves the sub-divertor.
+
+def _half(s):
+    """int_0^inf x^m exp(-(x - s)^2) dx / sqrt(pi) for m = 1, 2, 3."""
+    i0 = (1 + erf(s)) / 2
+    i1 = np.exp(-s * s) / (2 * np.sqrt(np.pi)) + s * i0
+    i2 = s * i1 + i0 / 2
+    return i1, i2, s * i2 + i1
+
+
+def maxwellian_from_flux(flux, normal_speed, energy, normal, along=0.0):
+    """Drifting Maxwellian {"n", "T", "V"} with the given flux [1/(m^2 s)], and per crossing molecule the mean speed through the surface
+    [m/s], mean energy [J] and mean speed along the surface [m/s] (in the direction of normal turned by +90 degrees). normal (2,): unit vector
+    in the direction of the flux. Without along, a drift along the surface counts as temperature."""
+    normal, energy = np.asarray(normal, float), energy - 0.5 * M_D2 * along**2
+    want = M_D2 * normal_speed**2 / energy
+    ratio = lambda s: 2 * (_half(s)[1] / _half(s)[0])**2 / (1 + _half(s)[2] / _half(s)[0])
+    lo, hi = -2.0, 20.0
+    s = lo if want <= ratio(lo) else hi if want >= ratio(hi) else brentq(lambda s: ratio(s) - want, lo, hi)
+    i1, _, i3 = _half(s)
+    T = energy / (1 + i3 / i1) / K_B
+    v = np.sqrt(2 * K_B * T / M_D2)
+    return {"n": flux / (v * i1), "T": T, "V": np.array([*(s * v * normal + along * np.array([-normal[1], normal[0]])), 0.0])}
+
+
+def crossing_moments(maxwellians, normal):
+    """(flux, mean normal speed, mean energy, mean speed along the surface) of a sum of drifting Maxwellians through a surface: what EIRENE would report."""
+    tot = np.zeros(4)
+    for m in maxwellians:
+        V, v = np.asarray(m.get("V", (0, 0, 0)), float), np.sqrt(2 * K_B * m["T"] / M_D2)
+        vn = V[:2] @ normal
+        i1, i2, i3 = _half(vn / v)
+        side = 0.5 * M_D2 * (V @ V - vn**2)
+        tot += m["n"] * v * np.array([i1, v * i2, K_B * m["T"] * (i1 + i3) + side * i1, i1 * (V[1] * normal[0] - V[0] * normal[1])])
+    return tot[0], *(tot[1:] / tot[0])
+
+
+def return_sources(result, pieces=1):
+    """What comes back through every gate, as sources for EIRENE: gate -> list of pieces along the gate, each with its end points [m],
+    flux per metre depth [1/(m s)], T [K] and drift V [m/s] of the Maxwellian with the same flux, energy and speeds through and along the gate."""
+    P, out = result["mesh"].panels, {}
+    for g, r in result["gates"].items():
+        order = np.argsort(((P["p0"][r["panels"]] - P["p0"][r["panels"]][0])**2).sum(1))
+        out[g] = []
+        for part in np.array_split(order, min(pieces, len(order))):
+            k, f = r["panels"][part], r["flux"][part]
+            d, L = P["p1"][k[0]] - P["p0"][k[0]], P["length"][k].sum()
+            e = np.stack([np.cos(r["angle"]), np.sin(r["angle"])])
+            normal = np.array([d[1], -d[0]]) / np.hypot(*d)
+            vn = (normal @ e)[:, None] * r["speed"]
+            normal *= np.sign((f * vn).sum())
+            vt = (np.array([-normal[1], normal[0]]) @ e)[:, None] * r["speed"]
+            m = maxwellian_from_flux(f.sum() / L, abs((f * vn).sum()) / f.sum(), (f * r["energy"]).sum() / f.sum(), normal, (f * vt).sum() / f.sum())
+            out[g].append({"p0": P["p0"][k[0]], "p1": P["p1"][k[-1]], "flux": f.sum(), **m})
+    return out
