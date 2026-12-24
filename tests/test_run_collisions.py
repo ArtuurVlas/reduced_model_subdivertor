@@ -8,7 +8,6 @@ import pytest
 if shutil.which("gcc") is None:
     pytest.skip("needs gcc", allow_module_level=True)
 import run_collisions
-from run import CaseError
 
 CASE = Path(__file__).resolve().parent.parent / "case_jt60sa.toml"
 FAST = ["--directions", "12", "--speeds", "8"]
@@ -31,6 +30,7 @@ def test_saved_result(tmp_path):
     assert (d / "fields.png").exists() and "fraction pumped" in (d / "summary.txt").read_text()
 
 
-def test_hot_walls_are_refused(tmp_path):
-    with pytest.raises(CaseError, match="300 K"):
-        run_collisions.main([_case(tmp_path, wall=("T_wall = 300.0", "T_wall = 400.0")), *FAST])
+def test_hot_walls_heat_the_gas(tmp_path, capsys):
+    run_collisions.main([_case(tmp_path, wall=("T_wall = 300.0", "T_wall = 800.0")), *FAST])
+    line = next(x for x in capsys.readouterr().out.splitlines() if x.startswith("mean temperature"))
+    assert all(450 < float(x) < 800 for x in line.split()[-2:])

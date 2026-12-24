@@ -21,12 +21,12 @@ int order(long K, long ND, const double *xy, const int *tri, const int *nb, cons
 }
 
 /* src, mom (K,3,6): n, n ux, n uy, n theta, Qx, Qy per cell corner; Q = int C C^2 f, C relative to the flow (twice the heat flux),
-   only with full. pr: Prandtl number of the Shakhov model, 1 = BGK. sig (K): nu / v0 [1/m]. em (B): emitted density at the wall
-   temperature T0. gin (B,ND,S,2) or NULL: gas coming in from outside (g, h); gout (same) or NULL: mean g, h leaving per panel.
+   only with full. pr: Prandtl number of the Shakhov model, 1 = BGK. sig (K): nu / v0 [1/m]. em (B): emitted flux as the density
+   of gas at T0 that gives it; shape (B,S,2): g and h of the emitted gas for em = 1 (depends on the wall temperature). gin (B,ND,S,2) or NULL: gas coming in from outside (g, h); gout (same) or NULL: mean g, h leaving per panel.
    arr, arrE (B): arriving particle and energy flux per length. w: weight of a direction. */
 void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri, const int *nb, const int *ord,
               const double *ex, const double *ey, double w, const double *c, const double *q, const double *sig,
-              const double *src, const double *em, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE)
+              const double *src, const double *em, const double *shape, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE)
 {
     double *tot = calloc(27 * K, sizeof(double));
     memset(mom, 0, 18 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double));
@@ -45,7 +45,7 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
             for (int k = 0; k < 3; k++) {
                 int p = k, u = (k + 1) % 3; double F = f[k] / 6; int nn = nb[3 * t + k];
                 if (f[k] > 0) { L[p][p] += 2 * F; L[u][u] += 2 * F; L[p][u] += F; L[u][p] += F; continue; }
-                if (nn < 0) { double x = -3 * F * em[-1 - nn]; for (long s = 0; s < S; s++) { rg[p][s] += x; rg[u][s] += x; rh[p][s] += .5 * x; rh[u][s] += .5 * x; }
+                if (nn < 0) { double x = -3 * F * em[-1 - nn]; const double *y = shape + 2 * (-1L - nn) * S; for (long s = 0; s < S; s++) { rg[p][s] += x * y[2 * s]; rg[u][s] += x * y[2 * s]; rh[p][s] += x * y[2 * s + 1]; rh[u][s] += x * y[2 * s + 1]; }
                     if (gin) for (long s = 0; s < S; s++) { const double *y = gin + 2 * (((-1L - nn) * ND + d) * S + s); rg[p][s] -= 3 * F * y[0]; rg[u][s] -= 3 * F * y[0]; rh[p][s] -= 3 * F * y[1]; rh[u][s] -= 3 * F * y[1]; }
                     continue; }
                 int np = 0, nu = 0; for (int i = 0; i < 3; i++) { if (tri[3 * nn + i] == v[p]) np = i; if (tri[3 * nn + i] == v[u]) nu = i; }

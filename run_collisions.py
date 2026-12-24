@@ -1,7 +1,7 @@
 """Run a case file with collisions between the molecules (collisions/dvm.py), next to the result without them.
 
 Usage:  python run_collisions.py [case.toml] [--prandtl 0.6667] [--directions 48] [--speeds 12] [--save]
-Same case files as run.py; its [run] and [montecarlo] parts are not used. Walls have to be at 300 K.
+Same case files as run.py; its [run] and [montecarlo] parts are not used.
 --save writes summary.txt, fields.png and result.npz (fields per triangle, returning molecules per gate) to a new results folder.
 """
 import argparse
@@ -18,12 +18,8 @@ from run import HERE, CaseError, load_case, new_results_dir
 
 def run(case, prandtl=1.0, directions=48, speeds=12):
     """(without collisions, with collisions, summary)"""
-    walls = case["T_wall"].values() if isinstance(case["T_wall"], dict) else [case["T_wall"]]
-    back = case["T_reflect"].values() if isinstance(case["T_reflect"], dict) else [case["T_reflect"]]
-    if any(t is not None and t != 300.0 for t in [*walls, *back]):
-        raise CaseError("run_collisions.py: T_wall and T_reflect have to be 300 K")
     gates = {g: v for g, v in case["gates"].items() if len(v)}
-    kw = dict(zeta_pump=case["zeta"], absorbance=case["absorbance"], D=directions, S=speeds)
+    kw = dict(zeta_pump=case["zeta"], absorbance=case["absorbance"], T_wall=case["T_wall"], T_reflect=case["T_reflect"], D=directions, S=speeds)
     free = solve(case["geometry"], case["mesh_size"], gates, rate=0, **kw)
     full = solve(case["geometry"], case["mesh_size"], gates, mesh=free["mesh"], start=free, accelerate=True, prandtl=prandtl, **kw)
     area = full["mesh"].area

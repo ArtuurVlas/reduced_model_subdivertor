@@ -5,7 +5,9 @@ import numpy as np
 import pytest
 
 from radiosity.geometry import box_geometry
+from radiosity.moments import moments
 from radiosity.solver import run_model
+from radiosity.walls import wall_segments
 
 if shutil.which("gcc") is None:
     pytest.skip("needs gcc", allow_module_level=True)
@@ -133,3 +135,37 @@ def test_heat_conduction_in_dense_gas(prandtl):
     inside = np.abs(X.mean(1) - 0.25).max(1) < 0.15
     bgk = (-2.5 * dvm.K_B / dvm.M_D2 * dvm.K_B * s["T"] / dvm.RATE_EIRENE)[inside, None] * grad[inside]
     assert (s["q"][inside] * bgk).sum() / (bgk**2).sum() == pytest.approx(1 / prandtl, rel=0.03)
+
+
+@pytest.mark.parametrize("rate", [0, dvm.RATE_EIRENE])
+def test_dg_equilibrium_with_hot_walls(rate):
+    s = dvm.solve(BOX, 0.05, {g: {"n": 5e19, "T": 800.0} for g in REST}, rate=rate, zeta_pump=0.0, absorbance={g: 0.5 for g in REST}, D=16,
+                  tol=1e-8, accelerate=rate > 0, T_wall=800.0)
+    np.testing.assert_allclose(s["n"], 1e20, rtol=1e-5)         # half of what arrives goes out: twice the density of the inflow
+    np.testing.assert_allclose(s["T"], 800.0, rtol=1e-5)
+
+
+def test_dg_wall_temperatures_as_in_view_factor_model():
+    gates = {g: [{**v, "V": np.zeros(3)}] for g, v in REST.items()}
+    walls = {x: 400.0 + 200 * i for i, x in enumerate(wall_segments(dvm.build_mesh(BOX, 0.05)[0]))}
+    kw = dict(absorbance={"gate1": 0.5}, T_wall=walls, T_reflect={"gate1": 500.0})
+    s = dvm.solve(BOX, 0.025, gates, rate=0, D=96, S=16, **kw)
+    m = run_model(0.025, 0.3, gates, geometry=BOX, **kw)
+    assert s["fractions"]["pumped"] == pytest.approx(m["pumped_fraction"], abs=2e-3)
+    mesh = s["mesh"]
+    X = mesh.xy[mesh.tri].mean(1)
+    inside = np.abs(X - 0.25).max(1) < 0.2
+    f = moments(X[inside], m)
+    np.testing.assert_allclose(s["n"][inside], f["n"], rtol=0.02)
+    np.testing.assert_allclose(s["T"][inside], f["T"], rtol=0.02)
+
+
+def test_accelerated_gives_the_same_answer_with_hot_walls():
+    names = wall_segments(dvm.build_mesh(BOX, 0.05)[0])
+    kw = dict(D=16, tol=1e-7, absorbance={g: 0.5 for g in REST}, T_wall={x: 300.0 + 250 * i for i, x in enumerate(names)})
+    g = {"gate1": {"n": 1e20, "T": 300.0}, "gate2": {"n": 5e19, "T": 900.0}}
+    a, b = dvm.solve(BOX, 0.05, g, **kw), dvm.solve(BOX, 0.05, g, accelerate=True, **kw)
+    assert b["balance"] == pytest.approx(1, abs=1e-6)
+    for k in a["fractions"]:
+        assert a["fractions"][k] == pytest.approx(b["fractions"][k], abs=1e-4)
+    np.testing.assert_allclose(a["T"], b["T"], rtol=1e-3)
