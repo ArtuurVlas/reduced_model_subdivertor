@@ -1,7 +1,7 @@
 # D atoms: bottleneck, regimes, and which method (2026-12-24)
 Research only: no project code changed, no EIRENE run started. Marks:
 **[measured]** from existing output or a scratch run; **[code]** source code or a formula in it; **[read]** source text read; **[slides]**; **[abstract]**; **[snippet]** search result only;
-**[agent]** reported by the micro-macro/AFN agent, not checked by me; **[note]** earlier note in this folder; **[own]** own reasoning or estimate.
+**[agent]** from the micro-macro/AFN note (`2026-12-24-micro-macro-afn.md`), sources and code not checked by me; **[note]** earlier note in this folder; **[own]** own reasoning or estimate.
 
 ## Answers
 1. **Are atoms the bottleneck? Only partly.** In the heavy fixed-plasma runs atoms take about 43-68 % of the tracing time and D2 32-57 %. In the coupled production runs, tracing of all neutrals is only about 4-7 % of the wall time.
@@ -96,8 +96,8 @@ Mean free path of an atom, plasma at the same temperature. Rates: HYDHEL 3.1.8 a
 | View factors + energy groups | no collisions | about 5 % on pumped flux [note]; GTNEUT close to Monte Carlo [read] | yes | right for the sub-divertor up to about 1 Pa |
 | **Discrete velocities + one diffusion equation + GMRES** | all, fixed plasma | no published D-atom timing against EIRENE found; sweeps in section 5 | yes, for a fixed plasma | **best fit: we have the DG sweep** |
 | GSIS for D atoms (Wen, Zhang, Wu, arXiv 2411.08575) | all | 1.2x (Kn 1) to 18.7x (Kn 0.001), against its own plain iteration only [read] | yes | more than needed for atoms |
-| AFN, fluid only | CX Kn below 0.1 | 5-30 % near the strike point (C-Mod); up to 50 % and more than a factor 2 (JET, high and low recycling) [agent]; more than 10x faster [read] | yes, in B2.5 | as preconditioner or start value; alone only when dense |
-| Spatial hybrid, condensation | dense + thin parts | 7-14x (JET), 2.7-26.5x (simplified ITER, no molecules) [read]; 3-6x with molecules [agent] | already in our version [agent] | **the bar to beat**; try it before building |
+| AFN, fluid only | CX Kn below 0.1 **and** CX much faster than ionisation | 5-30 % near the strike point (C-Mod); up to 50 % and more than a factor 2 (JET, high and low recycling) [agent]; more than 10x faster [read] | yes, in B2.5 | as preconditioner or start value; alone only when dense |
+| Spatial hybrid, condensation | dense + thin parts | 7-14x (JET), 2.7-26.5x (simplified ITER, no molecules) [read]; 3-6x with molecules, peak values 5-30 % off [agent] | already in our version [agent] | **the bar to beat**; try it before building |
 | Micro-macro | all | 5-10x in simple geometry, noise from cancellation [read] | no, in no branch we have [agent] | use its equations, see its own note |
 | KDMC | collisional | up to 39x in 1D, slower when many steps are needed (arXiv 2512.23580); reflecting walls still open [read] | no | not for us |
 | GBS / KINDNES (characteristics, GMRES; arXiv 2508.11564) | all | 20000 cells: 396 to 34 s against its own older version [note] | other code | shows that a linear GMRES solve works for neutrals |
@@ -131,6 +131,8 @@ Sweeps needed. Plain and "+ diffusion" stop at a true error of 1e-3, GMRES at a 
 
 - Above about 10 eV nothing special is needed: ionisation ends the history first. The hard case is cold and dense (below 3 eV).
 - Diffusion alone, without kinetics: in uniform plasma 1-11 % off in density and at most 5 % in ionisation; in the detached profile 23 % and 43 %. This is my simple diffusion model, not AFN.
+- The micro-macro agent's own slab test gives the same picture (7-10 flights with GMRES + diffusion, 8-79 with GMRES alone). There diffusion alone is up to 61 % off in density at 30 eV, against at most 11 % at 10 eV here.
+  The setups differ (its wall atoms start at 3 eV, mine mostly as fast reflected atoms); I did not trace the difference. Do not trust diffusion alone in hot plasma, even at small Kn.
 - One flight plus one diffusion solve is not enough when detached (ionisation 37 % off; still 12 % after three rounds). Solve to the end with GMRES.
 - Limits: 1D, constant CX rate per cell, no D2. In 2D, stretched cells and cells many paths wide can cost more; our D2 solver already showed that.
 
@@ -162,7 +164,7 @@ Fluid D2 exists in B2.5 on ITER's branch `feature/fluid_molecules`, unfinished a
 | Rank | Step | Early test | Stop if |
 |---|---|---|---|
 | 1 | Measure D and D2 separately (section 1), plus one `run.log` | run1 and run8, 1 % of the histories | atoms below 30 % of tracing: do molecules first |
-| 2 | Try the spatial hybrid / condensation already in SOLPS on one dense case | EIRENE time and peak target values against run8 | it gives 5x within 10 %: then our own solver must offer more |
+| 2 | Try the spatial hybrid / condensation already in SOLPS on one dense case | EIRENE time and peak target values against run8 | it gives 5x within 10 %: then our own solver must offer more (published: 3-6x, 5-30 % off) |
 | 3a | Linear D solver in 2D, fixed plasma, diffusion as preconditioner | the 1D slab against EIRENE: same rates, wall, no D2. Density and ionisation within 2 % | more than 5 % off after the wall model is the same |
 | 3b | same, on the real divertor mesh, D2 break-up taken from EIRENE | run1 and run8: sweeps at most 30, ionisation per region within 5 % | over 100 sweeps, or slower than EIRENE at equal error |
 | 3c | D2 in plasma: elastic with D+, break-up; loop D to D2 to D in GMRES | same two runs, D2 density | - |
@@ -174,7 +176,6 @@ Start value or preconditioner: the scalar diffusion equation first; it is about 
 
 ## Most uncertain
 - The D/D2 split is an event model, not a direct measurement.
-- Points marked [agent]: the micro-macro/AFN note was not finished when this was written; compare with it.
 - 2D sweep counts for atoms are not tested; 1D only.
 - Whether noise-free sources allow fewer or longer coupled steps. This decides if any of this speeds up production runs.
 - Regime table: no pressure found for SPARC, WEST and EAST, nothing for ARC; DEMO from a search snippet. D-D collisions not worked out.
