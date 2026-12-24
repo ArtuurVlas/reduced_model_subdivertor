@@ -134,3 +134,21 @@ EIRENE alone with D2-D2 BGK collisions and open gates (case open_coll, 50 iterat
   The +2.7 % at gate 2 of the first three pairs was mostly noise.
 - Fixed: dvm.solve gave NaN for inflow above about 5000 K (exp(c^2) overflowed); its speed points now resolve cold and hot gas together.
 - EIRENE's spectra: the last bin is printed per eV of a width that is not printed; take it from the printed integral (coupling_spectrum.py). It held 1 % of the D2 and 30 % of the energy.
+
+## Real case: run10 in EIRENE itself, with and without neutral collisions (real_case_inputs.py, real_case_compare.py)
+Copy of run10 in scratch, plasma frozen, 6 x the particles, gates that only count. The copy gives run10's own pump hits back (1.02e23 against 1.01e23 per s). Change against no neutral collisions at all:
+| | D2-D2 off, the others on | all on |
+|---|---|---|
+| D2 hits on the pump | +16 +- 2 % | +31 +- 2 % |
+| pump hits per D2 made or coming down | +12 +- 2 % | +27 +- 2 % |
+| D2 down through gate 1 / 2 | +45 / +5 % | +66 / -2 % |
+| D hits below | -6 % | -9 % |
+
+- Neutral collisions matter in run10, and about half of it comes from collisions of D with D2 (and D with D), not from D2 with D2. A model with only D2-D2 collisions gets about 12 of the 31 %.
+- The D2 coming down has a mean energy that belongs to 8000-9500 K (energy / 2k).
+- The error bars come from the scatter between iterations; the plasma strata repeat their random numbers, so the true error is larger.
+- EIRENE uses BGK, which exaggerates the effect of hot D2 in cold gas (audit, section 5). So 31 % is EIRENE's answer, not that of real D2.
+
+## Closed loop with EIRENE's collisions above the gates (coupling_iterate.sh, five rounds)
+Settled after two rounds. Per D2 made or coming down: pumped 0.310-0.312, up 0.364 / 0.325 (EIRENE alone 0.3167 / 0.3665 / 0.3187); pumped 2.61e21 against 2.65e21 per s. Whether the 2 % is real is open:
+the +- 0.001 of EIRENE alone is the scatter between iterations with partly the same random numbers. Three independent pairs with 5 x the particles are running (coupling_repeats.sh).
