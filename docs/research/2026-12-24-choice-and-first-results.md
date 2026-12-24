@@ -32,6 +32,21 @@ No publication was found that combines characteristics and GMRES for BGK gas (cr
 Maps at Kn 10 and 2.5: density within 0.3-0.5 % rms, temperature 0.5 K, velocity about 2 m/s (rms velocity 112-116 m/s).
 Time 6-11 s on 2 cores, against about 25 core-hours for EIRENE (which solves a more general problem and was not tuned for speed).
 
-**Open:** the solver's effect is 7-8 % larger. A collision rate 7-8 % lower than EIRENE's formula (4.505e-16 m3/s) makes the pumped
-fraction, both gates and the density map agree at Kn 10 and 2.5. The rate formula, the 0.1 eV floor, the inflow, the partner density
-and the velocity sampling in EIRENE were checked and look the same; half-empty cells at the gates explain only 1 %. Cause unknown.
+Kn 1 (4 mm mesh): pumped +3865 against +3522 in EIRENE (0.3986 / 0.3956), 10 % larger.
+
+## Why the solver's effect is larger than EIRENE's
+At Kn 10 and 2.5, change of the pumped fraction x 1e-5 (scripts in reference_checks/):
+
+| | Kn 10 | Kn 2.5 |
+|---|---|---|
+| Solver, own 10 mm cells | 422 | 1764 |
+| Solver, rate, drift and temperature averaged over EIRENE's 15 mm triangles (cells_eirene.py) | 408 | 1701 |
+| EIRENE | 391 +- 6 | 1644 +- 7 |
+
+- **About half is EIRENE's grid**: it holds the rate, drift and temperature constant per triangle, but keeps the exact collision
+  positions. The solver on a conforming 15 mm mesh does not show this (421 at Kn 10), because its density is flat per cell too.
+  The mapping to EIRENE's triangles goes by cell centre, so this number is approximate.
+- **The other half (about 4 %) is not explained.**
+- Ruled out: the rate EIRENE uses (RESN / RESDEN in run.log agrees with the formula within about 1 %, usedrate.py), the velocity
+  after a collision (full Maxwellian with drift), the gate sources (300 K, no drift), noise in the averages.
+- A finer triangle grid in one EIRENE run (e.g. Kn 2.5) would test the grid explanation directly.
