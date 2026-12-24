@@ -4,7 +4,7 @@ import json
 import numpy as np
 import pytest
 
-from collisions.coupling import crossing_moments, exit_table, match, maxwellian_from_flux, read_surfaces, returned
+from collisions.coupling import crossing_moments, exit_table, match, maxwellian_from_flux, maxwellians_from_spectrum, read_surfaces, returned
 from radiosity.constants import K_B, M_D2
 from radiosity.gatesource import inflow_per_length
 from radiosity.geometry import box_geometry
@@ -43,3 +43,17 @@ def test_first_hits_times_table_is_the_view_factor_model(tmp_path):
     assert out["pump"] == pytest.approx(m["pumped_fraction"], abs=1e-10)
     for g, f in m["leaving_fraction"].items():
         assert out[g] == pytest.approx(f, abs=1e-10)
+
+
+def test_spectrum_keeps_flux_speed_and_energy():
+    edges = np.concatenate([[0], np.geomspace(1e-3, 10, 60)]) * 1.602176634e-19
+    x = lambda T: edges / (K_B * T)
+    gas = lambda flux, T: -np.diff((1 + x(T)) * np.exp(-x(T))) * flux           # at rest
+    spectrum = gas(3e22, 300.0) + gas(1e22, 3000.0)
+    rest = maxwellians_from_spectrum(edges, spectrum, N)
+    flux, _, E, _ = crossing_moments(rest, N)
+    assert flux == pytest.approx(4e22, rel=1e-3) and E == pytest.approx(2 * K_B * (0.75 * 300 + 0.25 * 3000), rel=0.01)
+    vn = 1.1 * crossing_moments(rest, N)[1]
+    moved = crossing_moments(maxwellians_from_spectrum(edges, spectrum, N, vn, 200.0), N)
+    assert moved[0] == pytest.approx(flux, rel=1e-6) and moved[1] == pytest.approx(vn, rel=1e-6)
+    assert moved[2] == pytest.approx(E, rel=1e-6) and moved[3] == pytest.approx(200.0, rel=1e-6)

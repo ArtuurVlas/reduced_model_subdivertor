@@ -9,7 +9,7 @@ With collisions: hand over at the gates (second half of this file).
 import json
 
 import numpy as np
-from scipy.optimize import brentq
+from scipy.optimize import brentq, nnls
 from scipy.special import erf
 
 from radiosity.constants import K_B, M_D2
@@ -98,6 +98,30 @@ def crossing_moments(maxwellians, normal):
         side = 0.5 * M_D2 * (V @ V - vn**2)
         tot += m["n"] * v * np.array([i1, v * i2, K_B * m["T"] * (i1 + i3) + side * i1, i1 * (V[1] * normal[0] - V[0] * normal[1])])
     return tot[0], *(tot[1:] / tot[0])
+
+
+def maxwellians_from_spectrum(edges, spectrum, normal, normal_speed=None, along=0.0, T=np.geomspace(200, 20000, 14)):
+    """Sum of Maxwellians for gas whose energy spectrum at the gate is known. edges (N+1,) [J], spectrum (N,): flux [1/(m^2 s)] per energy bin.
+    Gas at rest at temperature T crosses with the energy distribution x exp(-x), x = E / kT; the shares per T follow from non-negative least
+    squares, then all parts get the drift that gives the mean speed through (normal_speed) and along the gate [m/s]."""
+    spectrum = np.asarray(spectrum, float)
+    x = np.asarray(edges)[:, None] / (K_B * T)
+    share = nnls(np.concatenate([-np.diff((1 + x) * np.exp(-x), axis=0), np.ones((1, len(T)))]), np.append(spectrum, spectrum.sum()) / spectrum.sum())[0]
+    keep = share > 1e-3 * share.max()
+    share, T = share[keep] / share[keep].sum(), T[keep]
+    normal, side = np.asarray(normal, float), np.array([-normal[1], normal[0]])
+    E, scale, u = 2 * K_B * share @ T, 1.0, 0.0
+    for _ in range(50):                             # the drift carries energy too: cool all parts until the mean energy is that of the spectrum
+        v = np.sqrt(2 * K_B * T * scale / M_D2)
+        mean = lambda u: sum(a * w * _half(u / w)[1] / _half(u / w)[0] for a, w in zip(share, v)) - (normal_speed or 0)
+        u = 0.0 if normal_speed is None else brentq(mean, -2 * v.min(), 10 * v.max())
+        h = [_half(u / w) for w in v]
+        thermal = sum(a * K_B * t * scale * (1 + i[2] / i[0]) for a, t, i in zip(share, T, h))
+        new = scale * max(E - 0.5 * M_D2 * along**2, 0.05 * E) / thermal
+        if abs(new - scale) < 1e-10:
+            break
+        scale = new
+    return [{"n": a * spectrum.sum() / (w * i[0]), "T": t * scale, "V": np.array([*(u * normal + along * side), 0.0])} for a, t, w, i in zip(share, T, v, h)]
 
 
 def return_sources(result, pieces=1):

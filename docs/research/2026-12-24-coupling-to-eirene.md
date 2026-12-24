@@ -31,7 +31,19 @@ collisions/dvm.py do the whole sub-divertor (2-17 s), repeat. For a frozen gas b
 Incident flux and energy flux per energy bin, per species, and the angle of incidence (histogram of the cosine, or Legendre series). Not: emitted flux,
 nor the direction along the surface. So density, temperature and drift normal to the gate can be had from input settings alone.
 
+## Tests of the hand-over, without EIRENE (collisions/coupling.py)
+**First hits per EIRENE surface** (58 surfaces of 2-5 cm; first_hit_eirene_surfaces.py), five inflows: pumped fraction off by 0.0006-0.0019, returned
+fractions by at most 0.0027. The existing surfaces are fine enough.
+
+**Gas at the gates described by a few numbers** (gate_exchange.py). True inflow: cold and hot gas together, at rest or with drift. Largest error of the pumped fraction,
+Kn 2.5 and 0.5:
+| Handed over per gate | at rest | with drift |
+|---|---|---|
+| flux, speed through the gate, energy | 0.009 | 0.025 |
+| + speed along the gate | 0.009 | 0.008 |
+| + energy spectrum (as sum of Maxwellians) | 0.0014 | 0.006 |
+
 ## Next
 1. Test in EIRENE without collisions: absorbing sub-divertor walls -> table -> returned fluxes, against the finished nocoll runs. Needs a job (ask).
-2. How finely the walls have to be split.
-3. The same with collisions, joined at the gates.
+2. The same with collisions, joined at the gates. Number of rounds: exchange_rounds.py (stand-in for the plasma side).
+3. What EIRENE's input can report and accept at a gate: 2026-12-24-eirene-gate-interface.md (separate agent).
