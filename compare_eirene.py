@@ -23,8 +23,8 @@ from scripts.PythonPostProcessing.Plotting import *
 
 
 ### Case
-dir_run = dir_solps + "runs/JT60SA_narrow_Donly/shielded_subdivertor/"
-case_reduced = os.path.join(base, "results/2026-12-23_153508/case.toml")
+dir_run = dir_solps + "runs/JT60SA_narrow_Donly/shielded_subdivertor_drift/"
+case_reduced = os.path.join(base, "results/drift_benchmark/case.toml")
 outdir = os.path.dirname(case_reduced) + "/"            # figures next to the case
 segments = {"inner_wall": ("wall", [*range(39, 58)]),   # Eirene surfaces, counter-clockwise
             "pump":       ("pump", [*range(58, 66)]),
