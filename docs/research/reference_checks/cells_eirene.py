@@ -28,7 +28,7 @@ def run(n,ux,uy,T):
     m,arr,_=F(x[:K],x[K:]+nin); inf=(unit*nin*tr.length).sum(); o=z*arr*tr.length/inf; f=[float(o[lab==i].sum()) for i in("pump","gate1","gate2")]
     return f,m
 
-ks=("pumped","gate1","gate2"); f0f=[float(f0["fractions"][i]) for i in ks]; ref={10:[391,-180,-211],2.5:[1644,-910,-734],1:[3522,-2082,-1540]}[Kn]
+ks=("pumped","gate1","gate2"); f0f=[float(f0["fractions"][i]) for i in ks]; ref={10:[391,-180,-211],2.5:[1644,-910,-734],1:[3522,-2082,-1540],.5:[5330,-2920,-2410]}[Kn]
 print("Kn",Kn,"solver change x1e5",[round(1e5*(float(s["fractions"][i])-a)) for i,a in zip(ks,f0f)],"EIRENE",ref,flush=True)
 own=lambda x:x
 for name,P_ in (("own 10 mm cells",own),("EIRENE's cells",avg)):
@@ -36,7 +36,7 @@ for name,P_ in (("own 10 mm cells",own),("EIRENE's cells",avg)):
     if name=="own 10 mm cells": m=np.stack([s["n"]/n0]+[s["n"]/n0*s["u"][:,i]/v0 for i in(0,1)]+[s["n"]/n0*(s["T"]/300-1+2/3*(s["u"]**2).sum(1)/v0**2)],1)
     start=m if name!="own 10 mm cells" else None
     if start is not None: m=last
-    for it in range(2 if start is None else 9):
+    for it in range(2 if start is None else 14):
         a_=[P_(m[:,i]) for i in range(4)]; n_,ux,uy=a_[0],a_[1]/a_[0],a_[2]/a_[0]; T_=300*(1+a_[3]/a_[0]-2/3*(ux**2+uy**2))
         f,m=run(n_*n0,ux*v0,uy*v0,T_); F_.append(round(1e5*(f[0]-f0f[0])))
     last=m; print(name,"pumped per iteration",F_,"| change x1e5",[round(1e5*(x-y)) for x,y in zip(f,f0f)],"[%.0f s]"%(time.time()-T0),flush=True)

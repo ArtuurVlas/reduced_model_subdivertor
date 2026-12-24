@@ -145,9 +145,29 @@ With 300 K inflow without drift (15 mm, 24 directions) the pumped fraction chang
 
 BGK is good enough for the pumped flux here; use Shakhov for temperatures. EIRENE itself uses BGK, so compare with prandtl=1.
 
+## Walls at 812 K, inflow at 300 K (reference_checks/hot_walls.py)
+Pumped fraction, BGK unless noted, 15 mm, 24 directions, 12 speeds, 0.5-2 s on 2 cores. 7.5 mm, 48 directions and 20 speeds change it by at most 0.0004.
+| Kn | walls 300 K | walls 812 K, gates send back at 300 K | same, Shakhov | walls 812 K, gates send back at 812 K | same, Shakhov |
+|---|---|---|---|---|---|
+| no collisions | 0.3604 | 0.3604 | | 0.3604 | |
+| 2.5 | 0.3783 | 0.3281 | 0.3354 | 0.3442 | 0.3482 |
+| 0.5 | 0.4211 | 0.3164 | 0.3256 | 0.3481 | 0.3529 |
+
+Hot walls turn the effect of collisions around: the pump gets less instead of more. What the gates send back (T_reflect) and the
+collision model (BGK or Shakhov) then matter as well. Not checked against EIRENE.
+
+## EIRENE's cells at lower Kn (reference_checks/cells_extract.py, then cells_eirene.py)
+Change of the pumped fraction by collisions, x1e5. EIRENE at Kn 0.5 is provisional (137 iterations, still running): pumped 0.414, DG 0.421.
+| Kn | characteristics, 10 mm | same, rate and Maxwellian averaged over EIRENE's 15 mm cells | EIRENE |
+|---|---|---|---|
+| 2.5 | 1764 | 1700 | 1644 |
+| 1 | 3785 | 3589 | 3522 |
+| 0.5 | 5849 | (running) | 5330 |
+
+So at low Kn EIRENE's own cells are too coarse to be the reference: half of the gap at Kn 2.5 and three quarters at Kn 1.
+
 ## Next
-1. EIRENE at Kn 0.5 when it has run; then decide about Kn 0.1.
-2. One EIRENE run with hot, drifting inflow and collisions, to check the coupling case.
-3. Done: `python run_collisions.py case_jt60sa.toml [--save]` runs a case file with and without collisions. Open: walls that are not at 300 K.
+1. EIRENE at Kn 0.5 when it has finished. Kn 0.1 only with a finer EIRENE mesh: the mean free path is 4.5 mm there, the cells 15 mm.
+2. EIRENE runs with collisions and (a) hot walls, (b) hot, drifting inflow, to check the coupling case.
+3. Integral equation with hierarchical matrices: tried in a separate worktree (av/integral-equation).
 4. Momentum of a drift out of the plane (a third velocity moment); faster convergence at Kn 0.1 with hot inflow.
-5. The unexplained 4 % of the collision effect against EIRENE.
