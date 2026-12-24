@@ -198,6 +198,9 @@ Once the hot cases agree. Replace the sub-divertor in EIRENE by its gates:
 1. EIRENE runs the plasma side with gates that absorb everything; out: flux, temperature and drift of the D2 that reaches each gate.
 2. The reduced model takes that as inflow; out: the flux, temperature and drift that returns through each gate, and the pumped flux.
 3. The return is a Maxwellian source on each gate in EIRENE (as strata 8 and 9 in the present cases). Repeat until nothing changes.
+First test of step 3 (reference_checks/return_maxwellian.py, hot inflow, no collisions to Kn 0.5): next to one Maxwellian at rest with the same energy,
+the returning molecules have a mean normal speed 1-7 % lower and a sideways speed of 4-12 %. So a Maxwellian per gate is reasonable.
+Their flux is not even along gate 1 (0.7 to 1.95 times the mean at Kn 0.5; gate 2 0.8 to 1.4): split a gate into a few pieces.
 JET's SOLPS-DSMC coupling needed two rounds (scout-fusion.md). To find out: how good one Maxwellian per gate is for the returning
 molecules (dvm.py gives the full distribution), what EIRENE can print about the arriving ones, atoms and D+ at the gates.
 
