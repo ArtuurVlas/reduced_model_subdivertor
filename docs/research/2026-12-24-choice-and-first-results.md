@@ -125,9 +125,22 @@ left after a flight. The answer stays that of the kinetic solver. Unlike publish
 - Time 2-4 s per step down to Kn 0.25, 17 s at 0.1 (15 mm, one core, 24 directions).
 - **Not checked against EIRENE.** BGK conducts heat wrongly (Prandtl number 1 instead of 2/3), so temperatures are less certain than fluxes.
 
+## Shakhov model (DG solver, prandtl=2/3)
+Same viscosity as BGK, heat conduction right (Prandtl number 2/3). Check in dense gas (reference_checks/heat_conduction.py): heat flux over
+the BGK value 0.998 for BGK and 1.498 for Shakhov, expected 1 and 1.5.
+
+Same made-up hot inflow as above, 15 mm, 24 directions, 12 speeds:
+| Kn | pumped, BGK / Shakhov | mean pressure [Pa] | mean T [K] |
+|---|---|---|---|
+| 1 | 0.544 / 0.538 | 1.63 / 1.60 | 475 / 457 |
+| 0.5 | 0.577 / 0.575 | 3.42 / 3.37 | 528 / 501 |
+| 0.25 | 0.600 / 0.602 | 7.10 / 7.03 | 591 / 555 |
+
+BGK is good enough for the pumped flux here; use Shakhov for temperatures. EIRENE itself uses BGK, so compare with prandtl=1.
+
 ## Next
 1. EIRENE at Kn 0.5 when it has run; then decide about Kn 0.1.
 2. One EIRENE run with hot, drifting inflow and collisions, to check the coupling case.
-3. Shakhov model for the heat conduction.
-4. Connect to the case files and run script of the reduced model.
+3. Connect the DG solver to the case files and run script of the reduced model.
+4. Momentum of a drift out of the plane (a third velocity moment); faster convergence at Kn 0.1 with hot inflow.
 5. The unexplained 4 % of the collision effect against EIRENE.
