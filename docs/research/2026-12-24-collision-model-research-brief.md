@@ -90,10 +90,11 @@ Rules for the reports:
 
 ## 5. Facts about the case (measured or read in the code)
 - Reference cases: solps-iter/runs/JT60SA_narrow_Donly/shielded_kn*_coll (Kn 30 ... 0.1), D2, walls and gates 300 K, gate
-  absorbance 0.5, pump capture 0.3. **Kn 10 is valid since 2026-12-24** (shielded_kn10_coll_gates, job 63351148; to be renamed
-  shielded_kn10_coll by the user): T 298.5 K (298.0 K without collisions), energy per wall hit within 0.2 %, balance 1.0, only
-  D2 - D2 collisions. Pumped fraction 0.3639 against 0.3604 without collisions; out of gate 1 0.3414 (0.3431), out of gate 2
-  0.2947 (0.2965). The other Kn have the same inputs ready but have not run.
+  absorbance 0.5, pump capture 0.3. **Kn 10 is valid since 2026-12-24** (shielded_kn10_coll, job 63351148): T 298.5 K (298.0 K without collisions), energy per wall hit within 0.2 %, balance 1.0, only
+  D2 - D2 collisions. Fractions averaged over iterations 11-51 (reference_checks/iteration_scatter.py), scatter of one
+  iteration 0.0002-0.0003: pumped 0.3643 (0.3604 without collisions), gate 1 0.3413 (0.3431), gate 2 0.2944 (0.2965). The
+  difference is collisions, not noise: the first iteration, still without collision partners, gives 0.3601; flat from the third.
+  The other Kn have been submitted.
   Two earlier versions were wrong: hot divertor gas entering through cells cut by the gates (now strata 1-7 are off), and D2
   colliding with a cold virtual D atom gas (now removed from the physics file).
 - Kn is based on the 45 mm gap and the gate density; the sub-divertor is about 0.6 m across. At Kn 0.1 the mean free path
@@ -104,7 +105,8 @@ Rules for the reports:
   With the rate it really uses (0.1 eV) it is 9.2e-6. So to compare with EIRENE, use EIRENE's rate, not the real viscosity.
 - User's hypothesis, to check in papers: with diffuse walls, BGK (Prandtl 1) matched to viscosity is good enough. Check it
   also for incoming gas hotter than the walls and for walls at different temperatures.
-- Iteration change of the total collision-partner density at Kn 10 after 50 iterations: 0.26 % (about 3 % in the wrong version).
-  The noise per cell with collisions has not been measured separately yet.
+- The collision runs use 1e6 particles per gate per iteration, the runs without collisions 5e7. Expected noise per cell is then
+  about 0.2 % in density and 0.5 % in speed (scaled from the runs below, not measured). For smooth maps: restart from the
+  converged background with 50 times more particles and few iterations.
 - EIRENE noise without collisions: about 0.03 % rms in n, p and wall flux, 0.07 % in speed, at about 26 core-hours a run.
   Compare speed at equal accuracy.
