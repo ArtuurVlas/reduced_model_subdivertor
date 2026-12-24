@@ -74,4 +74,20 @@ Copy of shielded_kn2p5_nocoll; the original is only read, the Eirene module is u
   The even spread was expected to give 0.3619. `exit_table(..., hits=)` takes the expected spread; the inflow of every gate needs its own stratum for that.
 - **Returned gas** (stratum 6, SORIFL 2000 on gate 1): starts towards the plasma, nothing arrives below the gates. Of 8e20 D/s, 1.1e20 comes back to gate 1 as D atoms and 0.05e20 as D2 (in D/s).
 - Bug found by the reviewer and fixed: return_sources mixed up the energies when a gate is split into pieces (T of thousands of K). Earlier numbers used one piece and stand.
-- Still to do: the whole loop, both directions, until it no longer changes, against a run with open gates.
+
+## Closed loop without collisions (cases "open" and "loop", coupling_loop_compare.py)
+- Open gates, plasma on and frozen. EIRENE follows D everywhere and D2 above the gates; below, D2 is taken out at its first wall hit and the exit table takes over.
+- EIRENE is linear for a frozen plasma, so one run is enough: first hits from the plasma, and from one unit of D2 returned through each gate; a 2 x 2 system gives how much goes round. No iterations.
+- First pair of runs (4e5 particles per stratum): pumped D2 1.285e21 (coupled) against 1.289e21 molecules/s (EIRENE alone). Noise: repeats running.
+- By particles, far more D than D2 goes down through the gates here (1.4e22 against 1.6e20 per s): most D2 below the gates is made there by D at the walls.
+
+## Plan: closed loop with collisions
+1. The hand-over moves from the first wall hit to the gate and to the place where D2 is born, as molecules now collide on the way:
+   - gates let D through and absorb D2 (per species: TRANSP 1 for D, 0 for D2 with RECYCT 0; surface 74 already uses TRANSP) **[to be tested]**;
+   - D2 made by D at the walls = (arriving - leaving D) / 2 per surface, less what the pump takes of D: input `released` of dvm.solve;
+   - EIRENE still follows that D2 to its next hit. What reaches the gates that way is counted there together with the D2 from the plasma. Its amount is known from the
+     view factors (released x F to the gate), so it can be subtracted.
+2. dvm.solve(gates = D2 from the plasma, released = D2 from D) gives pumping and the returned gas; `return_sources` turns that into strata 8 and 9.
+3. Not linear any more in the gas below the gates, but EIRENE's part still is: keep EIRENE's response to one returned unit and iterate dvm only, 3-5 rounds of seconds.
+4. Reference: EIRENE with BGK collisions and open gates, iterated on the interactive session. Its mesh error (0.001-0.007 in the pumped fraction) has to be kept in mind.
+5. Missing in both: collisions of D with D2 (13-29 times longer mean free path or more, see the atoms note).
