@@ -71,7 +71,9 @@ The executable of the cases carries version `3.0.10a-8-g72b8771b`, the same as t
 
 - The same estimate on the nocoll case gives 1.58e22 against 1.44e22 D/s in fort.44: about 10 % too high in total, the split over the two gates is less good.
 - Fast atoms reflect and do not leave diffusely, so the exit table (view factors) does not hold for D itself.
-- **Way out [I, T]**: let EIRENE follow the atoms (D: RECYCT 1, RECYCF 1) and absorb only molecules (D2: RECYCT 0). D is re-emitted thermally as D2, which is absorbed at its next wall hit. The table then applies to that D2 list. Atoms must be able to leave again through the gate (open gate, or ILSIDE=-3).
+- **Way out [I, T]**: let EIRENE follow the atoms (D: RECYCT 1, RECYCF 1) and absorb only molecules (D2: RECYCT 0). D is re-emitted thermally as D2, which is absorbed at its next wall hit. The table then applies to that D2 list. Atoms must be able to pass the gate in both directions, so the gate must be open to D.
+  ILSIDE=-3 is not enough (reviewer, eirmod_addcol.F 127): D from the plasma side would hit the gate and never enter the sub-divertor.
+- **The D shares above are not representative**: run1-run10 use a fixed 10 % reflection (RINTEG = EINTEG = 0.1) instead of the TRIM table, see 2026-12-24-atoms-in-view-factors.md.
 
 ## 6. Smallest test (from a copy of `shielded_kn2p5_nocoll`)
 **(a) First hits on absorbing walls**
@@ -82,6 +84,9 @@ The executable of the cases carries version `3.0.10a-8-g72b8771b`, the same as t
 5. Read wldnm(8), wldnm(9); multiply with the exit table (`collisions/coupling.py`); compare with the finished nocoll run:
    - D2 absorbed on 58-65 [A]: 16.378, 18.512, 19.115, 19.230, 25.514, 24.991, 24.302, 22.984;
    - arriving D2 [molecules/s]: gate 104 1.701e21 (stratum 8), 3.313e20 (9); gate 105 3.312e20 (8), 1.425e21 (9).
+   - **Expect a pumped fraction of about 0.3619, not 0.3604**: lumping the hits per EIRENE surface shifts it by +0.0014 (gates -0.0005, -0.0009; first_hit_eirene_surfaces.py).
+   - Statistical noise with AMPTS 1 (1e6 histories per stratum): 0.0002-0.0005 (estimate of the reviewer).
+   - Leave surfaces 74 (transparent) and 103 alone.
    - Use the gate and pump absorption (0.5; 0.3) of that run in the table. Its pump rows also contain the little gas from strata 1-7.
 
 For real cases use the split by species instead of step 1 (names padded to 8 characters):

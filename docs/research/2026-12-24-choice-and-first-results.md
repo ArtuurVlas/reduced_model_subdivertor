@@ -86,7 +86,8 @@ Isothermal Navier-Stokes with BGK viscosity, slip, and the kinetic jump conditio
 
 ## Fourth: DG solver with fluid acceleration (collisions/synthetic.py, accelerate=True)
 The idea of GSIS / diffusion synthetic acceleration, but as a preconditioner for GMRES: linear Stokes + heat equations estimate the error that is
-left after a flight. The answer stays that of the kinetic solver. Unlike published GSIS, no kinetic stress or heat flux enters the fluid equations.
+left after a flight. The answer stays that of the kinetic solver. Unlike published GSIS, no kinetic stress or heat flux enters the fluid equations explicitly
+(for a linear problem the two are the same: they are hidden in the residual, see 2026-12-24-gsis-and-fluid-models.md section 1).
 - Linear test at 4 mean free paths per cell: 14-17 iterations, not converged after 250 without.
 - Kn 0.1 on 15 mm: 2-3 s from Kn 0.25, 5 s from a cold start; without acceleration 22 s and a particle balance of only 5e-4 (now 1e-9).
 - The stop criterion uses the estimated error, not the change per flight (which gave false convergence in dense gas).
@@ -221,6 +222,20 @@ model as well, so that part does not come from collisions.
 
 All eight EIRENE runs with collisions have a converged BGK background (separate check, note above). Corrections to earlier statements here: Kn 0.5 needs about 35
 iterations, not 10, and the error of the mean at Kn 2.5 and Kn 1 is 0.0001, not 0.00005. The differences with this solver are far larger than that.
+
+## EIRENE's cells in the nonlinear solver (reference_checks/cells_nonlinear.py)
+Rate, flow and temperature averaged over EIRENE's own triangles, molecules still restart where they collided. Pumped fraction, differences x1e-5:
+| Case | solver | in EIRENE's cells | EIRENE | solver - EIRENE | in cells - EIRENE |
+|---|---|---|---|---|---|
+| Kn 2.5 | 0.37819 | 0.37731 | 0.3769 +- 0.0001 | 129 | 41 |
+| Kn 1 | 0.39902 | 0.39605 | 0.3957 +- 0.0001 | 332 | 35 |
+| Kn 0.5 | 0.42110 | 0.41377 | 0.41366 +- 0.00004 | 744 | 11 |
+| 2.5 hot walls | 0.34412 | 0.34384 | 0.34393 +- 0.00005 | 19 | -9 |
+| 2.5 hot gas | 0.49485 | 0.49202 | 0.4904 +- 0.0002 | 445 | 162 |
+
+Mesh 6 mm for Kn 2.5 and hot gas, 10 mm for the others; for those two 6 and 10 mm give the same within 0.0002. So the gap that grows towards low Kn is EIRENE's cell size, not the solver. This
+replaces the linearised estimate (1/2, 3/4, 90 % of the gap). Left over: 0.0004 at Kn 2.5 and 1, and 0.0016 with hot gas, not explained. EIRENE's higher rate above
+1160 K is not the cause: the hottest cell is 881 K.
 
 ## Next
 1. Done: EIRENE at Kn 0.5. Kn 0.1 only with a finer EIRENE mesh: the mean free path is 4.5 mm there, the cells 15 mm.
