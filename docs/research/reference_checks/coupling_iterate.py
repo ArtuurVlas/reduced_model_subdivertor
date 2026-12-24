@@ -1,0 +1,44 @@
+"""EIRENE with its collisions above the gates <-> collisions/dvm.py below them, repeated until the exchange stops changing.
+EIRENE (case "loop_coll", FLIP=1): walls below the gates absorb D2 at its first hit. Taken from it: D2 made by D at every wall below (wldrm), D2 coming
+down through the gates with its energy spectrum (wldnm, ewldm, run.log: coupling_spectrum.py), D2 it already sends up itself (-wldrm of the gates). The model turns the first two into all
+that goes up; the difference goes back as strata 8, 9 with its strength and temperature. Gas at rest at T crosses with mean energy 2 kT.
+  python3 coupling_iterate.py eirene <case> <iterations to leave out>   (matplotlib/3.10.9-gfbf-2026.1 SciPy-bundle/2026.05-gfbf-2026.1)
+  python3 coupling_iterate.py model <case>                              (modules of the solver); writes <case>/return.txt for the next round
+Whole loop: coupling_iterate.sh"""
+import glob, json, os, sys
+import numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); step, case = sys.argv[1], os.path.abspath(sys.argv[2])
+walls = np.array([*range(39, 74), *range(75, 82), *range(89, 103)]); gates = np.array([104, 105]); KT = 2 / 11604.518        # eV per K of 2 kT
+if step == "eirene":
+    first = int(sys.argv[3]); os.chdir(HERE); sys.argv = sys.argv[:1]
+    exec(open("noise.py").read().split('K=["30"')[0])
+    t = []
+    for f in sorted(glob.glob(case + "/snap/fort.44.*"))[first:]:
+        e = {k.replace(" ", ""): np.asarray(v, float) for k, v in read_eirene_data_fields(f).items() if k.startswith(("wld", "ewld"))}
+        q = lambda n, i: sum(e[f"{n}({s})"][i - 1] for s in range(1, 10))
+        t.append(np.concatenate([q("wldrm", walls), q("wldnm", gates), sum(e[f"wldnm({s})"][gates - 1] * e[f"ewldm({s})"][gates - 1] for s in range(1, 10)), -q("wldrm", gates),
+                                 [e[f"wldnm({s})"][g - 1] for s in (8, 9) for g in gates]]))
+    m, n = np.mean(t, 0), len(walls); a, b, c, d = m[:n], m[n:n + 2], m[n + 2:n + 4], m[n + 4:n + 6]
+    json.dump(dict(made=a.tolist(), down=b.tolist(), T=(c / b / KT).tolist(), own=d.tolist(), energy=(c / b).tolist(), skip=-len(t), files=len(t)), open(case + "/exchange.json", "w"))
+    print("EIRENE (%d iterations): D2 made below %.4g; down %s at %s K; straight up %s; down again of what was returned (strata 8, 9 x gates) %s" % (len(t), a.sum(), b.round(-17), (c / b / KT).round(), d.round(-17), m[n + 6:].round(-17)))
+    sys.exit()
+W = os.path.abspath(HERE + "/../../.."); sys.path[:0] = [W, HERE]
+from collisions import dvm
+from coupling_spectrum import inflow
+from collisions.coupling import match, read_surfaces
+from radiosity.geometry import load_geometry
+d = json.load(open(case + "/exchange.json"))
+S = read_surfaces("/data/leuven/380/vsc38070/solps-iter/runs/JT60SA_narrow_Donly/shielded_kn2p5_nocoll/eirene_add_surfaces.input.json"); geo = load_geometry(W + "/geometries/jt60sa_subdivertor.toml")
+def released(p):
+    q = match(p, S); out = np.zeros(len(q))
+    for i, r in zip(walls, d["made"]): out[q == i] = max(r, 0) / p["length"][q == i].sum()
+    return out
+edge = [S[i][1] - S[i][0] for i in gates]; down = [np.array([v[1], -v[0]]) / np.hypot(*v) for v in edge]; down = [n if n[1] < 0 else -n for n in down]        # normal towards the sub-divertor
+parts, info = inflow(case + "/run.log", d["skip"], d["down"], d["energy"], [np.hypot(*v) for v in edge], down, own=d["own"]); gas = dict(zip(("gate1", "gate2"), parts))
+print("D2 coming down: hot share %s, energy share of it %s, T of the cold part %s K" % (*info.T[:2].round(3), info[:, 2].round()))
+s = dvm.solve(geo, .015, gas, rate=dvm.RATE_EIRENE, D=48, S=20, accelerate=True, released=released, tol=1e-6, T_max=40000.)
+f = np.array(list(s["fractions"].values())); total = sum(d["made"]) + sum(d["down"]); up = f[1:] * total; own = np.array(d["own"])
+E = np.array([float((g["flux"] * g["energy"]).sum() / g["flux"].sum() / 1.602177e-19) for g in s["gates"].values()])
+new = up - own; Tnew = (E * up - 300 * KT * own) / new / KT; assert (new > 0).all() and np.isfinite(Tnew).all()
+open(case + "/return.txt", "w").write("%.5e,%.5e,%.1f,%.1f" % (*new, *Tnew))
+print("model: per D2 made or coming down: pumped %.4f, up %.4f %.4f; pumped %.4g /s; energy going up %s eV; returned %s at %s K" % (*f, f[0] * total, E.round(4), new.round(-17), Tnew.round()))

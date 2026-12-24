@@ -6,7 +6,10 @@ Closed loop, open gates (they only count) and all plasma strata on:
   "loop"   sub-divertor walls and pump absorb D2 at its first hit, D atoms reflect and recombine as usual; strata 8, 9 = 1 unit of D2 returned through gates 1, 2
   "gate"   for a model with collisions: as "loop", but the gates take out D2 (from both sides) and let D through
   "open_coll"   as "open" with BGK collisions, iterated [iterations] times: reference for the model with collisions. Time step 1e-12 s: plasma frozen
-Usage: coupling_test_inputs.py <new folder> <particles per stratum> [open|loop|gate|open_coll] [iterations]; run it with coupling_test_run.csh. The original case is only read."""
+  "loop_coll"   as "loop" with BGK collisions, [iterations] times: one round of coupling_iterate.py. The gas returned through the gates now has its real
+           strength and temperature: env RETURN="molecules/s gate 1,gate 2,T1,T2"
+env FLIP=1: gates turned round, so wldnm with its energy ewldm counts what comes down and -wldrm what goes up.
+Usage: coupling_test_inputs.py <new folder> <particles per stratum> [open|loop|gate|open_coll|loop_coll] [iterations]; run it with coupling_test_run.csh. The original case is only read."""
 import json, os, shutil, sys, copy
 from pathlib import Path
 R = Path("/data/leuven/380/vsc38070/solps-iter/runs/JT60SA_narrow_Donly"); src = R / "shielded_kn2p5_nocoll"
@@ -41,14 +44,17 @@ if mode == "first":
     particles = {6: npts, 7: 0, 8: npts, 9: npts, "targets": 0}
 else:
     particles = {6: npts, 7: npts, 8: 0, 9: 0, "targets": npts}
-if mode in ("loop", "gate"):
+flip = bool(os.environ.get("FLIP"))
+if mode in ("loop", "gate", "loop_coll"):
     zero = lambda v: {"VARIABLE": v.ljust(8), "SPECIES": "D2".ljust(8), "VALUE": 0.0}
     hit["CHANGES"] = [zero("RECYCT"), zero("RECYCF")]
     pump = copy.deepcopy(model("SURFMOD_4_TUNGSTEN_PUMP_SMTRANS_812K")); pump["NAME"] = "SURFMOD_8_PUMP_FIRSTHIT"; changed = 0
     for c in pump["CHANGES"]:
         if c["SPECIES"].strip() == "D2" and c["VARIABLE"].strip() == "RECYCT": c["VALUE"] = 0.0; changed += 1
     assert changed == 1; mods.extend([hit, pump]); use = {"SURFMOD_2_TUNGSTEN_812K": hit["NAME"], "SURFMOD_4_TUNGSTEN_PUMP_SMTRANS_812K": pump["NAME"]}
-    for k in (8, 9): st[k]["SUBSTRATA"][0]["SORIFL"] = 2000.0; particles[k] = npts
+    for k in (8, 9):        # towards the plasma: against the normal of the gate, so as in the original case when the gate is turned round
+        particles[k] = npts
+        if not flip: st[k]["SUBSTRATA"][0]["SORIFL"] = 2000.0
 if mode == "gate":
     for n in ("SURFMOD_5_GATE1", "SURFMOD_6_GATE2"):
         model(n)["RECYCT"] = 0.0
@@ -63,12 +69,16 @@ if mode != "first":
     coll = "eirene_physics_model_collisions.input.json"; ph = json.loads((R / "shielded_kn2p5_coll" / coll).read_text()); spec = ph["PHYSICS_MODEL"]["SPECIES_SPEC"]; k = 0
     d, m2 = spec["ATOMS"]["SPECIES"][0], spec["MOLECULES"]["SPECIES"][0]
     assert d["REACTIONS"].pop(0)["IBGKA"] == 111 and m2["REACTIONS"][0]["IBGKM"] == 112; d["NRCA"] -= 1         # D-D collisions out: not in the model either
-    if mode != "open_coll": m2["REACTIONS"][0]["FREACM"] = 1e-12
+    if mode not in ("open_coll", "loop_coll"): m2["REACTIONS"][0]["FREACM"] = 1e-12
     for f in (new, work): (f / coll).write_text(json.dumps(ph, indent=2))
     for m in find(e, "INCLUDE"):
         if m["INCLUDE"] == "eirene_physics_model_nocollisions.input.json": m["INCLUDE"] = coll; k += 1
     assert k == 1
-if mode == "open_coll":
+if mode == "loop_coll":
+    back = [float(x) for x in os.environ["RETURN"].split(",")]; f = new / "b2.neutrals.parameters"; t = f.read_text(); old = "3.5815E+21,   2.3414E+21"; assert t.count(old) == 1
+    f.write_text(t.replace(old, "%.4E,   %.4E" % (2 * back[0], 2 * back[1])))        # atoms/s
+    for k, T in zip((8, 9), back[2:]): st[k]["SORENI"] = T / 11604.518
+if mode in ("open_coll", "loop_coll"):
     for m in find(e, "NSPCPR"): m["NSPCPR"] = 0
     t = (new / "b2mn.dat").read_text().split("\n"); k = 0
     for i, l in enumerate(t):
@@ -76,14 +86,19 @@ if mode == "open_coll":
             if l.lstrip().startswith(key): t[i] = f"{key}\t'{v}'"; k += 1
     assert k == 2, k
     (new / "b2mn.dat").write_text("\n".join(t))
+if flip:        # energy spectrum of the D2 at the gates, printed in run.log every iteration: what comes down counts positive, what goes up negative (escape.F 402)
+    for m in find(e, "SPECTRA"):
+        zero = {k: 0 if isinstance(v, int) else 0.0 for k, v in m["SPECTRA"][0].items()}
+        m["SPECTRA"] = [{**zero, "ISPSRF": g, "IPTYP": 2, "IPSPZ": 1, "ISPTYP": k, "NSPS": -70, "SPCMN": 1e-3, "SPCMX": 1e4} for g in (104, 105) for k in (1, 2)]; m["NADSPC"] = 4
+    for m in find(e, "NSPCPR"): m["NSPCPR"] = 1
 # EIRENE gives the plasma strata fixed seeds (ITARG * 1001, eirmod_infcop.F). REPEAT=1, 2, ...: ERMIN 0.3 % higher per step, so the histories run apart
 for m in find(e, "ERMIN"): m["ERMIN"] *= 1 + 3e-3 * int(os.environ.get("REPEAT", 0)); ermin = m["ERMIN"]
 (new / "eirene.input.json").write_text(json.dumps(e, indent=2))
 a = json.loads((src / "eirene_add_surfaces.input.json").read_text()); n = 0
 for s in a["ADDITIONAL_SURFACES"]["SURFACES"]:
     if 39 <= s["ILIM"] <= 73 or 75 <= s["ILIM"] <= 81 or 89 <= s["ILIM"] <= 102: s["SURFMOD"] = use.get(s["SURFMOD"].strip(), s["SURFMOD"]); n += 1
-    if s["ILIM"] in (104, 105) and mode in ("open", "loop", "open_coll"): s["ILIIN"] = -2         # open, counts both directions
-    if s["ILIM"] in (104, 105) and os.environ.get("FLIP"): s["P1"], s["P2"] = s["P2"], s["P1"]         # wldnm and its energy ewldm then count what comes down
+    if s["ILIM"] in (104, 105) and mode in ("open", "loop", "open_coll", "loop_coll"): s["ILIIN"] = -2         # open, counts both directions
+    if s["ILIM"] in (104, 105) and flip: s["P1"][:2], s["P2"][:2] = s["P2"][:2], s["P1"][:2]         # wldnm and its energy ewldm then count what comes down; z stays, else the gate is never hit
 assert n == 56, n
 (new / "eirene_add_surfaces.input.json").write_text(json.dumps(a, indent=2)); (new / "fort.1").symlink_to("eirene.input.json")
 for f in ("b2mn.dat", "b2fstati", "b2faveri", "user_data.input", "fort.33", "fort.34", "fort.35", *(p.name for p in new.glob("eirene*.json"))): shutil.copy(new / f, work)

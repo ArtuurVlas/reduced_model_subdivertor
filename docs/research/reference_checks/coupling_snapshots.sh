@@ -6,3 +6,4 @@ while kill -0 "$2" 2>/dev/null; do
   if [ "$t" != "$last" ] && [ "$(( $(date +%s) - t ))" -ge 2 ]; then n=$((n+1)); cp "$f" "$1/snap/fort.44.$(printf %03d $n)"; last=$t; fi
   sleep 1
 done
+t=$(stat -c %Y "$f" 2>/dev/null || echo 0); [ "$t" != "$last" ] && [ "$t" != 0 ] && cp "$f" "$1/snap/fort.44.$(printf %03d $((n+1)))"; true        # the last iteration

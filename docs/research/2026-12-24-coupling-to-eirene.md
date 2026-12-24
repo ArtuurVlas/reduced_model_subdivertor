@@ -72,7 +72,7 @@ Copy of shielded_kn2p5_nocoll; the original is only read, the Eirene module is u
   | the same, spread within a surface from the view factor model | 0.36055 | 0.34284 | 0.29661 |
 
   The even spread was expected to give 0.3619. `exit_table(..., hits=)` takes the expected spread; the inflow of every gate needs its own stratum for that.
-- **Returned gas** (stratum 6, SORIFL 2000 on gate 1): starts towards the plasma, nothing arrives below the gates. Of 8e20 D/s, 1.1e20 comes back to gate 1 as D atoms and 0.05e20 as D2 (in D/s).
+- **Returned gas** (stratum 6, SORIFL 2000 on gate 1): starts towards the plasma, nothing arrives below the gates. Of 8e20 D/s, 1.1e20 comes back to gate 1 as D atoms and 0.05e20 as D2 (in D/s). (Done with the wrong plasma side, see Corrections.)
 - Bug found by the reviewer and fixed: return_sources mixed up the energies when a gate is split into pieces (T of thousands of K). Earlier numbers used one piece and stand.
 
 ## Closed loop without collisions (cases "open" and "loop", coupling_loop_compare.py)
@@ -96,7 +96,7 @@ Copy of shielded_kn2p5_nocoll; the original is only read, the Eirene module is u
 - **Too dense by about 14.** The shielded cases are a 1 m straight slice (NLTRZ, ZAA 100 cm); the production runs are the full torus (NLTRA, ZAA 360). The closed-loop test puts the plasma
   sources of the whole torus into the 1 m slice. Both sides do the same, so EIRENE alone against coupled stays a fair test, but Kn 2.4 there is not a real density.
 - **Wrong plasma side in the first closed-loop runs.** The file eirene_physics_model_nocollisions has no BGK reaction; EIRENE then keeps one ion temperature for all 5 background species
-  (NPLSTI = 1) and D+ is spoiled: about half the D hits. Again the same on both sides. Now the D2-D2 reaction stays in, with rate 1e-12 for "no collisions". The shielded results do not depend on it.
+  (NPLSTI = 1) and the plasma side changes: about half the D hits (that the empty species spoil D+ is a guess, cause not traced). Again the same on both sides. Now the D2-D2 reaction stays in, with rate 1e-12 for "no collisions". The shielded results do not depend on it.
 - **Repeats need another seed:** EIRENE gives the plasma strata fixed seeds. REPEAT=1, 2, ... shifts ERMIN by 0.3 % so that the histories run apart.
 - Hits within a surface now spread as the D2 from the walls flies: pumped D2 +0.08 % against EIRENE (first pair, wrong plasma side) instead of -0.29 %.
 
@@ -111,7 +111,9 @@ Gas below the gates, from fort.46; walls 812 K, pump 5 % (surface 103). Collisio
 | run10 | 3.9e19 | 2.3 | 0.13 | +1.9 % | +1.0 / -1.5 % |
 
 Check: hits on the pump without collisions agree with EIRENE within 8 %. Estimate only: the D2 coming down is spread evenly over both gates at 900 K, and these runs have the fixed 10 % reflection.
-So D2-D2 collisions change little up to run10; a denser case is needed before they matter much.
+**Withdrawn (22:00): "collisions change at most 2 %".** The assumed 900 K is wrong and decides the answer (reviewer, run10: -10 % at 300 K, +15 % at 3000 K). In a copy of run10 with counting
+gates the D2 coming down has a mean energy of 2kT with T about 7000 and 9600 K (gates 1, 2). EIRENE itself with and without collisions on run10: see "Real case" below.
+Kn here is for 300 K gas; at the 900-1060 K of these runs the mean free path is 1.7-1.9 times longer (run10: Kn about 4).
 
 ## With collisions, against EIRENE itself (right plasma side, still about 14x too dense)
 EIRENE alone with D2-D2 BGK collisions and open gates (case open_coll, 50 iterations, 10 left out, 14 minutes on 5 cores), per D2 molecule made or coming down below the gates:
@@ -123,9 +125,12 @@ EIRENE alone with D2-D2 BGK collisions and open gates (case open_coll, 50 iterat
 | the same at 1000 K / 5000 K | 0.3007 / 0.3222 | 0.3762 / 0.3607 | 0.3231 / 0.3170 |
 | the same at 2900 K with Shakhov instead of BGK | 0.3044 | 0.3720 | 0.3236 |
 
-- Below the gates the solver agrees (coupling_below_gates.py). The temperature of the D2 coming down matters; 2900 K was measured in the run with the wrong plasma side: being redone with flipped gates.
-- The whole loop does not agree yet: 0.3048 pumped. EIRENE's part of it had no collisions above the gates, while in EIRENE alone twice as much D2 falls back through gate 1 (5.0e20 against 2.3e20 per s).
-  So EIRENE needs its collisions above the gates, iterated together with the exchange.
-- BGK against Shakhov: a factor 3 in the effect of collisions when hot D2 meets cold gas. Agreement with EIRENE is then not agreement with real D2.
-- Without collisions, three independent pairs: pumped D2 -1.4 +- 1.5 %, up gate 1 -0.7 %, up gate 2 +2.7 +- 0.5 % (coupled minus EIRENE alone). Gate 2 stands out; two pairs with 4x the particles are running.
-- Bug: dvm.solve gives NaN for inflow above about 5000-7000 K (exp(c^2) overflows). To be fixed.
+- **Withdrawn: "below the gates the solver agrees at 2900 K".** The measured D2 coming down has a mean of 3.9 / 3.3 eV: about 80 % cold gas and 20 % hot molecules with a mean of 13 eV, up to a few
+  hundred eV. 2900 K matched by accident. With the measured spectrum: pumped 0.317, up 0.359 / 0.324 (EIRENE 0.3167 / 0.3665 / 0.3187), but 0.314-0.322 depending on where cold and hot are split, as
+  seven times more gas goes up through the same surface. The closed loop has no such choice.
+- EIRENE needs its collisions above the gates too (twice as much D2 falls back through gate 1): coupling_iterate.py.
+- BGK against Shakhov: a factor 3 in the effect of collisions when hot D2 meets cold gas (at 2900 K; to be redone with the spectrum). Agreement with EIRENE is then not agreement with real D2.
+- Without collisions, two pairs with 4e5 particles: pumped -0.04 +- 0.65 %, up gate 1 +0.0 +- 1.2 %, gate 2 +0.2 +- 0.5 % (coupled minus EIRENE alone). All five pairs: -0.8 +- 0.9, -0.4 +- 0.4, +1.7 +- 0.7 %.
+  The +2.7 % at gate 2 of the first three pairs was mostly noise.
+- Fixed: dvm.solve gave NaN for inflow above about 5000 K (exp(c^2) overflowed); its speed points now resolve cold and hot gas together.
+- EIRENE's spectra: the last bin is printed per eV of a width that is not printed; take it from the printed integral (coupling_spectrum.py). It held 1 % of the D2 and 30 % of the energy.
