@@ -205,9 +205,22 @@ Their flux is not even along gate 1 (0.7 to 1.95 times the mean at Kn 0.5; gate 
 JET's SOLPS-DSMC coupling needed two rounds (scout-fusion.md). To find out: how good one Maxwellian per gate is for the returning
 molecules (dvm.py gives the full distribution), what EIRENE can print about the arriving ones, atoms and D+ at the gates.
 
+## The two EIRENE runs against the predictions (compare_hot_cases.py)
+Both 51 iterations, mean after the first 15; error of the mean 0.00005 (hotwall) and 0.00012 (hotgas), not corrected for correlation between iterations.
+| Case | | pumped | gate 1 | gate 2 | mean n [m^-3] | mean T [K] |
+|---|---|---|---|---|---|---|
+| hotwall | EIRENE | 0.3439 | 0.3550 | 0.3011 | 2.030e19 | 755 |
+| | predicted (BGK) | 0.3441 | 0.3549 | 0.3010 | 2.055e19 | 750 |
+| hotgas | EIRENE | 0.4908 | 0.2718 | 0.2374 | 1.072e20 | 406 |
+| | predicted (BGK) | 0.4949 | 0.2698 | 0.2353 | 1.077e20 | 410 |
+
+EIRENE confirms that collisions lower the pumped fraction with hot walls (0.3605 to 0.3439) and raise it strongly with hot inflow (first iteration, without
+collisions, 0.3747, to 0.4908). Predicted change: -0.0165 against -0.0166, and +0.120 against +0.116 (3 % too large). The density without collisions is 0.9 % higher in the
+model as well, so that part does not come from collisions.
+
 ## Next
 1. Done: EIRENE at Kn 0.5. Kn 0.1 only with a finer EIRENE mesh: the mean free path is 4.5 mm there, the cells 15 mm.
-2. Compare the two EIRENE runs above with the predictions.
+2. Done: the two hot EIRENE runs agree with the predictions.
 3. Integral equation: tried (branch av/integral-equation, note 2026-12-24-integral-equation.md there). Several times slower than DG at the same accuracy, and off below Kn 1. Stopped, unless the review finds otherwise.
 4. Coupling idea above: test the single-Maxwellian return, look up EIRENE's output at a surface.
 5. Momentum of a drift out of the plane (a third velocity moment).
