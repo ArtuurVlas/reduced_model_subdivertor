@@ -208,6 +208,6 @@ molecules (dvm.py gives the full distribution), what EIRENE can print about the 
 ## Next
 1. Done: EIRENE at Kn 0.5. Kn 0.1 only with a finer EIRENE mesh: the mean free path is 4.5 mm there, the cells 15 mm.
 2. Compare the two EIRENE runs above with the predictions.
-3. Integral equation with hierarchical matrices: tried in a separate worktree (av/integral-equation).
+3. Integral equation: tried (branch av/integral-equation, note 2026-12-24-integral-equation.md there). Several times slower than DG at the same accuracy, and off below Kn 1. Stopped, unless the review finds otherwise.
 4. Coupling idea above: test the single-Maxwellian return, look up EIRENE's output at a surface.
 5. Momentum of a drift out of the plane (a third velocity moment).

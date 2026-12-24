@@ -18,6 +18,7 @@ Panel lengths and segment lengths are the ones the tracks see, so that particles
 Scaled units inside: density n0, speed v0 = sqrt(2 k T0 / m), length m.
 """
 import ctypes
+import functools
 import hashlib
 import os
 import subprocess
@@ -57,6 +58,7 @@ def _p(a):
     return a.ctypes.data_as(ctypes.c_void_p) if a is not None else None
 
 
+@functools.lru_cache(maxsize=None)               # takes half a second
 def speed_quadrature(S):
     """Gauss points c and weights q for int_0^inf c exp(-c^2) F(c) dc (discretised Stieltjes)."""
     x, w = np.polynomial.legendre.leggauss(2000)
@@ -68,7 +70,9 @@ def speed_quadrature(S):
         a[k], b[k] = np.sum(w * x * p1 * p1) / n1, n1 / n0
         p0, p1, n0 = p1, (x - a[k]) * p1 - (b[k] if k else 0.0) * p0, n1
     lam, V = np.linalg.eigh(np.diag(a) + np.diag(np.sqrt(b[1:]), 1) + np.diag(np.sqrt(b[1:]), -1))
-    return lam, b[0] * V[0] ** 2
+    q = b[0] * V[0] ** 2
+    lam.flags.writeable = q.flags.writeable = False     # shared between callers
+    return lam, q
 
 
 class Tracks:
