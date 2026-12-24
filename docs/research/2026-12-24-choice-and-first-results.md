@@ -136,11 +136,18 @@ Same made-up hot inflow as above, 15 mm, 24 directions, 12 speeds:
 | 0.5 | 0.577 / 0.575 | 3.42 / 3.37 | 528 / 501 |
 | 0.25 | 0.600 / 0.602 | 7.10 / 7.03 | 591 / 555 |
 
+With 300 K inflow without drift (15 mm, 24 directions) the pumped fraction changes less:
+| Kn | BGK | Shakhov |
+|---|---|---|
+| 2.5 | 0.37832 | 0.37993 |
+| 1 | 0.39905 | 0.40028 |
+| 0.5 | 0.42111 | 0.42174 |
+
 BGK is good enough for the pumped flux here; use Shakhov for temperatures. EIRENE itself uses BGK, so compare with prandtl=1.
 
 ## Next
 1. EIRENE at Kn 0.5 when it has run; then decide about Kn 0.1.
 2. One EIRENE run with hot, drifting inflow and collisions, to check the coupling case.
-3. Connect the DG solver to the case files and run script of the reduced model.
+3. Done: `python run_collisions.py case_jt60sa.toml [--save]` runs a case file with and without collisions. Open: walls that are not at 300 K.
 4. Momentum of a drift out of the plane (a third velocity moment); faster convergence at Kn 0.1 with hot inflow.
 5. The unexplained 4 % of the collision effect against EIRENE.
