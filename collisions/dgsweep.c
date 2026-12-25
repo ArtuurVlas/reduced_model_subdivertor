@@ -26,7 +26,7 @@ int order(long K, long ND, const double *xy, const int *tri, const int *nb, cons
    arr, arrE (B): arriving particle and energy flux per length. w: weight of a direction. */
 void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri, const int *nb, const int *ord,
               const double *ex, const double *ey, double w, const double *c, const double *q, const double *sig,
-              const double *src, const double *em, const double *shape, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE, double ref, const double *mix, const double *other, const double *stress, double *stressout)
+              const double *src, const double *em, const double *shape, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE, double ref, const double *mix, const double *other, const double *stress, double *stressout, const double *gain)
 {
     double *tot = calloc(27 * K, sizeof(double));
     memset(mom, 0, 18 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double));
@@ -85,9 +85,9 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
                     for (long s = 0; s < S; s++) { Mg[i][s] = x[0] + y * c[s] + (c[s] * c[s] - 1) * x[3]; Mh[i][s] = .5 * (x[0] + y * c[s] + c[s] * c[s] * x[3]); }
                 }
             }
-            if (mix && mix[t] > 0) {        /* a share mix of the collisions is with another gas and ends in the Maxwellian with the velocity and temperature in other, same density */
-                double ux = other[3 * t], uy = other[3 * t + 1], T = other[3 * t + 2], bb = 1 / T, y = ex[d] * ux + ey[d] * uy, pre = mix[t] * bb, uu = bb * (ux * ux + uy * uy);
-                for (int i = 0; i < 3; i++) { double n0 = src[18 * t + 6 * i] * pre;
+            if (mix && (gain || mix[t] > 0)) {        /* a share mix of the collisions is with another gas and ends in the Maxwellian with the velocity and temperature in other, same density; with gain: of density gain (per cell) */
+                double ux = other[3 * t], uy = other[3 * t + 1], T = other[3 * t + 2], bb = 1 / T, y = ex[d] * ux + ey[d] * uy, pre = (gain ? gain[t] : mix[t]) * bb, uu = bb * (ux * ux + uy * uy);
+                for (int i = 0; i < 3; i++) { double n0 = (gain ? 1 : src[18 * t + 6 * i]) * pre;
 #pragma omp simd
                     for (long s = 0; s < S; s++) { double M = n0 * exp((ref - bb) * c[s] * c[s] + 2 * bb * y * c[s] - uu); Mg[i][s] = (1 - mix[t]) * Mg[i][s] + M; Mh[i][s] = (1 - mix[t]) * Mh[i][s] + .5 * T * M; } }
             }

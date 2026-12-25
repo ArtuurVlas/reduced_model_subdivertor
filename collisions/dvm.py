@@ -63,14 +63,14 @@ class Mesh:
         if self.lib.order(_L(self.K), _L(2 * D), _p(xy), _p(tri), _p(self.nb), _p(self.ex), _p(self.ey), _p(self.order)):
             raise RuntimeError("no sweep order for a direction")
 
-    def sweep(self, src, em, shape, sig, c, q, full=False, gin=None, gout=None, pr=1.0, ref=1.0, mix=None, other=None, stress=None, stressout=None):
+    def sweep(self, src, em, shape, sig, c, q, full=False, gin=None, gout=None, pr=1.0, ref=1.0, mix=None, other=None, stress=None, stressout=None, gain=None):
         mom, arr, arrE = np.empty((self.K, 3, 6)), np.empty(self.B), np.empty(self.B)
         src, em = np.ascontiguousarray(src, float), np.ascontiguousarray(em, float)
         self.lib.dg_sweep(_L(self.K), _L(self.B), _L(self.ND), _L(len(c)), _p(self.xy), _p(self.tri), _p(self.nb), _p(self.order),
                           _p(self.ex), _p(self.ey), ctypes.c_double(self.w), _p(c), _p(q), _p(sig), _p(src), _p(em), _p(shape), _L(int(full)), ctypes.c_double(pr),
                           None if gin is None else _p(gin), None if gout is None else _p(gout), _p(mom), _p(arr), _p(arrE), ctypes.c_double(ref),
                           None if mix is None else _p(mix), None if other is None else _p(other),
-                          None if stress is None else _p(stress), None if stressout is None else _p(stressout))
+                          None if stress is None else _p(stress), None if stressout is None else _p(stressout), None if gain is None else _p(gain))
         return mom, arr, arrE
 
 
@@ -142,10 +142,11 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     prandtl: 1 = BGK, 2/3 = Shakhov model (right heat conduction at the same viscosity).
     es: with prandtl 2/3, the ES-BGK model (Holway 1966) instead of Shakhov: same viscosity and heat conduction, never a negative distribution.
     partner: collisions with another gas (collisions/hot.py): (rate per molecule [1/s], velocity (K, 2) [m/s], temperature [K]) per triangle of mesh;
-    each takes a molecule out and puts it back in the Maxwellian with that velocity and temperature.
+    each takes a molecule out and puts it back in the Maxwellian with that velocity and temperature. With a fourth array, the molecules set free per second and
+    volume [1/(m^3 s)] in that Maxwellian, instead of as many as were taken out (collisions/groups.py).
     Result "gates": per gate the returning molecules by panel, direction and speed:
     flux [1/(m s)] that leaves through the gate, angle [rad] in the plane, in-plane speed [m/s], energy [J] per molecule.
-    tol: relative error of the moments (without accelerate: their change in one flight). accelerate: fluid preconditioner (collisions/synthetic.py), for low Kn."""
+    tol: relative error of the moments (without accelerate: their change in one flight). accelerate: fluid preconditioner (collisions/synthetic.py), used where the gas is dense enough for it."""
     t0 = time.perf_counter()
     if mesh is None:
         panels, nodes, triangles, _ = build_mesh(geometry, mesh_size)
@@ -187,6 +188,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     if partner is not None:
         out_rate = np.ascontiguousarray(partner[0], float) / v0
         other = np.column_stack([np.asarray(partner[1]) / v0, np.asarray(partner[2]) / T0]).astype(float).copy()
+        made = np.asarray(partner[3], float) / (n0 * v0) if len(partner) > 3 else None
 
     def once(x, gin, sig, full, gout=None):
         sweeps[0] += 1
@@ -197,7 +199,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
             both = np.concatenate([src, x[M:E].reshape(K, 3, 3)], 2)
             both = limited(both) if full else both
             src, more = both[..., :6], dict(stress=both[..., 6:].copy() if full else None, stressout=np.empty((K, 3, 3)))
-        pair = {} if partner is None or not full else dict(mix=out_rate / (flight + out_rate + 1e-300), other=other)
+        pair = {} if partner is None or not full else dict(mix=out_rate / (flight + out_rate + 1e-300), other=other, gain=None if made is None else np.ascontiguousarray(made / (flight + out_rate + 1e-300)))
         mom, arr, _ = mesh.sweep(limited(src) if full and not es else src, x[E:], shape, flight + out_rate if pair else flight, c, q, full, gin, gout, prandtl, ref, **pair, **more)
         if prandtl == 1 and gout is None:
             mom[..., 4:] = 0            # BGK does not use the heat flux
@@ -226,7 +228,10 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
 
     # Jacobian-free Newton-Krylov: GMRES on finite differences of the full residual, rate and Maxwellian included
     residual = lambda x: once(x, gin, nu(x), collide)[0] - x
-    accelerate = accelerate and collide            # nothing to accelerate without collisions
+    # In thin gas the fluid equations have nothing to say: plain GMRES is 4-9 times faster there, and they fail at very low density. So only when the
+    # free path is shorter than half the size of the room (4 area / circumference).
+    path = 1 / max(np.average(nu(x), weights=mesh.area), 1e-300) if collide else np.inf
+    accelerate = accelerate and path < 2 * mesh.area.sum() / P["length"].sum()
     fluid = Accelerator(mesh, zeta, prandtl) if accelerate else None
     if fluid and es:                    # the fluid equations correct moments and re-emission; second moments as they are
         def precondition(z):
@@ -288,7 +293,8 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     u = m[:, 1:3] / m[:, :1]
     out = zeta * arr / inflow.sum()
     frac = {"pumped": out[label == "pump"].sum(), **{g: out[label == g].sum() for g in gates}}
-    if (abs(sum(frac.values()) - 1) > 1e-3 or history[-1] > tol) and tol < 1e-4:        # not for rough starting solutions
+    open_system = partner is not None and len(partner) > 3        # molecules come from and go to other groups: the balance is theirs to check
+    if (abs(sum(frac.values()) - 1) > 1e-3 and not open_system or history[-1] > tol) and tol < 1e-4:        # not for rough starting solutions
         warnings.warn(f"not converged: fractions add up to {sum(frac.values()):.4f}, error {history[-1]:.1e}; "
                       + ("take a smaller tol, or more speeds (S)" if accelerate else "use accelerate=True"))
     # flux of returning molecules [1/(m s)] by panel, direction and speed, and their energy [J] in the plane + mean out of it
