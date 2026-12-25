@@ -13,7 +13,7 @@ One fixed setting for every case and every model: 15 mm mesh, 48 directions, 12 
    So at 300 K model 4 is the best one, not 6 = 7.
 4. The times are medians. The real-D2 cases used 28 speeds, the EIRENE cases 12.
 
-## Model 8: temperature groups (13:30; user approved; not reviewed yet)
+## Model 8: temperature groups (12:55; user approved; not reviewed yet)
 `collisions/groups.py`. Gas in groups a factor 2 apart in temperature; every pair of groups collides with the published cross section, and the products go where the Boltzmann equation (Maxwell molecules, isotropic scattering) sends them.
 No fitted number, and the 2000 K limit of model 7 is gone. The factor 2 is a resolution. Without hot gas it is exactly model 6. Same settings as the other real-D2 runs; mean / largest error in %.
 
