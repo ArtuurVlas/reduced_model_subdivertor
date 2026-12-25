@@ -17,8 +17,8 @@ Stick to the basics: one working model with the core physics, the same settings 
 - Accuracy is judged on: published benchmarks, particle simulation (DSMC) and EIRENE, over Kn, temperature and geometry. A new step must not make an earlier benchmark worse.
 
 ### State of FIRST (2026-12-25 11:55)
-- An agent compares the models from basic to advanced (view factors, fluid, BGK, BGK with real viscosity, Shakhov / ES-BGK, two gases) on the 15 finished EIRENE cases and on other problems.
-  Result: 2026-12-25-model-comparison.md, script reference_checks/all_cases.py. Then: check it, report, notification on the phone.
+- **Done and reported to the user (2026-12-25, notification sent):** 2026-12-25-model-comparison.md (all_cases.py, all_models_dsmc.py). Main numbers checked against the raw files; the reviewer has it now.
+  Waiting for the user: which improvement first (faster in thin gas; hot groups; EIRENE run on a finer mesh, which is a job). No new accuracy work before that.
 - Still finishing, started before this: fine-cell simulations a51-a54, reviewer (findings in claude_keep/reviewer/findings.md).
 - Parked: run10 with only D2-D2 in EIRENE (scratch coupling_test/real10_only_d2d2, done) against our solver (real_case_model.py, geometry jt60sa_subdivertor_run10; not working yet).
   **Open problem:** at the pump surface of run10 hits minus re-emitted D2 is 2 % of the hits, not the 5 % of the input, and the gas below the gates is 4 % out of balance when 5 % is assumed.
