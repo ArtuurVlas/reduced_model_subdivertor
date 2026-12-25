@@ -25,6 +25,13 @@ Keep working until the usage limit; go on by itself after it resets. When the li
 6. **D atoms** in the gas below the gates, after 1-5 (notes atoms-methods, micro-macro-afn). **The user agreed on 2026-12-25 10:30:** "First for the molecules only. And if you're happy with that, you can extend it to atoms as well."
    So implement without asking again, once D2 holds from free molecular to fluid: published benchmarks and checked DSMC, also for hot inflow (step 4), over Kn, temperature and geometry. Write down why the molecules are good enough before starting.
 
+## Hand-over (2026-12-25 11:25; the interactive session of that day ended at 11:38)
+Results of runs that may just have finished are in /scratch/leuven/380/vsc38070/claude_keep/hot (text files, one per case): a32 (300 K, Kn 0.1, long), a41 (Kn 1, 7.5 mm), a42 (Kn 0.3, 6 mm), a43 (Kn 1, hot, 7.5 mm).
+An empty or missing result: run again with the command in the first line of hot_dsmc.py. First steps in a new session:
+1. Set the timer again. /tmp is new: make /tmp/claude-2538070 and copy env.sh from claude_keep.
+2. a41-a43: do finer cells in the simulation remove the +1-2 % by which all models pump too much? Compare with a1 (0.2416), a31 (0.2644), a33 (0.2436). Not the gas (same_gas.py) and not our solver (converged to 0.0001).
+3. The reviewer (collisions/hot.py, ES-BGK, hot_dsmc.py, audit_plates.py) was still busy; without its report start a new reviewer with the same list.
+
 ## Running or to finish
 - Done: coupling with collisions closed with EIRENE three times: pumped 0.3161 +- 0.0002 against 0.3161 +- 0.0008; gate 2 +1.0 +- 0.4 %, cause open.
 - Done: run10 in EIRENE, collisions raise pumping by 31 +- 2 %, of which D2-D2 about 12 and D with D2 about 16 (EIRENE, BGK, frozen plasma). So step 6 matters for real cases.
