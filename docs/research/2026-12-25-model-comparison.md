@@ -25,7 +25,7 @@ Without collisions (7 cases) models 1 and 3 are within 0.11 % and 0.02 % of EIRE
 - "Real D2" is our own code: reviewed, isotropic scattering, uncertain by about 1 % near 3000 K; its cross section between 1 eV and 1 keV is an interpolation in the source. The 11 cases are in two geometries, 9 of them JT-60SA.
 
 ## Speed-up: what the number means
-- **As the EIRENE runs were done [measured]:** 16-73 minutes on 96 cores (91 000-420 000 core-s) against about 1 s on one core: 45 000 to 490 000 times less core time, or about 1000 to 5000 times less waiting.
+- **As the EIRENE runs were done [measured]:** 16-73 minutes on 96 cores (91 000-420 000 core-s) against about 1 s on one core: 45 000 to 490 000 times less core time, or about 500 to 5000 times less waiting.
 - **At the same error [estimate]:** those EIRENE runs were far more precise than needed (scatter 0.05-0.08 % per iteration). With the same particles, stopped once the collisions have settled (10-40 iterations):
   10 000-100 000 x. If EIRENE were also run with just enough particles for our error, and settling and start-up were free: 5-1700 x. That lower end cannot really be reached. The truth lies in between and was not measured.
 - EIRENE handles much more than this: atoms, ions, plasma, the whole vessel. In the runs with collisions its particles started at the gates only, but it still carries the full mesh.
@@ -100,7 +100,7 @@ No number was fitted to a result, neither of EIRENE nor of the simulation. So th
 |---|---|---|
 | 1 | which panels see each other: about 97 % (view factors 66 %, gates 33 %); solving the equations is nothing | |
 | 2 | not split; 28-83 rounds, each builds and solves a sparse system | |
-| 3-6 | **following the gas through the mesh: about 60-65 %** (93 000 mesh x direction x speed values per flight at 15 mm, about 11 ms) | helper fluid equations 25-35 %, rest 5-10 % |
+| 3-6 | **following the gas through the mesh: about 60-65 %** (860 000 combinations of triangle, direction and speed per flight, about 10 ms) | helper fluid equations 25-35 %, rest 5-10 % |
 | 3, fine mesh | the same, 77 % | helper 21 % |
 | 7 with hot gas | not split; solves hot and cold gas in turn, 3-10 times model 6 | |
 
@@ -112,7 +112,7 @@ No number was fitted to a result, neither of EIRENE nor of the simulation. So th
 | Error | General solution? |
 |---|---|
 | +1.8 % at Kn 0.5 against EIRENE | probably nothing to fix in our model; one EIRENE run on a finer mesh decides |
-| EIRENE's rate gives too low a viscosity at 300 K (+1 to +4.5 % pumping) | yes, done: measured viscosity (model 4). When comparing with or coupling to EIRENE keep EIRENE's rate |
+| EIRENE's rate gives too low a viscosity at 300 K (1-3 % too much pumping) | yes, done: measured viscosity (model 4). When comparing with or coupling to EIRENE keep EIRENE's rate |
 | Heat conduction 26 % too low with BGK in dense gas | yes, done: ES-BGK (model 6), 1.5 % |
 | Hot D2 in cold gas: density up to 8 % off (two gases), and the 2000 K limit | yes in principle: several hot groups, which also removes the limit. Parts published, the combination not |
 | +1 to +2 % left at 300 K, in all models | unknown. Finer simulations are running to see how much is the simulation itself |
