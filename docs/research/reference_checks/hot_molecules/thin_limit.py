@@ -1,0 +1,33 @@
+"""collisions/hot.py (hot part free, the rest with collisions) against the reviewer's DSMC with the tabulated cross section (2026-12-24-full-regime-audit.md, last section).
+Run from the root: python3 docs/research/reference_checks/hot_molecules/thin_limit.py <2900 | 20000 | measured> [T_hot]
+measured: inflow of coupling_test/iter1/r2 (coupling_spectrum.py)."""
+import json, sys
+import numpy as np
+R = "docs/research/reference_checks"; sys.path[:0] = [".", R]
+from collisions import dvm, hot
+from collisions.coupling import match, read_surfaces
+from collisions.gas import rate_d2
+from radiosity.constants import K_B, M_D2
+from radiosity.geometry import load_geometry
+case, T_hot = sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else 2000.
+DSMC = {"2900": "0.3045", "20000": "0.3052", "measured": "0.2943 (gates 0.373 0.333)"}[case]
+geo = load_geometry("geometries/jt60sa_subdivertor.toml"); walls = np.array([*range(39, 74), *range(75, 82), *range(89, 103)])
+S = read_surfaces("/data/leuven/380/vsc38070/solps-iter/runs/JT60SA_narrow_Donly/shielded_kn2p5_nocoll/eirene_add_surfaces.input.json"); edge = [S[i][1] - S[i][0] for i in (104, 105)]
+C = "/scratch/leuven/380/vsc38070/coupling_test/iter1/r2"; d = json.load(open(C + "/exchange.json" if case == "measured" else R + "/hot_molecules/below.json"))
+def released(p):
+    q = match(p, S); out = np.zeros(len(q))
+    for i, r in zip(walls, d["made"]): out[q == i] = max(r, 0) / p["length"][q == i].sum()
+    return out
+if case == "measured":
+    from coupling_spectrum import inflow
+    down = [np.array([v[1], -v[0]]) / np.hypot(*v) for v in edge]; down = [n if n[1] < 0 else -n for n in down]
+    gas = dict(zip(("gate1", "gate2"), inflow(C + "/run.log", d["skip"], d["down"], d["energy"], [np.hypot(*v) for v in edge], down, own=d["own"])[0]))
+else:
+    T = float(case); gas = {g: [{"n": x / np.hypot(*v) * 2 * np.sqrt(np.pi) / np.sqrt(2 * K_B * T / M_D2), "T": T}] for g, v, x in zip(("gate1", "gate2"), edge, d["down"])}
+show = lambda name, f, e="": print("%-9s %-34s pumped %.4f  up %.4f %.4f %s" % (case, name, *f.values(), e), flush=True)
+kw = dict(D=24, accelerate=True, released=released); wide = dict(S=28, T_max=150000. if case == "measured" else None)
+show("no collisions", dvm.solve(geo, .015, gas, rate=0, **kw, **wide)["fractions"])
+show("BGK, D2", dvm.solve(geo, .015, gas, rate=rate_d2, **kw, **wide)["fractions"])
+for pr, nm in ((1., "BGK"), (2 / 3, "Shakhov")):
+    s = hot.solve(geo, .015, gas, T_hot=T_hot, rate=rate_d2, prandtl=pr, **kw); show("hot part free (> %g K), %s, D2" % (T_hot, nm), s["fractions"], "free path %.2f m, balance %.4f, out/in %.5f" % (s["path"], s["cold"]["balance"], sum(s["fractions"].values())))
+print("%-9s DSMC, tabulated cross section        pumped %s" % (case, DSMC))

@@ -198,6 +198,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
 
     # Jacobian-free Newton-Krylov: GMRES on finite differences of the full residual, rate and Maxwellian included
     residual = lambda x: once(x, gin, nu(x), collide)[0] - x
+    accelerate = accelerate and collide            # nothing to accelerate without collisions
     fluid = Accelerator(mesh, zeta, prandtl) if accelerate else None
 
     def error(x, r):
