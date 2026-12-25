@@ -271,7 +271,8 @@ Scripts and table: `/scratch/leuven/380/vsc38070/claude_keep/auto_groups/`.
 The solver changes were right. The choice was not safe: the estimate was too low in 3 of 10 new cases, and runs that did not settle were used as answers. Changed:
 - **Why narrow groups did not settle:** when two groups have nearly the same local temperature, all products of their collisions jumped together from one group to the next, for ever. Now the products are spread over at least the width
   of one group when they are divided (numerical, vanishes as the ratio goes to 1; number, momentum and energy exact as before). The reviewer's case (900 / 500 / 300 K, ratio 1.41): balance 0.962 after 25 rounds before, 1.0000 after 8 rounds now.
-  Ratio 1.19 in warm dense gas still does not settle (not used).
+  Ratio 1.19 in warm dense gas still does not settle (not used). **Ratio 1.41 also not always** (850 K at Kn 1; 900/500/300 K with gates that send back at 300 K): then `solve_within` takes ratio 2 and says so.
+  A division weighted in both directions (reviewer) settles both, but is less accurate at ratio 4 and in the step geometry: not taken over.
 - **Always three trials.** Two can agree because the inflow falls in the same group (700 K). If the second change is larger than the first, a warning says that the estimate is uncertain.
 - The energy through the gates counts in the estimate. A run that does not settle, or whose fractions do not add up, is an error; `solve_within` then takes wider groups and says so.
 - Inflow is sorted by its temperature with drift (T + m V^2 / 3 k). Chosen again when density, hottest temperature or hot share of the inflow changes by more than a factor 1.5.
@@ -289,7 +290,11 @@ Repeated on 15 mm, accuracy 2 %; "found": largest of the fractions and the densi
 | 900 / 500 / 300 K, Kn 0.5 (reviewer) | 4 | 1.5 %, uncertain | 0.61 % | 13 s |
 | all 1100 K, Kn 0.5 (reviewer) | 1.41, with a warning | 2.3 %, uncertain | simulation 0.3139, model 0.3148: +0.3 % (was +2.8 %) | 45 s |
 
-Fixed ratio 2, before this day's work and now, cases with hot gas: fractions within 0.04 %.
+Fixed ratio 2, before this day's work and now: fractions within 0.04 % for 300 K gas with hot gas in it. With mostly warm inflow the gradual division changes more: all hot 0.11 %, all 700 K 0.11 %, all 850 K 0.27 %,
+1300 K at one gate 0.42 %, all 1100 K 0.54 %, towards the simulation in the three cases that have one (reviewer).
+
+**Second look of the reviewer:** estimate 1.1-6 times the error found, in all 10 cases with hot gas (6 new); against particle simulations: 1100 K +0.4 %, 850 K +1.7 %, 1300 K at one gate +0.5 %, step geometry with 900 K +0.3 %; the division keeps number, momentum and energy to 1e-15.
+Corrected after it: the choice no longer flips around the hot limit when hotter gas is present (mean energy above that of the walls instead of the share of hot gas), is repeated when walls, gates or released gas change, and ratios above 5.8 no longer lose molecules.
 **Open:** broad range at Kn 0.1 not repeated; a beam much colder than its drift needs more directions than 16-24 and now gives an error; energy between the groups 0.3 % out of balance with the user's hot inflow 5 times denser (30 mm; 15 mm not looked at); ratio 1.41 as referee has an error of its own.
 
 ### Share of hot gas in the inflow (asked by the user; 30 mm mesh, D 12, real D2; rest of the inflow 300 K)

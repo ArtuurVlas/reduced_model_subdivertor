@@ -156,6 +156,32 @@ def test_groups_chosen_again_when_the_inflow_becomes_hot(monkeypatch):
     assert len(calls) == 2
 
 
+def test_choice_kept_around_the_hot_limit_and_repeated_for_other_walls(monkeypatch):
+    calls = []
+    monkeypatch.setattr(groups, "choose", lambda *a, **k: calls.append(1) or [0.03, 0.01, 0.001])
+    gas = lambda T, trace=8000.0: {"gate1": [{"n": 2e19, "T": T}, {"n": 5e17, "T": trace}], "gate2": {"n": 1e19, "T": 300.0}}
+    s = None
+    for T in (415.0, 433.0, 415.0, 433.0):                                      # around 424 K, with hotter gas next to it
+        s = groups.solve_within(GEO, 0.05, gas(T), start=s, **KW)
+    assert len(calls) == 1
+    groups.solve_within(GEO, 0.05, gas(415.0), start=s, T_wall=350.0, **KW)
+    assert len(calls) == 2
+    groups.solve_within(GEO, 0.05, gas(3000.0), start=s, **KW)                   # the highest temperature and the density are the same
+    assert len(calls) == 3
+
+
+@pytest.mark.parametrize("ratio", (2**0.5, 2.0, 4.0, 8.0))
+def test_products_are_divided_gradually(ratio):
+    """Two groups with nearly the same temperature, at a limit between groups: a little warmer or colder must not send all products to another group; nothing is lost."""
+    def made(shift):
+        T = np.array([[300.0], [300.0 * ratio**0.5 * (1 + shift)], [300.0 * ratio**0.5 * (1 + shift)], [300.0 * ratio**3]])
+        n = np.array([[1e19], [1e19], [1e19], [1e17]])
+        loss, num, *_ = groups.exchange(n, np.zeros((4, 1, 2)), T, ratio)
+        assert num.sum() == pytest.approx((loss * n).sum(), rel=1e-12)
+        return num[:, 0] / num.sum()
+    assert np.abs(made(1e-3) - made(-1e-3)).max() < 0.01
+
+
 def test_wider_groups_when_a_run_does_not_settle(monkeypatch):
     real = groups.solve
     def solve(*a, ratio, **k):

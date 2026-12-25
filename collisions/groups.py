@@ -41,7 +41,7 @@ def exchange(n, u, T, ratio, dev=None, heat=None):
     heat = np.zeros((N, C, 2)) if heat is None else heat
     loss, num, mom, sec, third = np.zeros((N, C)), np.zeros((N, C)), np.zeros((N, C, 2)), np.zeros((N, C, 4)), np.zeros((N, C, 2))
     low = T[0] * ratio ** (np.arange(1, N)[:, None] - 0.5)              # lower end of the range of every group above 0
-    low, top = np.concatenate([np.zeros((1, C)), low]), np.concatenate([low, np.full((1, C), np.inf)])
+    low, top = np.concatenate([np.full((1, C), -np.inf), low]), np.concatenate([low, np.full((1, C), np.inf)])
 
     def add(where, rate, u, var, dev, heat):
         """rate molecules with mean velocity u, variance var (every direction) + dev, and heat"""
@@ -327,37 +327,50 @@ def choose(geometry, mesh_size, gates, *, T_wall=300.0, T_reflect=None, released
 def solve_within(geometry, mesh_size, gates, *, accuracy=0.02, start=None, **kw):
     """solve with the widest groups that are good enough. accuracy: error that the groups may add to fractions, energy through the gates and density (relative); the collision
     model itself is about 1 % off. "group_error" in the result: the estimate, nan if not known. start: an earlier result; its groups are kept without new trials (coupling: many
-    solutions close to each other), until the density of the inflow, its temperature or its share of hot gas is more than 1.5 times larger or smaller than where they were chosen."""
+    solutions close to each other), until the density of the inflow, its highest temperature, its mean energy above that of the walls, or what
+    the walls release is more than 1.5 times larger or smaller than where they were chosen, or the walls or gates themselves are different."""
     walls = kw.get("T_wall", 300.0)
-    warm = 2**0.5 * (min(walls.values()) if isinstance(walls, dict) else walls)           # below this there are no hot groups at ratio 2
-    n, flux, hot, top = 0.0, 0.0, 0.0, 0.0
+    coldest = min(walls.values()) if isinstance(walls, dict) else walls
+    n, energy, above, top = 0.0, 0.0, 0.0, 0.0
     for v in gates.values():
         for x in ([v] if isinstance(v, dict) else v):
             T = x["T"] + HEAT * float(np.sum(np.square(x.get("V", 0.0))))
-            n, flux, top = n + x["n"], flux + x["n"] * T**0.5, max(top, T)
-            hot += x["n"] * T**0.5 * (T >= warm)
-    inflow = np.array([n, top, hot / flux if flux else 0.0])
-    near = lambda old: np.all((inflow <= 1.5 * old) & (old <= 1.5 * inflow))
-    if hot == 0:
+            n, energy, top = n + x["n"], energy + x["n"] * T**0.5 * coldest, max(top, T)
+            above += x["n"] * T**0.5 * max(T - coldest, 0)
+    hot = top >= 2**0.5 * coldest                   # else there are no hot groups at ratio 2
+    rest = repr([kw.get(k) for k in ("T_wall", "T_reflect", "absorbance", "zeta_pump")])
+
+    def inflow(mesh):
+        free, P = kw.get("released"), mesh.panels
+        free = 0.0 if free is None else float((np.asarray(free(P) if callable(free) else free) * P["length"]).sum())
+        return np.array([n, top, above / energy if energy else 0.0, free])
+
+    def near(chosen, mesh):
+        now, old = inflow(mesh), chosen[0]
+        return chosen[2] == rest and np.all((now <= 1.5 * old) & (old <= 1.5 * now))
+
+    if not hot:
         # one gas: no groups that could be too wide. After a solution with hot groups: its groups, also for when the hot gas comes back
         ratio, error, chosen = start["ratio"] if start else 2.0, [0.0] * len(RATIOS), start.get("chosen") if start else None
-    elif start is not None and start.get("chosen") is not None and near(start["chosen"][0]):
+    elif start is not None and start.get("chosen") is not None and near(start["chosen"], start["mesh"]):
         chosen = start["chosen"]
         ratio, error = start["ratio"], chosen[1]
     else:
         error = choose(geometry, mesh_size, gates, **kw)
         good = [q for q, e in zip(RATIOS, error) if e < accuracy]
         ratio = good[0] if good else 2.0 if np.isnan(error[0]) else RATIOS[-1]
-        chosen = (inflow, error)
+        chosen = None
     while True:
         try:
             s = solve(geometry, mesh_size, gates, ratio=ratio, start=start, **kw)
             break
         except RuntimeError as reason:
-            if ratio == RATIOS[0] or hot == 0:
+            if ratio == RATIOS[0] or not hot:
                 raise
             warnings.warn(f"temperature groups: ratio {ratio:.2f} fails ({reason}); wider ones instead")
             ratio, start = RATIOS[RATIOS.index(ratio) - 1], None
+    if hot and chosen is None:
+        chosen = (inflow(s["mesh"]), error, rest)
     error = error[RATIOS.index(ratio)]
     if not error < accuracy:
         warnings.warn(f"temperature groups: estimated error {error:.1%} with ratio {ratio:.2f}, {accuracy:.1%} was asked")
