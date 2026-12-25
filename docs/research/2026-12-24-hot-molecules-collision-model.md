@@ -122,3 +122,8 @@ literature search of about an hour: "not published" means "not found".
 3. Varoutis et al., Fusion Eng. Des. 121 (2017) 13 (DIVGAS against EIRENE).  4. Stamnes, Lie-Svendsen, Rees, Planet. Space Sci. (1991), doi 10.1016/0032-0633(91)90022-3 (suprathermal particles).
 5. Gabetta, Pareschi, Toscani, SIAM J. Numer. Anal. 34 (1997) 2168 (expansion closed with a Maxwellian).  6. Kosuge, Eur. J. Mech. B/Fluids 28 (2009) 170 (mixture model with stress and heat flux, compared with Boltzmann).  7. Phelps erratum, J. Phys. Chem. Ref. Data 20 (1991) 1339: **check whether it touches Table 10**.
 8. Silvera & Goldman, J. Chem. Phys. 69 (1978) 4209, and measurements of H2-H2 scattering at 1-100 eV if they exist.  9. Andries, Aoki, Perthame, J. Stat. Phys. 106 (2002) 993.
+
+## Review (2026-12-25)
+- slab.c agrees with the reviewer's own DSMC (one case, 1.3 sigma). Silvera-Goldman constants confirmed (arXiv 1306.4332).
+- **The columns with "phelps" are for a cold gas that is 29 % too viscous** (table held constant below 0.1 eV, momentum cross section taken as isotropic). Model against DSMC stays fair (same rate in both), the absolute values are not real D2.
+- The scripts still read /tmp/claude-2538070/hotgas; the paths must be changed before they run from here. The 2D comparison is hot_dsmc.py, which runs from the repository alone.

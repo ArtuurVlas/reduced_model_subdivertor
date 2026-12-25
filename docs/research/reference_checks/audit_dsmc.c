@@ -1,5 +1,6 @@
 /* Standard DSMC (Bird): molecules on the solver's triangles, binary collisions between molecules of one cell, isotropic scattering.
-   Collision rate of a pair K(g) = K0 (g/g0)^p: p = 0 Maxwell molecules (viscosity ~ T), p = 2 - 2 omega for the VHS model. See audit_dsmc.py. */
+   Collision rate of a pair K(g) = K0 (g/g0)^p: p = 0 Maxwell molecules (viscosity ~ T), p = 2 - 2 omega for the VHS model. See audit_dsmc.py.
+   tabn > 0: K(g) from tab instead, linear in log g (hot_molecules/hot_dsmc.py). */
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,7 +12,7 @@ typedef struct { double x, y, vx, vy, vz; int c, dead; } P;
 long run(long seed, long steps, long skip, double dt, double Wt, long K, const double *xy, const int *tri, const int *nb, const double *area,
          long B, const double *p0, const double *p1, const double *nor, const int *pcell, const double *zeta, const double *vwall,
          long Q, const int *qpanel, const double *qrate, const double *qvb, const double *qdrift, double K0, double g0, double p, double gmax,
-         long batches, double *absorbed, double *energy, double *mom, double *info, long cap)
+         long batches, double *absorbed, double *energy, double *mom, double *info, long cap, long tabn, double lg0, double dlg, const double *tab)
 {
     s0 = 88172645463325252ULL + 7919 * seed; s1 = 362436069ULL * (seed + 3); for (int i = 0; i < 50; i++) U();
     P *a = malloc(cap * sizeof(P)); long N = 0; int *start = malloc((K + 1) * sizeof(int)), *at = malloc(K * sizeof(int)), *idx = malloc(cap * sizeof(int)); double *carry = malloc(Q * sizeof(double)), *cc = calloc(K, sizeof(double)); for (long q = 0; q < Q; q++) carry[q] = U();
@@ -36,12 +37,13 @@ long run(long seed, long steps, long skip, double dt, double Wt, long K, const d
         for (long i = 0; i < N;) if (a[i].dead) a[i] = a[--N]; else i++;
         memset(start, 0, (K + 1) * sizeof(int)); for (long i = 0; i < N; i++) start[a[i].c + 1]++; for (long c = 0; c < K; c++) start[c + 1] += start[c];
         memcpy(at, start, K * sizeof(int)); for (long i = 0; i < N; i++) idx[at[a[i].c]++] = (int)i;
-        double Km = K0 * pow(gmax / g0, p);
+        double Km = K0 * pow(gmax / g0, p); if (tabn) { Km = 0; for (long i = 0; i < tabn; i++) if (tab[i] > Km) Km = tab[i]; }
         for (long c = 0; c < K; c++) { long n = start[c + 1] - start[c]; const int *id = idx + start[c];
             if (bt >= 0) for (long i = 0; i < n; i++) { const P *z = a + id[i]; double *m = mom + 5 * c; m[0] += 1; m[1] += z->vx; m[2] += z->vy; m[3] += z->vx * z->vx + z->vy * z->vy + z->vz * z->vz; }
             if (n < 2 || K0 == 0) continue; cc[c] += .5 * n * (n - 1) * Wt * Km * dt / area[c]; long k = (long)cc[c]; cc[c] -= k;
             for (; k > 0; k--) { long i = (long)(U() * n), j = (long)(U() * (n - 1)); if (j >= i) j++; P *A = a + id[i], *C = a + id[j]; double dx = A->vx - C->vx, dy = A->vy - C->vy, dz = A->vz - C->vz, g = sqrt(dx * dx + dy * dy + dz * dz);
-                if (p != 0) { if (g > gmax) clipped++; if (U() > pow(g / gmax, p)) continue; } pairs++;
+                if (tabn) { double u = (log(g + 1e-300) - lg0) / dlg; long m = u < 0 ? 0 : u >= tabn - 1 ? tabn - 2 : (long)u; double f = u < 0 ? 0 : u > tabn - 1 ? 1 : u - m; if (U() * Km > tab[m] + f * (tab[m + 1] - tab[m])) continue; }
+                else if (p != 0) { if (g > gmax) clipped++; if (U() > pow(g / gmax, p)) continue; } pairs++;
                 double ct = 2 * U() - 1, sn = sqrt(1 - ct * ct), f = 6.283185307179586 * U(), hx = .5 * g * ct, hy = .5 * g * sn * cos(f), hz = .5 * g * sn * sin(f), mx = .5 * (A->vx + C->vx), my = .5 * (A->vy + C->vy), mz = .5 * (A->vz + C->vz);
                 A->vx = mx + hx; A->vy = my + hy; A->vz = mz + hz; C->vx = mx - hx; C->vy = my - hy; C->vz = mz - hz; } }
         if (bt >= 0) Nsum += N;

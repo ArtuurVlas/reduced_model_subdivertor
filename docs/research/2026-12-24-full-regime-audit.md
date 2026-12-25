@@ -138,13 +138,13 @@ Pumped fraction, sub-divertor, 15 mm, inflow 300 K, Kn = 9e19 / n:
 EIRENE's rate gives too low a viscosity at 300 K: up to 2.6 % too much pumping (Kn 0.3). With walls at 812 K the heat conduction matters more than the viscosity (+3 %).
 The audit's DSMC with the viscosity of D2 gives 0.3881 at Kn 1, 300 K.
 
-## Slit into vacuum (added 2026-12-25, audit_slit.py; not reviewed) [R]
+## Slit into vacuum (added 2026-12-25, audit_slit.py; reviewed) [R]
 Strong flow near the speed of sound, tested nowhere before. W = flow relative to free molecular, delta = 20. Published 1.535: DSMC, hard spheres (Sharipov & Kozak 2009, quoted in arXiv 1808.03801 [S]).
 | outer boundary at | 5 a | 10 a | 20 a | extrapolated (error ~ 1/distance) |
 |---|---|---|---|---|
 | W, BGK with the viscosity of hard spheres | 1.476 | 1.511 | 1.529 | **1.546** (+0.7 %) |
 - No collisions: 0.9997 (exact: 1). Mesh at the lip 0.15 / 0.1 / 0.08 a: 1.508 / 1.511 / 1.512. Twice the directions +0.001, 20 instead of 12 speeds 0.000. The vacuum side holds 0.1 % of the density.
-- The distance of the outer boundary in the published run is not known to us; the paper that quotes it used 10 a.
+- The distance of the outer boundary in the published run is not known to us, so read it as: 1.511 to 1.546 depending on that distance, published about 1.535. The reviewer's own run at 40 a gives 1.537, as the extrapolation predicts.
 - Two errors in the solver came out: it restarted without end when a cell in the near-vacuum had a negative density (now stops), and it could not solve that case. Cure: the limiter of Zhang & Shu (2010), which keeps the averages.
 - Shakhov finds no solution next to the vacuum. Open.
 

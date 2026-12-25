@@ -1,5 +1,6 @@
 """Slit between a reservoir and vacuum: mass flow W relative to free molecular, against DSMC of hard spheres.
-Published: W = 1.535 at delta = 20 (Sharipov & Kozak, J. Non-Equilib. Thermodyn. 34 (2009), as quoted in arXiv 1808.03801, outer height 20 a).
+Published: W = 1.535 at delta = 20 (Sharipov & Kozak, J. Non-Equilib. Thermodyn. 34 (2009), "about 1.535" as quoted in arXiv 1808.03801; the size of its
+outer domain is not given there; the runs of that paper itself used a height of 20 a).
 delta = a p1 / (viscosity(T1) v1), v1 = sqrt(2 k T1 / m). Hard spheres: viscosity ~ sqrt(T), so rate ~ sqrt(T). Wall without thickness. The vacuum side gets VOID times the density of the reservoir.
 Run from the root: python3 docs/research/reference_checks/audit_slit.py <delta> <prandtl> <L/a> <size at the lip/a> [D] [S]
 """
