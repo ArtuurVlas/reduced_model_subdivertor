@@ -225,3 +225,15 @@ Holway 1966: the target is a Gaussian with the measured stresses, so it can neve
 
 Pumped / rms density. The viscosity of the simulated gas is about 5 % above the measured one that the models use, which explains part of the plus. Kn 0.3 and 0.1 in JT-60SA are being repeated: the first runs were too short (at Kn 0.1 only 82 % came out of what
 went in), so their numbers do not count.
+
+### ES-BGK with hot gas (same cases as above; pumped / rms density against DSMC)
+| Case | BGK, one gas | two gases, Shakhov | two gases, BGK | ES-BGK, one gas | **two gases, ES-BGK** |
+|---|---|---|---|---|---|
+| Kn 1, 2 % at 20 000 K | +1.1 / 2.8 % | +0.5 / 0.9 % | +0.8 / 1.4 % | +2.6 / 1.6 % | **+2.0 / 0.9 %** |
+| Kn 1, 12 % at 20 000 K | +2.5 / 11.5 % | -3.2 / 6.9 % | +0.2 / 7.5 % | +5.1 / 6.2 % | **+2.1 / 4.1 %** |
+| Kn 1, 30 % at 3000 K | +5.0 / 3.8 % | +1.1 / 2.1 % | +1.8 / 3.1 % | +5.1 / 3.8 % | **+2.5 / 1.9 %** |
+| step.toml, 12 % at 20 000 K | +3.3 / 18.4 % | -2.8 / 12.5 % | +0.1 / 14.3 % | +5.0 / 10.0 % | **+1.5 / 8.9 %** |
+
+- Two gases with ES-BGK has the smallest density error in all four, and its pumped fraction is always 1.5-2.5 % high, not sometimes high and sometimes low. Never a negative distribution. Best of what is published as it stands.
+- Still not enough where much hot gas crosses a large room (8.9 %): needs more than one hot group.
+- The reason for the constant +2 % is not known; about 1 % is there without hot gas too, part of it from the 5 % higher viscosity of the simulated gas.
