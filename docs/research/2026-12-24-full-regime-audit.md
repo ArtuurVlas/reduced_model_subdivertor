@@ -249,3 +249,13 @@ JT-60SA at Kn 0.3, long enough: no collisions -13.7 / 10.0 %, BGK +1.5 / 1.4 %, 
 - The simulation itself is uncertain by about 1 % of the pumped fraction near 3000 K: isotropic scattering cannot have both the right viscosity and the right exchange of momentum. Differences below 1 % say nothing.
 - **Density, against no collisions at all:** two gases with ES-BGK 4.1 % against 3.5 % (Kn 1, 12 % at 20 000 K), 0.9 against 3.4 % (2 %), 1.9 against 5.5 % (30 % at 3000 K), 8.9 against 13.1 % (step.toml). So in one of the four cases leaving out all collisions gives the better density.
 - Kn 0.3 with hot gas: the reviewer's finer simulation (7 mm) gives 0.2707 instead of 0.2692; use at most 7 mm there.
+
+**D2 at 300 K down to Kn 0.1** (pumped / rms density against DSMC; JT-60SA, runs long enough, out/in 0.999-1.000):
+| Kn | no collisions | BGK, D2 | Shakhov, D2 | ES-BGK, D2 |
+|---|---|---|---|---|
+| 3 | -1.6 / 1.2 % | +0.4 / 0.5 % | +0.9 / 0.7 % | +1.1 % pumped |
+| 1 (cells of 7.5 mm: 0.2415, of 15 mm: 0.2416) | -5.5 / 3.8 % | +0.8 / 0.9 % | +1.3 / 1.1 % | - |
+| 0.3 (cells of 12 mm) | -13.7 / 10.0 % | +1.5 / 1.4 % | +1.8 / 1.3 % | +2.2 / 1.7 % |
+| 0.1 (cells of 7 mm) | -22.1 / 16.5 % | +1.9 / 2.1 % | +1.8 / 1.6 % | +2.1 / 1.8 % |
+
+At Kn 1 the cells of the simulation are not the reason for the small plus. At Kn 0.3 and 0.1 they are as large as the free path or larger, which makes the simulated gas too viscous and lowers its pumping: finer cells needed there (Kn 0.3 with 6 mm was running at 11:28, a42).

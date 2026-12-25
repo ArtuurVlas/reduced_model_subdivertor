@@ -29,7 +29,8 @@ Keep working until the usage limit; go on by itself after it resets. When the li
 Results of runs that may just have finished are in /scratch/leuven/380/vsc38070/claude_keep/hot (text files, one per case): a32 (300 K, Kn 0.1, long), a41 (Kn 1, 7.5 mm), a42 (Kn 0.3, 6 mm), a43 (Kn 1, hot, 7.5 mm).
 An empty or missing result: run again with the command in the first line of hot_dsmc.py. First steps in a new session:
 1. Set the timer again. /tmp is new: make /tmp/claude-2538070 and copy env.sh from claude_keep.
-2. a41-a43: do finer cells in the simulation remove the +1-2 % by which all models pump too much? Compare with a1 (0.2416), a31 (0.2644), a33 (0.2436). Not the gas (same_gas.py) and not our solver (converged to 0.0001).
+2. All models pump 0.4-2 % too much at 300 K, more at low Kn. Not the gas (same_gas.py, 0.1-0.4 %), not our solver (converged to 0.0001), at Kn 1 not the cells of the simulation (a41). At Kn 0.3 and 0.1 the cells may be too coarse: a42 (Kn 0.3, 6 mm; compare with a31, 0.2644).
+   a43: hot case with 7.5 mm (compare with a33, 0.2436). If empty: run again.
 3. Reviewed: hot.py, hot_dsmc.py, audit_plates.py (last section of the audit). Not reviewed: ES-BGK (es=True in dvm.py, `stress` in dgsweep.c), same_gas.py. Start a reviewer for these.
 4. Use one cross section table in models and simulation in every comparison (same_gas.py does; the tables of hot_dsmc.py do not).
 
