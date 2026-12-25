@@ -78,11 +78,12 @@ def test_hot_groups_that_go_up():
 def test_start_and_no_jump_at_a_group_limit():
     """An inflow just below the limit gets the groups of the solution it starts from."""
     warm = lambda T: {g: {**v, "T": T} for g, v in COLD.items()}
-    a = model.solve(GEO, 0.05, warm(430.0), collisions="real", **KW)
-    b, c = (model.solve(GEO, 0.05, warm(420.0), collisions="real", start=x, **KW) for x in (a, None))
+    a = model.solve(GEO, 0.05, warm(430.0), collisions="real", accuracy=1e-3, **KW)
+    b, c = (model.solve(GEO, 0.05, warm(420.0), collisions="real", accuracy=1e-3, start=x, **KW) for x in (a, None))
     assert len(a["groups"]) == len(b["groups"]) > len(c["groups"]) == 1
     np.testing.assert_allclose(values(b), values(c), atol=2e-3)
-    d = model.solve(GEO, 0.05, warm(430.0), collisions="real", start=a, **KW)
+    d = model.solve(GEO, 0.05, warm(430.0), collisions="real", accuracy=1e-3, start=b, **KW)            # back again: no new trials
+    assert d["chosen"] is a["chosen"]
     np.testing.assert_allclose(values(d), values(a), atol=2e-5)
     e = model.solve(GEO, 0.05, warm(430.0), collisions="eirene", start=a, **KW)              # another choice: only the mesh is used
     assert e["mesh"] is a["mesh"]

@@ -267,6 +267,31 @@ Scripts and table: `/scratch/leuven/380/vsc38070/claude_keep/auto_groups/`.
 
 **Open:** ratio 4 in dense gas keeps a balance error of 0.1 % (also before). The estimate watches the fractions and the density, not the energy that goes up through the gates. A choice made at the start of a coupling loop is not checked again when the inflow changes a lot.
 
+### After the review (16:00-17:00; findings_auto.md of the reviewer). This replaces the way of choosing, the table of choices and "Open" above
+The solver changes were right. The choice was not safe: the estimate was too low in 3 of 10 new cases, and runs that did not settle were used as answers. Changed:
+- **Why narrow groups did not settle:** when two groups have nearly the same local temperature, all products of their collisions jumped together from one group to the next, for ever. Now the products are spread over at least the width
+  of one group when they are divided (numerical, vanishes as the ratio goes to 1; number, momentum and energy exact as before). The reviewer's case (900 / 500 / 300 K, ratio 1.41): balance 0.962 after 25 rounds before, 1.0000 after 8 rounds now.
+  Ratio 1.19 in warm dense gas still does not settle (not used).
+- **Always three trials.** Two can agree because the inflow falls in the same group (700 K). If the second change is larger than the first, a warning says that the estimate is uncertain.
+- The energy through the gates counts in the estimate. A run that does not settle, or whose fractions do not add up, is an error; `solve_within` then takes wider groups and says so.
+- Inflow is sorted by its temperature with drift (T + m V^2 / 3 k). Chosen again when density, hottest temperature or hot share of the inflow changes by more than a factor 1.5.
+
+Repeated on 15 mm, accuracy 2 %; "found": largest of the fractions and the density rms against ratio 1.41 on the same mesh:
+| Case | chosen | estimate | found | trials + run |
+|---|---|---|---|---|
+| broad range, Kn 30 / 10 / 3 | 4 / 4 / 4 | 0.12 / 0.44 / 1.5 % | 0.09 / 0.26 / 0.90 % | 7 / 8 / 10 s |
+| broad range, Kn 1 | 2 | 0.9 % | 0.71 % | 26 s |
+| broad range, Kn 0.3 | 1.41 | 1.4 % | (simulation: total -1.2 %) | 230 s |
+| all hot | 2 | 1.6 % | 0.65 % | 25 s |
+| 12 % hot, Kn 1 | 4 | 1.5 % | 1.39 % | 24 s |
+| 1000 K beam (reviewer) | 2 | 0.9 % | 0.54 % | 42 s |
+| all 700 K, Kn 0.3 (reviewer) | 2 | 1.7 %, uncertain | 0.49 % | 18 s |
+| 900 / 500 / 300 K, Kn 0.5 (reviewer) | 4 | 1.5 %, uncertain | 0.61 % | 13 s |
+| all 1100 K, Kn 0.5 (reviewer) | 1.41, with a warning | 2.3 %, uncertain | simulation 0.3139, model 0.3148: +0.3 % (was +2.8 %) | 45 s |
+
+Fixed ratio 2, before this day's work and now, cases with hot gas: fractions within 0.04 %.
+**Open:** broad range at Kn 0.1 not repeated; a beam much colder than its drift needs more directions than 16-24 and now gives an error; energy between the groups 0.3 % out of balance with the user's hot inflow 5 times denser (30 mm; 15 mm not looked at); ratio 1.41 as referee has an error of its own.
+
 ### Share of hot gas in the inflow (asked by the user; 30 mm mesh, D 12, real D2; rest of the inflow 300 K)
 | Hot part of the flux | Kn | one gas off (pumped, against ratio 1.41) | change ratio 4 to 2 / 2 to 1.41 | chosen at 2 % | molecules / energy (n T) in the hot groups |
 |---|---|---|---|---|---|

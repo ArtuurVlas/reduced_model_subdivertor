@@ -128,7 +128,6 @@ def test_speeds_needed():
 def test_error_of_ratios():
     """Exact for an error that falls with the square of the step, apart from the safety factor; more careful when it falls slower."""
     e = np.array([0.16, 0.04, 0.01])
-    assert groups.error_of_ratios([0.12]) == pytest.approx([0.24, 0.12])
     assert groups.error_of_ratios([0.12, 0.03]) == pytest.approx(e + 0.25 * e[-1])
     assert groups.error_of_ratios([0.03, 0.03])[-1] > 0.03
 
@@ -137,17 +136,66 @@ def test_number_of_groups_chosen_by_accuracy():
     s = [groups.solve_within(GEO, 0.05, MIX, accuracy=a, **KW) for a in (0.2, 0.005)]
     assert s[0]["ratio"] == 4 and s[1]["ratio"] < 4 and s[1]["group_error"] < 0.005
     fine = groups.solve(GEO, 0.05, MIX, ratio=2**0.5, **KW)
-    for x in s:                                     # the estimate is on the safe side
+    for x in s:
         assert np.abs(np.array(values(x)) / values(fine) - 1).max() < x["group_error"]
     again = groups.solve_within(GEO, 0.05, MIX, accuracy=0.005, start=s[1], **KW)
-    assert again["ratio"] == s[1]["ratio"] and again["rounds"] <= 5
+    assert again["ratio"] == s[1]["ratio"] and again["rounds"] <= 5 and again["chosen"] is s[1]["chosen"]
     np.testing.assert_allclose(values(again), values(s[1]), atol=1e-4)
-    assert groups.solve_within(GEO, 0.05, COLD, **KW)["rounds"] == 1            # no hot gas: no groups, no trials
 
 
-def test_released_gas_in_the_trials():
-    """Given per panel of the fine mesh; the trials have other panels."""
-    P = groups.build_mesh(GEO, 0.05)[0]
-    free = np.where(P["label"] == "wall", 1e22, 0.0)
-    a, b = (groups.solve_within(GEO, 0.05, MIX, accuracy=0.02, released=x, **KW) for x in (free, lambda P: np.where(P["label"] == "wall", 1e22, 0.0)))
-    assert a["ratio"] == b["ratio"] and a["group_error"] == pytest.approx(b["group_error"], rel=0.05)
+def test_groups_chosen_again_when_the_inflow_becomes_hot(monkeypatch):
+    calls = []
+    monkeypatch.setattr(groups, "choose", lambda *a, **k: calls.append(1) or [0.03, 0.01, 0.001])
+    s = groups.solve_within(GEO, 0.05, COLD, **KW)
+    assert s["rounds"] == 1 and not calls                                       # no hot gas: no groups, no trials
+    s = groups.solve_within(GEO, 0.05, MIX, start=s, **KW)
+    assert len(calls) == 1 and s["ratio"] == 2 and s["group_error"] == 0.01
+    groups.solve_within(GEO, 0.05, {g: [{**x, "n": 1.2 * x["n"]} for x in (v if isinstance(v, list) else [v])] for g, v in MIX.items()}, start=s, **KW)
+    assert len(calls) == 1
+    groups.solve_within(GEO, 0.05, {g: [{**x, "n": 2 * x["n"]} for x in (v if isinstance(v, list) else [v])] for g, v in MIX.items()}, start=s, **KW)
+    assert len(calls) == 2
+
+
+def test_wider_groups_when_a_run_does_not_settle(monkeypatch):
+    real = groups.solve
+    def solve(*a, ratio, **k):
+        if ratio < 2:
+            raise RuntimeError("does not settle")
+        return real(*a, ratio=ratio, **k)
+    monkeypatch.setattr(groups, "solve", solve)
+    monkeypatch.setattr(groups, "choose", lambda *a, **k: [0.09, 0.03, 0.01])
+    with pytest.warns(UserWarning, match="wider ones instead"):
+        s = groups.solve_within(GEO, 0.05, MIX, **KW)
+    assert s["ratio"] == 2 and s["group_error"] == 0.03
+
+
+def test_cold_beam_is_hot_gas():
+    """Its drift is as energetic as gas of 1450 K: it must not be mixed with the cold gas, as little as the same beam a bit warmer."""
+    beam = lambda T: {"gate1": [{"n": 2e19, "T": 300.0}, {"n": 1e18, "T": T, "V": (0.0, -3000.0, 0.0)}], "gate2": {"n": 1e19, "T": 300.0}}
+    a, b = (groups.solve(GEO, 0.05, beam(T), **KW) for T in (300.0, 430.0))
+    assert len(a["groups"]) > 1
+    np.testing.assert_allclose(values(a), values(b), atol=4e-3)
+
+
+@pytest.mark.parametrize("ratio", groups.RATIOS)
+def test_warm_dense_inflow_settles_with_narrow_groups(ratio):
+    """Neighbouring groups get nearly the same temperature; products that jump from one to the other as a whole made this flicker for ever."""
+    gas = {"gate1": [{"n": 9e19, "T": 300.0}, {"n": 5e19, "T": 900.0}], "gate2": [{"n": 9e19, "T": 300.0}, {"n": 7e19, "T": 500.0}]}
+    s = groups.solve(GEO, 0.05, gas, ratio=ratio, D=12, tol=1e-3)
+    assert s["balance"] == pytest.approx(1, abs=2e-3) and s["rounds"] < 20
+
+
+def test_released_gas_in_the_trials(monkeypatch):
+    """Given per panel of the fine mesh; the trials have other panels: the same amount per second, at the same surfaces."""
+    P, seen = groups.build_mesh(GEO, 0.05)[0], []
+    def solve(*a, mesh, released, **k):
+        seen.append((mesh.panels, released))
+        raise RuntimeError("enough")
+    monkeypatch.setattr(groups, "solve", solve)
+    free = np.where(P["label"] == "wall", 1e22 * (1 + P["p0"][:, 0]), 0.0)
+    for given in (free, lambda panels: np.where(panels["label"] == "wall", 1e22 * (1 + panels["p0"][:, 0]), 0.0)):
+        with pytest.warns(UserWarning, match="fails"):
+            assert np.isnan(groups.choose(GEO, 0.05, MIX, released=given)).all()
+    for rough, amount in seen:
+        assert len(rough["length"]) < len(P["length"]) and (amount[rough["label"] != "wall"] == 0).all()
+        assert (amount * rough["length"]).sum() == pytest.approx((free * P["length"]).sum())
