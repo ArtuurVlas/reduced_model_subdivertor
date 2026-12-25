@@ -3,6 +3,16 @@
 Two questions: how fast and how accurate is each model on the 15 EIRENE cases, and does that ranking hold in other problems?
 One fixed setting for every case and every model: 15 mm mesh, 48 directions, 12 speeds, each case solved from scratch on **one core**. Nothing was chosen per case.
 
+## Corrections after review (12:20; the tables below are not changed yet)
+1. **The particle simulation itself pumps too little, because of its cells.** The same particle code with BGK collisions, against the exact answer of dvm: 0.4 % low (Kn 1, 15 mm), 1.1 / 0.7 % (Kn 0.3, 12 / 6 mm), 1.6 % (Kn 0.1, 7 mm).
+   With that and the 5 % lower rate of the simulated gas taken off, at 300 K: BGK with real viscosity within 0.1 %, Shakhov +0.6 / +0.2 / 0.0 % and ES-BGK +1.1 / +0.7 / +0.2 % at Kn 1 / 0.3 / 0.1.
+   So "+1 to +2 % left at 300 K, in all models" is mostly the reference. How large the cell error is with hot gas is not known yet.
+2. **The +1.8 % at Kn 0.5 is EIRENE's mesh, now shown without our solver:** particles with BGK on 15 mm cells (EIRENE's size) give 0.4135 / 0.3139 / 0.2726, EIRENE 0.4137 / 0.3139 / 0.2724; 7.5 mm cells 0.4170; dvm 0.4211.
+   A finer EIRENE run is not needed for this question.
+3. ES-BGK is the worst of the three for pressure-driven flow at intermediate Kn (long channel, delta 1, against the Boltzmann equation of Wu et al., arXiv 1612.04488: BGK +2, Shakhov +3, ES-BGK +7 %); it is best for heat.
+   So at 300 K model 4 is the best one, not 6 = 7.
+4. The times are medians. The real-D2 cases used 28 speeds, the EIRENE cases 12.
+
 ## Main table
 Errors are |model - reference| in %, mean / largest over the cases. "Real D2" is our own particle simulation with cross sections from the literature.
 

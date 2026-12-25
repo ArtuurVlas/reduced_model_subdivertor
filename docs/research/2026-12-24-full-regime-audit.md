@@ -260,3 +260,8 @@ JT-60SA at Kn 0.3, long enough: no collisions -13.7 / 10.0 %, BGK +1.5 / 1.4 %, 
 
 At Kn 1 the cells of the simulation are not the reason for the small plus. At Kn 0.3 and 0.1 they are as large as the free path or larger, which makes the simulated gas too viscous and lowers its pumping: finer cells needed there.
 **Kn 0.3 with cells of 6 mm: 0.2657 instead of 0.2644, so BGK +1.0 / 1.1 %, Shakhov +1.3 / 1.0 %, ES-BGK +1.8 / 1.3 %.** So part of the plus at low Kn is the simulation. Kn 0.1 needs cells of about 2 mm: not done.
+
+## Corrections after the review of 2026-12-25 12:20
+- "Why are all models a little high? Not the gas ... reason not known": mostly the cells of our own particle simulation (error about linear in the cell size) and the 5 % lower viscosity rate of the simulated gas. See 2026-12-25-model-comparison.md, corrections.
+- The free path at Kn 0.3 is 16-20 mm, not 13 mm. "Smallest density error in all four" was a tie at 2 % hot gas. "Best of what is published": for density with hot gas, not for pumping at 300 K.
+- ES-BGK into vacuum at delta 1 does converge on another mesh (W = 1.141).
