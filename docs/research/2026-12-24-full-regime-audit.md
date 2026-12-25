@@ -204,3 +204,24 @@ Published: Ambrus, Sharipov & Sofonea, arXiv 1909.11552, Fig. 4, read from the d
 
 - The solver is right for heat with large temperature differences; what is left (up to 3 %) is the Shakhov model itself.
 - This is a noble gas. D2 also carries heat in its rotation: not in any model here. Lead: Frezzotti and others (Politecnico di Milano) compare the models of Holway, Rykov and Andries with DSMC for polyatomic gas between plates [S].
+
+## ES-BGK as a third model (added 2026-12-25, dvm.solve(prandtl=2/3, es=True); not reviewed) [R]
+Holway 1966: the target is a Gaussian with the measured stresses, so it can never be negative (Shakhov's can). Same viscosity and heat conduction.
+| Heat between plates, delta | ours, ES-BGK | published ES-BGK | published DSMC | Shakhov against DSMC |
+|---|---|---|---|---|
+| 10 (8 cells) | 0.1218 | 0.1228 (-0.8 %) | 0.1236 (-1.5 %) | +0.1 % (16 cells) |
+| 1 | 0.3140 | 0.3144 (-0.1 %) | 0.3097 (+1.4 %) | +3.0 % |
+| 0.1 | 0.3982 | 0.3970 (+0.3 %) | 0.3941 (+1.0 %) | +1.2 % |
+
+- Slit into vacuum at delta 20, outer distance 10 a: W = 1.520 (BGK 1.508 on the same mesh); Shakhov finds no solution there. At delta 1 ES-BGK finds none either: open.
+- ES-BGK is nearer to DSMC in the transitional regime, Shakhov in denser gas. It has one target as well, so it does not cure hot D2 in cold gas by itself.
+
+## D2 at 300 K against particle simulation (hot_dsmc.py, cross_section.json; not reviewed) [R]
+| | no collisions | BGK, D2 | Shakhov, D2 |
+|---|---|---|---|
+| JT-60SA, Kn 3 | -1.6 / 1.2 % | +0.4 / 0.5 % | +0.9 / 0.7 % |
+| Kn 1 | -5.5 / 3.8 % | +0.8 / 0.9 % | +1.3 / 1.1 % |
+| step.toml, Kn 0.3 | -4.4 / 2.4 % | +0.6 / 0.7 % | +0.8 / 0.6 % |
+
+Pumped / rms density. The viscosity of the simulated gas is about 5 % above the measured one that the models use, which explains part of the plus. Kn 0.3 and 0.1 in JT-60SA are being repeated: the first runs were too short (at Kn 0.1 only 82 % came out of what
+went in), so their numbers do not count.

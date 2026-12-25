@@ -26,7 +26,7 @@ int order(long K, long ND, const double *xy, const int *tri, const int *nb, cons
    arr, arrE (B): arriving particle and energy flux per length. w: weight of a direction. */
 void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri, const int *nb, const int *ord,
               const double *ex, const double *ey, double w, const double *c, const double *q, const double *sig,
-              const double *src, const double *em, const double *shape, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE, double ref, const double *mix, const double *other)
+              const double *src, const double *em, const double *shape, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE, double ref, const double *mix, const double *other, const double *stress, double *stressout)
 {
     double *tot = calloc(27 * K, sizeof(double));
     memset(mom, 0, 18 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double));
@@ -64,7 +64,15 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
                     double y = ex[d] * ux + ey[d] * uy, pre = n0 * bb, uu = bb * (ux * ux + uy * uy);      /* one exponent: two factors give 0 * inf in fast, cold gas */
 #pragma omp simd
                     for (long s = 0; s < S; s++) { Mg[i][s] = pre * exp((ref - bb) * c[s] * c[s] + 2 * bb * y * c[s] - uu); Mh[i][s] = .5 * T * Mg[i][s]; }
-                    if (pr != 1) {
+                    if (stress) {           /* ES-BGK (Holway): Gaussian with the tensor T/Pr + (1 - 1/Pr) stress/n, always positive. stress (K,3,3): int c_x^2, c_x c_y, c_y^2 */
+                        const double *z = stress + 9 * t + 3 * i; double b_ = 1 - 1 / pr, a_ = T / pr, xx = 2 * (z[0] / n0 - ux * ux), xy_ = 2 * (z[1] / n0 - ux * uy), yy = 2 * (z[2] / n0 - uy * uy);
+                        double Lx = a_ + b_ * xx, Lxy = b_ * xy_, Ly = a_ + b_ * yy, Lz = a_ + b_ * (3 * T - xx - yy), det = Lx * Ly - Lxy * Lxy;
+                        if (Lx > 0.01 * T && Ly > 0.01 * T && Lz > 0.01 * T && det > 1e-4 * T * T) {        /* otherwise (corner without a sensible stress) the Maxwellian from above */
+                            double A_ = Ly / det, B_ = -Lxy / det, C_ = Lx / det, p_ = n0 / sqrt(det);
+#pragma omp simd
+                            for (long s = 0; s < S; s++) { double X = c[s] * ex[d] - ux, Y = c[s] * ey[d] - uy; Mg[i][s] = p_ * exp(ref * c[s] * c[s] - (A_ * X * X + 2 * B_ * X * Y + C_ * Y * Y)); Mh[i][s] = .5 * Lz * Mg[i][s]; }
+                        }
+                    } else if (pr != 1) {
                         double aS = .8 * (1 - pr) * bb * bb / n0, qe = ex[d] * x[4] + ey[d] * x[5], qu = ux * x[4] + uy * x[5], u2 = ux * ux + uy * uy;
 #pragma omp simd
                         for (long s = 0; s < S; s++) {
@@ -120,5 +128,6 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
         o[4] = a[4] - 2 * (a[6] * ux + a[7] * uy) - ux * E + 2 * a[0] * u2 * ux;
         o[5] = a[5] - 2 * (a[7] * ux + a[8] * uy) - uy * E + 2 * a[0] * u2 * uy;
     }
+    if (stressout) for (long i = 0; i < 3 * K; i++) for (int j = 0; j < 3; j++) stressout[3 * i + j] = tot[9 * i + 6 + j];
     free(tot);
 }

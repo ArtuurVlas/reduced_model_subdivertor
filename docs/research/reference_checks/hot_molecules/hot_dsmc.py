@@ -16,7 +16,8 @@ name, h, Kn, T, share, NP, steps = sys.argv[1], *(float(x) for x in sys.argv[2:7
 HERE = "docs/research/reference_checks/"; geo = load_geometry("geometries/%s.toml" % name); P, nodes, tri, _ = build_mesh(geo, h); mesh = dvm.Mesh(nodes, tri, P, 24); lab, L, w = P["label"], P["length"], mesh.area
 n = 9e19 / Kn; gas = {g: [{"n": n * (1 - share), "T": 300., "V": np.zeros(3)}, {"n": n * share * sqrt(300 / T), "T": T, "V": np.zeros(3)}] for g in ("gate1", "gate2")}
 kw = dict(mesh=mesh, D=24); f = lambda s: np.array([*s["fractions"].values()]); t = time.time()
-res = {"no collisions": dvm.solve(geo, h, gas, rate=0, S=28, **kw), "BGK, D2": dvm.solve(geo, h, gas, rate=rate_d2, S=28, accelerate=True, **kw), "two gases, Shakhov": hot.solve(geo, h, gas, prandtl=2 / 3, **kw), "two gases, BGK": hot.solve(geo, h, gas, **kw)}; t1 = time.time() - t
+res = {"no collisions": dvm.solve(geo, h, gas, rate=0, S=28, **kw), "BGK, D2": dvm.solve(geo, h, gas, rate=rate_d2, S=28, accelerate=True, **kw), "two gases, Shakhov": hot.solve(geo, h, gas, prandtl=2 / 3, **kw), "two gases, BGK": hot.solve(geo, h, gas, **kw),
+       "one gas, ES-BGK": dvm.solve(geo, h, gas, rate=rate_d2, S=28, accelerate=True, prandtl=2 / 3, es=True, **kw), "two gases, ES-BGK": hot.solve(geo, h, gas, prandtl=2 / 3, es=True, **kw)}; t1 = time.time() - t
 tab = json.load(open(HERE + "hot_molecules/cross_section.json")); lg = np.linspace(np.log(20.), np.log(6e5), 500); g = np.exp(lg)
 Kt = g * 1e-20 * np.exp(np.interp(np.log(.5 * M_D2 * g * g / hot.EV), np.log(tab["energy"]), np.log(tab["cross"])))
 src = [(b, inflow_per_length(x, P["normal"][b]) * L[b], sqrt(2 * K_B * x["T"] / M_D2)) for a, v in gas.items() for x in v for b in np.flatnonzero(lab == a)]

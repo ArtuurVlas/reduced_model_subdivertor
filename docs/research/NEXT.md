@@ -11,7 +11,7 @@ Keep working until the usage limit; go on by itself after it resets. When the li
 
 ## Ladder: one step at a time, each with its test before going on
 1. **D2, one gas, 300 K:** in place Kn inf to 0.01. Published channel flow, thermal creep, heat flow and a second geometry are standard tests (tests/test_benchmarks.py, 10 s).
-   Slit into vacuum at delta = 20: W = 1.476 / 1.511 / 1.529 with outer distance 5 / 10 / 20 a, 1.546 extrapolated, against 1.535 (DSMC, hard spheres): done (audit_slit.py, BGK). To do: Shakhov next to a vacuum finds no solution.
+   Slit into vacuum at delta = 20: W = 1.476 / 1.511 / 1.529 with outer distance 5 / 10 / 20 a, 1.546 extrapolated, against 1.535 (DSMC, hard spheres): done (audit_slit.py, BGK). Shakhov next to a vacuum finds no solution; ES-BGK (es=True) does at delta 20, not at delta 1.
 2. **Viscosity of real D2:** done, `rate=collisions.gas.rate_d2` (Assael 1987, table; its printed formula is off). EIRENE's rate stays the default, for comparing. Effect per Kn: in the audit note.
 3. **Heat:** plates at a temperature ratio of 7 done (audit_plates.py, standard test): Shakhov within 0.5 % of the published Shakhov solution and 3 % of DSMC; BGK -26 % in dense gas. To do: rotation of D2 (published models: Holway, Rykov, Andries; paper of
    Frezzotti et al., Politecnico di Milano, re.public.polimi.it 11311/844592; the download needs a browser). Shakhov is not a general default: with the measured hot inflow treated as one gas it pumps 17 % too little.
@@ -28,7 +28,7 @@ Keep working until the usage limit; go on by itself after it resets. When the li
 - Done: coupling with collisions closed with EIRENE three times: pumped 0.3161 +- 0.0002 against 0.3161 +- 0.0008; gate 2 +1.0 +- 0.4 %, cause open.
 - Done: run10 in EIRENE, collisions raise pumping by 31 +- 2 %, of which D2-D2 about 12 and D with D2 about 16 (EIRENE, BGK, frozen plasma). So step 6 matters for real cases.
 - To the reviewer: collisions/hot.py, `partner` in dvm.py and `mix` in dgsweep.c, hot_dsmc.py, audit_plates.py.
-- D2 at 300 K in denser gas against DSMC (Kn 0.1-3, step.toml): /scratch/leuven/380/vsc38070/claude_keep/hot/a21-a24.txt, started 11:12.
+- D2 at 300 K in denser gas against DSMC (Kn 0.1-3, step.toml): /scratch/leuven/380/vsc38070/claude_keep/hot/a21-a24.txt, ; a31-a36 with ES-BGK, started 11:17 (a31, a32: Kn 0.3 and 0.1, longer).
 
 ## Ask the user
 - Energy groups for hot D2 (needed for a general answer, not only in dense gas; asked 2026-12-25 11:04) (candidate 1 of the hot molecules note): every part is published, the combination is not.

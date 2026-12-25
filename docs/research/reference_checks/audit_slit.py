@@ -60,7 +60,7 @@ def flow(delta, prandtl, L, h, D=48, S=12, T=300.0):
     n = max(delta, 1e-3) * v1 / RATE_EIRENE
     mesh = slit_mesh(L, h, D)
     s = dvm.solve(None, None, {"gate1": {"n": n, "T": T}, "gate2": {"n": VOID * n, "T": T}}, rate=(lambda x: RATE_EIRENE * np.sqrt(x / T)) if delta else 0, zeta_pump=1.0,
-                  D=D, S=S, mesh=mesh, accelerate=delta > 0, prandtl=prandtl, tol=1e-5)
+                  D=D, S=S, mesh=mesh, accelerate=delta > 0, prandtl=prandtl, tol=1e-5, es="ES" in os.environ)
     P, unit = mesh.panels, n * v1 / (2 * np.sqrt(np.pi))
     back = VOID * P["length"][P["label"] == "gate2"].sum()
     return s["fractions"]["gate2"] * s["inflow"] / unit - back, s

@@ -63,3 +63,18 @@ def test_heat_between_plates():
     from audit_plates import PUBLISHED, heat
     Q = heat(1.0, L=5.0, m=4, D=16, S=12)[0]
     assert Q == pytest.approx(PUBLISHED[1.0][1], rel=0.01) and Q == pytest.approx(PUBLISHED[1.0][0], rel=0.04)
+
+
+def test_es_bgk_against_its_published_solution():
+    """Same plates with the ES-BGK model: published 0.3144 (same figure), and nearer to DSMC (0.3097) than Shakhov."""
+    sys.path.insert(0, str(ROOT / "docs/research/reference_checks"))
+    from audit_plates import heat
+    assert heat(1.0, L=5.0, m=4, D=16, S=12, es=True)[0] == pytest.approx(0.3144, rel=0.01)
+
+
+def test_es_bgk_keeps_the_viscosity():
+    """At 300 K everywhere heat conduction plays no part: ES-BGK, Shakhov and BGK with the same viscosity pump nearly the same."""
+    geo = load_geometry(str(ROOT / "geometries/step.toml"))
+    gas = {"gate1": {"n": 1e20, "T": 300.0}, "gate2": {"n": 5e19, "T": 300.0}}
+    a, b = (dvm.solve(geo, 0.05, gas, D=24, accelerate=True, prandtl=p, es=p != 1) for p in (1.0, 2 / 3))
+    assert b["balance"] == pytest.approx(1, abs=1e-4) and a["fractions"]["pumped"] == pytest.approx(b["fractions"]["pumped"], abs=2e-3)
