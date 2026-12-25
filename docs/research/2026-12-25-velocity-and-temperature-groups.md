@@ -305,3 +305,20 @@ Fixed ratio 2, before this day's work and now, cases with hot gas: fractions wit
 
 Idea of the user: refine the groups by the density at each temperature, or by the distribution. Density alone is a poor guide (2.5 % of the molecules, 4 % error); energy is better, but not in thin gas (10 % of the energy at Kn 10, 0.6 % error).
 What counts is the energy that a group passes on in collisions, known in every round (`exchange`). At Kn 1 the energy is spread evenly over the groups in between, so uneven groups would save little there; not tested elsewhere. Script: `claude_keep/auto_groups/frac.py`.
+
+### Uneven groups: narrow where much energy is passed on (idea of the user, tested 2026-12-25 on a copy; not built, not reviewed)
+Energy that the molecules of a group carry into collisions with other groups, broad range at Kn 0.3, equal groups of 1.41: 357-505 K 25 %, 505-714 K 12 %, 714-1009 K 9 %, then 6.5, 5.4, 3.2, 4.5, 1.8, 0.3, 6.3 %; group 0 25 %.
+Rule tried ("equi"): width in ln(T) ~ (energy passed on per ln(T))^(-1/3): every group the same share of an error that goes with the square of its width (equidistribution, de Boor 1973). From one rough run with ratio 2.
+Our own numerical limits in it: narrowest 1.41, none wider than 4, each at most 1.5 times as wide as the one below.
+
+Broad range, Kn 0.3, full mesh (15 mm, D 24, tol 1e-4), against equal groups of 1.41 (simulation: pumped 0.3360):
+| Groups | number | pumped | fractions / density / energy up | time (rough run included; machine overloaded) |
+|---|---|---|---|---|
+| equal, 1.41 | 13 | 0.3319 | - | 182 s |
+| rule | 10 | 0.3311 | 0.23 / 0.27 / 0.38 % | 104 s |
+| 1.41 up to 1000 K, then 2 (by hand) | 9 | 0.3307 | 0.37 / 0.43 / 0.18 % | 77 s |
+
+Coarse mesh (30 mm, D 12), difference in fractions / density: Kn 0.3 equal 2 0.48 / 1.66, rule 0.30 / 0.37, by hand 0.45 / 0.54, reverse (narrow at the hot end) 0.42 / 1.57, **sudden step from 1.41 to 4 6.2 / 7.5 %**. Kn 1: equal 2 0.25 / 0.63, rule 0.06 / 0.06.
+12 % hot: 0.12 / 0.29, rule 0.09 / 0.17. All hot: 0.54 / 0.70, rule 0.28 / 0.26. In these three the rule costs about as much as equal 1.41 on the coarse mesh, because of the rough run; full mesh not run.
+Narrower than 1.41 at the cold end (1.19) does not settle well. An error estimate for uneven groups does not exist yet: `choose` works with equal ones.
+Scripts and results: `/scratch/leuven/380/vsc38070/claude_keep/uneven/`.
