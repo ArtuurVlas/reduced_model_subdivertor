@@ -1,7 +1,8 @@
 """Hot D2 mixed into the inflow of both gates: collisions/hot.py and dvm.py against particle simulation (audit_dsmc.c with the table cross_section.json), over density, hot share, temperature and shape.
 Open gates (all that arrives leaves), walls 300 K, pump captures 0.3. Flux through a gate: 300 K gas with density 9e19 / Kn, of which a share (of the flux) is replaced by gas at rest at T.
-Run from the root: python3 docs/research/reference_checks/hot_molecules/hot_dsmc.py <geometry> <mesh size [m]> <Kn> <T> <share> <molecules> <steps> [seed]"""
-import ctypes, json, subprocess, sys, tempfile, time
+Run from the root: python3 docs/research/reference_checks/hot_molecules/hot_dsmc.py <geometry> <mesh size [m]> <Kn> <T> <share> <molecules> <steps> [seed]
+Environment SIMONLY=1: only the simulation (for fine cells); the number of molecules is then set with a BGK solution on a 12 mm mesh."""
+import ctypes, json, os, subprocess, sys, tempfile, time
 from math import sqrt
 import numpy as np
 sys.path.insert(0, ".")
@@ -16,13 +17,16 @@ name, h, Kn, T, share, NP, steps = sys.argv[1], *(float(x) for x in sys.argv[2:7
 HERE = "docs/research/reference_checks/"; geo = load_geometry("geometries/%s.toml" % name); P, nodes, tri, _ = build_mesh(geo, h); mesh = dvm.Mesh(nodes, tri, P, 24); lab, L, w = P["label"], P["length"], mesh.area
 n = 9e19 / Kn; gas = {g: [{"n": n * (1 - share), "T": 300., "V": np.zeros(3)}, {"n": n * share * sqrt(300 / T), "T": T, "V": np.zeros(3)}] for g in ("gate1", "gate2")}
 kw = dict(mesh=mesh, D=24); f = lambda s: np.array([*s["fractions"].values()]); t = time.time()
-res = {"no collisions": dvm.solve(geo, h, gas, rate=0, S=28, **kw), "BGK, D2": dvm.solve(geo, h, gas, rate=rate_d2, S=28, accelerate=True, **kw), "two gases, Shakhov": hot.solve(geo, h, gas, prandtl=2 / 3, **kw), "two gases, BGK": hot.solve(geo, h, gas, **kw),
+only = "SIMONLY" in os.environ
+if only:
+    r0 = dvm.solve(geo, .012, gas, rate=rate_d2, S=28, accelerate=True, D=24); n_mean = np.average(r0["n"], weights=r0["mesh"].area); print("BGK, D2 on 12 mm:", f(r0).round(4), flush=True)
+res = {} if only else {"no collisions": dvm.solve(geo, h, gas, rate=0, S=28, **kw), "BGK, D2": dvm.solve(geo, h, gas, rate=rate_d2, S=28, accelerate=True, **kw), "two gases, Shakhov": hot.solve(geo, h, gas, prandtl=2 / 3, **kw), "two gases, BGK": hot.solve(geo, h, gas, **kw),
        "one gas, ES-BGK": dvm.solve(geo, h, gas, rate=rate_d2, S=28, accelerate=True, prandtl=2 / 3, es=True, **kw), "two gases, ES-BGK": hot.solve(geo, h, gas, prandtl=2 / 3, es=True, **kw)}; t1 = time.time() - t
 tab = json.load(open(HERE + "hot_molecules/cross_section.json")); lg = np.linspace(np.log(20.), np.log(6e5), 500); g = np.exp(lg)
 Kt = g * 1e-20 * np.exp(np.interp(np.log(.5 * M_D2 * g * g / hot.EV), np.log(tab["energy"]), np.log(tab["cross"])))
 src = [(b, inflow_per_length(x, P["normal"][b]) * L[b], sqrt(2 * K_B * x["T"] / M_D2)) for a, v in gas.items() for x in v for b in np.flatnonzero(lab == a)]
 so = tempfile.mktemp(suffix=".so"); subprocess.run(["gcc", "-O3", "-march=native", "-ffast-math", "-shared", "-fPIC", HERE + "audit_dsmc.c", "-o", so, "-lm"], check=True); lib = ctypes.CDLL(so); lib.run.restype = ctypes.c_long
-v0 = sqrt(2 * K_B * 300 / M_D2); zeta = panel_zeta(P, .3, complete_absorbance(P, None, .3)); Wt = np.average(res["BGK, D2"]["n"], weights=w) * w.sum() / NP; dt = .7 * h / v0 * min(1, 2 * Kn); skip = max(steps // 4, 1); nb = 10
+v0 = sqrt(2 * K_B * 300 / M_D2); zeta = panel_zeta(P, .3, complete_absorbance(P, None, .3)); Wt = (n_mean if only else np.average(res["BGK, D2"]["n"], weights=w)) * w.sum() / NP; dt = .7 * h / v0 * min(1, 2 * Kn); skip = max(steps // 4, 1); nb = 10
 pc = np.empty(mesh.B, np.int32); k, i = np.nonzero(mesh.nb < 0); pc[-1 - mesh.nb[k, i]] = k; ab, en, mom, info = np.zeros((nb, mesh.B)), np.zeros(mesh.B), np.zeros((mesh.K, 5)), np.zeros(3)
 a = lambda x, t=float: np.ascontiguousarray(x, t); q = lambda x: x.ctypes.data_as(ctypes.c_void_p); l, c = ctypes.c_long, ctypes.c_double
 A = [a(mesh.xy), a(mesh.tri, np.int32), a(mesh.nb, np.int32), a(w), a(P["p0"]), a(P["p1"]), a(P["normal"]), pc, a(zeta), np.full(mesh.B, v0), a([s[0] for s in src], np.int32), a([s[1] for s in src]), a([s[2] for s in src]), np.zeros((len(src), 3))]
