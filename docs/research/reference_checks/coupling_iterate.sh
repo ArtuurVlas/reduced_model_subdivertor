@@ -1,5 +1,6 @@
 #!/bin/bash
 # EIRENE <-> collision model, round after round (coupling_iterate.py). No Slurm. Usage: coupling_iterate.sh <new folder> <rounds> <particles> <iterations per round> <processes> <env of the solver>
+# COLLISIONS=real: real D2 below the gates instead of the collisions of EIRENE.
 # First guess START="molecules/s gate 1,gate 2,T1,T2". EIRENE's collision background goes from one round to the next (fort.13).
 H=$(dirname "$(readlink -f "$0")"); F=$1; ret=${START:-2e21,1.5e21,350,350}; mkdir "$F" || exit 1
 for k in $(seq 1 "$2"); do

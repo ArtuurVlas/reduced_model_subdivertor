@@ -4,6 +4,7 @@ down through the gates with its energy spectrum (wldnm, ewldm, run.log: coupling
 that goes up; the difference goes back as strata 8, 9 with its strength and temperature. Gas at rest at T crosses with mean energy 2 kT.
   python3 coupling_iterate.py eirene <case> <iterations to leave out>   (matplotlib/3.10.9-gfbf-2026.1 SciPy-bundle/2026.05-gfbf-2026.1)
   python3 coupling_iterate.py model <case>                              (modules of the solver); writes <case>/return.txt for the next round
+Environment COLLISIONS: eirene (default: the collisions of EIRENE itself), real (real D2) or none, for the gas below the gates (collisions/model.py).
 Whole loop: coupling_iterate.sh"""
 import glob, json, os, sys
 import numpy as np
@@ -23,7 +24,7 @@ if step == "eirene":
     print("EIRENE (%d iterations): D2 made below %.4g; down %s at %s K; straight up %s; down again of what was returned (strata 8, 9 x gates) %s" % (len(t), a.sum(), b.round(-17), (c / b / KT).round(), d.round(-17), m[n + 6:].round(-17)))
     sys.exit()
 W = os.path.abspath(HERE + "/../../.."); sys.path[:0] = [W, HERE]
-from collisions import dvm
+from collisions import model
 from coupling_spectrum import inflow, own_temperature, read
 from collisions.coupling import match, read_surfaces
 from radiosity.geometry import load_geometry
@@ -36,10 +37,11 @@ def released(p):
 edge = [S[i][1] - S[i][0] for i in gates]; down = [np.array([v[1], -v[0]]) / np.hypot(*v) for v in edge]; down = [n if n[1] < 0 else -n for n in down]        # normal towards the sub-divertor
 parts, info = inflow(case + "/run.log", d["skip"], d["down"], d["energy"], [np.hypot(*v) for v in edge], down, own=d["own"]); gas = dict(zip(("gate1", "gate2"), parts))
 print("D2 coming down: hot share %s, energy share of it %s, T of the cold part %s K" % (*info.T[:2].round(3), info[:, 2].round()))
-s = dvm.solve(geo, .015, gas, rate=dvm.RATE_EIRENE, D=48, S=int(os.environ.get("S", 28)), accelerate=True, released=released, tol=1e-6, T_max=float(os.environ.get("T_MAX", 150000)))
+choice = os.environ.get("COLLISIONS", "eirene")
+s = model.solve(geo, .015, gas, collisions=choice, D=48, S=int(os.environ.get("S", 28)), released=released, tol=1e-6, T_max=float(os.environ.get("T_MAX", 150000)))
 f = np.array(list(s["fractions"].values())); total = sum(d["made"]) + sum(d["down"]); up = f[1:] * total; own = np.array(d["own"])
 E = np.array([float((g["flux"] * g["energy"]).sum() / g["flux"].sum() / 1.602177e-19) for g in s["gates"].values()])
 spectra = read(case + "/run.log", d["skip"])[0]; Town = np.array([own_temperature(spectra, g, *x) for g, x in zip(gates, zip(d["down"], d["energy"], d["own"]))])
 new = up - own; Tnew = (E * up - Town * KT * own) / new / KT; assert (new > 0).all() and np.isfinite(Tnew).all()
 open(case + "/return.txt", "w").write("%.5e,%.5e,%.1f,%.1f" % (*new, *Tnew))
-print("model: per D2 made or coming down: pumped %.4f, up %.4f %.4f; pumped %.4g /s; energy going up %s eV; returned %s at %s K; straight up at %s K" % (*f, f[0] * total, E.round(4), new.round(-17), Tnew.round(), Town.round()))
+print("model (collisions: " + choice + "): per D2 made or coming down: pumped %.4f, up %.4f %.4f; pumped %.4g /s; energy going up %s eV; returned %s at %s K; straight up at %s K" % (*f, f[0] * total, E.round(4), new.round(-17), Tnew.round(), Town.round()))

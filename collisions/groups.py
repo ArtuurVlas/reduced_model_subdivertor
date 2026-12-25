@@ -97,10 +97,14 @@ class Anderson:
         return got - np.diff(G, axis=1) @ np.linalg.lstsq(np.diff(F, axis=1), F[:, -1], rcond=1e-8)[0]
 
 
-def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3, es=True, zeta_pump=0.3, absorbance=None, T_wall=300.0, T_reflect=None, released=None,
+def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3, es=True, zeta_pump=0.3, absorbance=None, T_wall=300.0, T_reflect=None, released=None, start=None,
           D=48, S=None, S_hot=16, mesh=None, tol=1e-5, outer=60, **kw):
     """As dvm.solve (accelerate is on). "fractions" are of the whole inflow; "n", "u", "T" of all groups together; "groups": density per group (N, K) [1/m^3];
-    "energy": [W/m] lost by the hot groups, given to group 0; "cold": the result of dvm.solve for group 0; "rounds": how often hot groups and group 0 were solved in turn."""
+    "energy": [W/m] lost by the hot groups, given to group 0; "cold": the result of dvm.solve for group 0; "rounds": how often hot groups and group 0 were solved in turn.
+    "gates": as dvm.solve, the speeds of all groups one after the other.
+    start: an earlier result on the same mesh. Its number of groups is kept as a minimum: an inflow that wavers around a limit between groups does not make the answer jump (0.1-0.2 %)."""
+    if start is not None and mesh is None:
+        mesh = start["mesh"]
     if mesh is None:
         panels, nodes, triangles, _ = build_mesh(geometry, mesh_size)
         mesh = dvm.Mesh(nodes, triangles, panels, D)
@@ -112,11 +116,12 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
     total_T = [x["T"] + HEAT * (x["V"]**2).sum() for v in gas.values() for x in v]
     number = lambda T: int(max(round(np.log(T / T0) / np.log(ratio)), 0))
     N = 1 if not total_T or max(number(x["T"]) for v in gas.values() for x in v) == 0 else int(np.ceil(np.log(max(total_T) / T0) / np.log(ratio))) + 2
+    N = max(N, len(start["groups"]) if start else 1)
     back = {g: t for g, t in gate_temperatures(P, gas, absorb, T_reflect).items() if np.isfinite(t)}
     kw = dict(kw, rate=rate, prandtl=prandtl, es=es, zeta_pump=zeta_pump, absorbance=absorbance, T_wall=T_wall, T_reflect=back, mesh=mesh, D=D, accelerate=True)
     own = np.zeros(mesh.B) if released is None else np.asarray(released(P) if callable(released) else released, float)
     if N == 1:
-        s = dvm.solve(geometry, mesh_size, gas, released=released, S=S, tol=tol, **kw)
+        s = dvm.solve(geometry, mesh_size, gas, released=released, S=S, tol=tol, start=start and start["cold"], **kw)
         return {**s, "groups": s["n"][None], "energy": (0.0, 0.0), "cold": s, "rounds": 1}
 
     part = [{g: [x for x in v if min(number(x["T"]), N - 1) == k] for g, v in gas.items()} for k in range(N)]
@@ -124,8 +129,8 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
     n0 = max(sum(x["n"] for x in v) for v in gas.values())
     c1, w1 = speed_quadrature(S_hot)
     grid, came = [None], [None]
-    out = np.stack([P["p1"][:, 1] - P["p0"][:, 1], P["p0"][:, 0] - P["p1"][:, 0]], 1) @ np.stack([mesh.ex, mesh.ey])
-    crossing = mesh.w * np.clip(-out, 0, None)
+    out_of = np.stack([P["p1"][:, 1] - P["p0"][:, 1], P["p0"][:, 0] - P["p1"][:, 0]], 1) @ np.stack([mesh.ex, mesh.ey])
+    crossing = mesh.w * np.clip(-out_of, 0, None)
     entering, energy_in = 0.0, 0.0
     for k in range(1, N):
         top = max([2 * ratio ** (k + 0.5)] + [(x["T"] + HEAT * (x["V"]**2).sum()) / T0 for v in part[k].values() for x in v])
@@ -146,7 +151,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
         return num, x, t, M_D2 / K_B * cov, third / d[:, None] - x * ((x**2).sum(1) + t / HEAT)[:, None] - 2 * times(cov, x)
 
 
-    def sweep(k, num, mom, sec, third, loss):
+    def sweep(k, num, mom, sec, third, loss, gout=None):
         """Group k with what exchange says is made: averages n, u, T, dev, flux of heat per triangle, arriving particles and energy per panel."""
         c, q, ref = grid[k]
         d, x, t, L, Q = gaussian(num, mom, sec, third)
@@ -156,7 +161,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
         src[..., 4:] = (d[:, None] * Q / v0**3)[:, None]
         stress[:] = (d[:, None] * (L / (2 * T0) + np.stack([x[:, 0]**2, x[:, 0] * x[:, 1], x[:, 1]**2], 1)))[:, None]
         # Prandtl number "infinite": the source is the Gaussian with exactly this tensor
-        m, hits, heat = mesh.sweep(src, nothing, np.zeros((mesh.B, len(c), 2)), np.ascontiguousarray(loss / v0), c, q, True, came[k], None, 1e12, ref, stress=stress, stressout=out)
+        m, hits, heat = mesh.sweep(src, nothing, np.zeros((mesh.B, len(c), 2)), np.ascontiguousarray(loss / v0), c, q, True, came[k], gout, 1e12, ref, stress=stress, stressout=out)
         m = m.mean(1)
         n = np.maximum(m[:, 0], 1e-14)
         x = m[:, 1:3] / n[:, None]
@@ -169,7 +174,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
 
     n, u, T = np.full((N, C), 1e-14 * n0), np.zeros((N, C, 2)), np.tile(T0 * ratio ** np.arange(N)[:, None], (1, C)).astype(float)
     hits, heat = np.zeros((N, mesh.B)), np.zeros((N, mesh.B))
-    s, old, partner, size, passes = None, None, {}, 0.0, 0
+    s, old, partner, size, passes = start and start["cold"], None, {}, 0.0, 0
     mix, used, change, history = Anderson(), None, 1.0, []
     dev, flux = np.zeros((N, C, 3)), np.zeros((N, C, 2))
     loss, num, mom, sec, third = exchange(n, u, T, ratio, dev, flux)
@@ -217,11 +222,25 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
         partner = dict(partner=(loss[0], U, t, num[0], np.concatenate([L, Q], 1)))
     else:
         raise RuntimeError(f"hot groups and cold gas do not settle in {outer} rounds")
+    ret = {g: dict(r) for g, r in s["gates"].items()}           # what leaves through the gates: group 0, then the hot groups with their own speeds
+    loss, num, mom, sec, third = exchange(n, u, T, ratio, dev, flux)
+    for k in range(1, N):
+        if num[k] @ w < 1e-9 * (num.sum(0) @ w) and not came[k].any():
+            continue
+        c, q, _ = grid[k]
+        gout = np.zeros((mesh.B, mesh.ND, len(c), 2))
+        sweep(k, num[k], mom[k], sec[k], third[k], loss[k], gout)
+        for r in ret.values():
+            p = r["panels"]
+            f, h = gout[p][..., 0], gout[p][..., 1]
+            r["speed"] = np.concatenate([r["speed"], c * v0])
+            r["flux"] = np.concatenate([r["flux"], mesh.w * np.clip(out_of[p], 0, None)[:, :, None] * f * (q * c) * zeta[p][:, None, None] * n0 * v0], 2)
+            r["energy"] = np.concatenate([r["energy"], 0.5 * M_D2 * v0**2 * (c**2 + np.divide(h, f, out=np.zeros_like(f), where=f > 0))], 2)
     unit = 0.5 * M_D2 * v0**3 * n0
     lost = unit * (energy_in - heat[1:].sum())
     given = 0.5 * M_D2 * w @ (sec[0][:, [0, 2, 3]].sum(1) - loss[0] * n[0] * (3 * K_B * T[0] / M_D2 + (u[0]**2).sum(1)))
     all_n = n.sum(0)
     all_u = (n[..., None] * u).sum(0) / all_n[:, None]
     all_T = (n * (T + HEAT * ((u - all_u)**2).sum(2))).sum(0) / all_n
-    return {"fractions": frac, "inflow": inflow, "balance": sum(frac.values()), "entering": entering * n0 * v0, "hits": hits.sum() * n0 * v0, "n": all_n, "u": all_u, "T": all_T,
+    return {"fractions": frac, "gates": ret, "inflow": inflow, "balance": sum(frac.values()), "entering": entering * n0 * v0, "hits": hits.sum() * n0 * v0, "n": all_n, "u": all_u, "T": all_T,
             "groups": n, "energy": (lost, given), "cold": s, "mesh": mesh, "rounds": rounds, "passes": passes, "history": history}

@@ -4,7 +4,8 @@ Open gates that count both directions. EIRENE gives, for the plasma and for one 
   through a gate, straight from a wall (wldnm). collisions/dvm.py gets the first two and gives all that goes up; the third part is already
 in EIRENE, so only the difference is returned. Repeated until that no longer changes (EIRENE's part is linear, dvm's is not).
   python3 coupling_gate_model.py eirene <folder with loop/ and open/> ...   (several = repeats, averaged; matplotlib/3.10.9-gfbf-2026.1 SciPy-bundle/2026.05-gfbf-2026.1)
-  python3 coupling_gate_model.py model [T of the D2 that comes down, K]      (modules of the solver)"""
+  python3 coupling_gate_model.py model [T of the D2 that comes down, K]      (modules of the solver)
+Environment COLLISIONS: which models to run (collisions/model.py), default "none eirene"; "real" is real D2."""
 import json, os, sys, time
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = "/tmp/claude-2538070/gate.json"
@@ -20,7 +21,7 @@ if sys.argv[1] == "eirene":
         out.append({q: {s: np.mean([np.asarray(e[f"{q}({s})"], float)[:105] for e in runs], 0).tolist() for s in range(1, 10)} for q in ("wldnm", "wldna", "wldrm", "wldra")})
     json.dump(out, open(OUT, "w")); sys.exit()
 W = os.path.abspath(HERE + "/../../.."); sys.path.insert(0, W)
-from collisions import dvm
+from collisions import model
 from collisions.coupling import SUBDIVERTOR, match, read_surfaces
 from radiosity.constants import K_B, M_D2
 from radiosity.geometry import load_geometry
@@ -32,7 +33,7 @@ part = lambda q: np.stack([sum(np.array(E[q][str(s)]) for s in ss) for ss in (ra
 free, came, up = part("wldrm")[:, walls - 1], -part("wldrm")[:, [103, 104]], part("wldnm")[:, [103, 104]]
 print("from the plasma [1/s]: D2 made at the walls below %.4g, D2 down through the gates %s, D2 straight up from the walls %s" % (free[0].sum(), came[0], up[0]))
 mesh = None
-for rate, name in ((0, "no collisions"), (dvm.RATE_EIRENE, "with collisions")):
+for name in os.environ.get("COLLISIONS", "none eirene").split():
     a, start, t = np.zeros(2), None, time.time()
     for step in range(12):
         w = np.array([1, *(a / unit)]); rel = w @ free; down = w @ came
@@ -42,7 +43,7 @@ for rate, name in ((0, "no collisions"), (dvm.RATE_EIRENE, "with collisions")):
             return out
         gas, Lg = {}, {g: np.hypot(*(S[i][1] - S[i][0])) for g, i in gate.items()}
         for j, g in enumerate(gate): gas[g] = {"n": down[j] / Lg[g] * 2 * np.sqrt(np.pi) / np.sqrt(2 * K_B * Tdown / M_D2), "T": Tdown}
-        s = dvm.solve(geo, .015, gas, rate=rate, absorbance=None, D=48, S=int(os.environ.get("S", 16)), mesh=mesh, start=start, accelerate=rate > 0, released=released, tol=1e-6, T_max=max(Tdown, 1000.)); mesh, start = s["mesh"], s
+        s = model.solve(geo, .015, gas, collisions=name, absorbance=None, D=48, S=int(os.environ.get("S", 16)), mesh=mesh, start=start, released=released, tol=1e-6, T_max=max(Tdown, 1000.)); mesh, start = s["mesh"], s
         f = np.array(list(s["fractions"].values())) * s["inflow"]; new = f[1:] - w @ up
         print(f"   {name}, round {step}: pumped {f[0]:.4g}, returned {new[0]:.4g} {new[1]:.4g}, change {abs(new - a).max() / new.max():.1e}"); done = abs(new - a).max() < 1e-4 * new.max(); a = new
         if done: break

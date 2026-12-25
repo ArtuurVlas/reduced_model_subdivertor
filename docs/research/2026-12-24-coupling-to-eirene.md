@@ -175,3 +175,20 @@ EIRENE run again with the corrected returned flow, three times (coupling_repeats
 
 The flow it asks EIRENE to return (2.312e21 and 1.702e21 per s, on average) is what it got (2.305e21, 1.693e21) within 0.5 %: settled. What is left is a small shift from gate 1 to gate 2, cause open
 (not looked at: angles and place along the gate of the D2 coming down). This says that the coupling is right, with EIRENE's own BGK model on both sides. It does not say that BGK is right for hot D2: see the note on hot molecules.
+
+## Switch for the collisions (2026-12-25, user: "keep ES-BGK and build the collision switch")
+`collisions/model.py`: `solve(..., collisions="eirene" | "real" | "none")`, default "eirene". The coupling scripts take it from the environment: `COLLISIONS=real`.
+- **eirene:** BGK with EIRENE's rate, now the full formula from xstel.f instead of a constant: exp(-20.945) T^0.25, for D2 at half the temperature and not below 0.1 eV, so constant up to 2300 K. No earlier result changes.
+- **real:** ES-BGK with the measured viscosity, hot gas in temperature groups. **none:** the view factor model.
+- All three give what goes up through every gate by direction, speed and energy, so `return_sources` works with each. `start=` an earlier result keeps its number of groups: no jump (0.1-0.2 %) when the inflow wavers around 424 K.
+
+One saved EIRENE round (coupling_test/iter1/r2, same input for all three; the density there is about 14 times too high, see Corrections):
+| | pumped | up gate 1 | up gate 2 | temperature handed back, gate 1 / 2 | time |
+|---|---|---|---|---|---|
+| eirene | 0.3146 | 0.3617 | 0.3237 | 460 / 428 K | 8 s |
+| real | 0.2931 (-6.8 %) | 0.3747 | 0.3322 | 328 / 295 K | 87 s |
+| none | 0.2971 (-5.6 %) | 0.3521 | 0.3508 | 260 / 245 K | 6 s |
+
+EIRENE's collisions give the energy of the hot molecules to all the gas, so it comes back 130 K warmer than with real D2.
+The saved return.txt of that round (2.306e21) is older than the correction of the inflow (d456b45); the switch is not the reason that it is now 2.287e21 (the old constant rate gives the same).
+Not done: a full loop with EIRENE and "real".
