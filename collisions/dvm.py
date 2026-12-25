@@ -63,12 +63,13 @@ class Mesh:
         if self.lib.order(_L(self.K), _L(2 * D), _p(xy), _p(tri), _p(self.nb), _p(self.ex), _p(self.ey), _p(self.order)):
             raise RuntimeError("no sweep order for a direction")
 
-    def sweep(self, src, em, shape, sig, c, q, full=False, gin=None, gout=None, pr=1.0, ref=1.0):
+    def sweep(self, src, em, shape, sig, c, q, full=False, gin=None, gout=None, pr=1.0, ref=1.0, mix=None, other=None):
         mom, arr, arrE = np.empty((self.K, 3, 6)), np.empty(self.B), np.empty(self.B)
         src, em = np.ascontiguousarray(src, float), np.ascontiguousarray(em, float)
         self.lib.dg_sweep(_L(self.K), _L(self.B), _L(self.ND), _L(len(c)), _p(self.xy), _p(self.tri), _p(self.nb), _p(self.order),
                           _p(self.ex), _p(self.ey), ctypes.c_double(self.w), _p(c), _p(q), _p(sig), _p(src), _p(em), _p(shape), _L(int(full)), ctypes.c_double(pr),
-                          None if gin is None else _p(gin), None if gout is None else _p(gout), _p(mom), _p(arr), _p(arrE), ctypes.c_double(ref))
+                          None if gin is None else _p(gin), None if gout is None else _p(gout), _p(mom), _p(arr), _p(arrE), ctypes.c_double(ref),
+                          None if mix is None else _p(mix), None if other is None else _p(other))
         return mom, arr, arrE
 
 
@@ -87,16 +88,34 @@ def speeds(S, T_max=1.0):
     return c, w / 2 * scale * a * np.cosh(a * (x + 1) / 2) * c * np.exp(-c**2 / T_max), 1 / T_max
 
 
+def incoming(mesh, gas, c, ref, n0, T0):
+    """Density [n0] and distribution (panels, directions, speeds, 2), as the sweeps want it, of the gas that comes in through the gates."""
+    label, v0 = mesh.panels["label"], np.sqrt(2 * K_B * T0 / M_D2)
+    n_in, gin = np.zeros(mesh.B), np.zeros((mesh.B, mesh.ND, len(c), 2))
+    for g, v in gas.items():
+        n_in[label == g] = sum(x["n"] for x in v) / n0
+        for x in v:
+            t, U = x["T"] / T0, np.asarray(x.get("V", (0, 0, 0)), float) / v0
+            along = (mesh.ex * U[0] + mesh.ey * U[1])[:, None]
+            f = x["n"] / n0 / t * np.exp(ref * c**2 - ((c - along)**2 + U[0]**2 + U[1]**2 - along**2) / t)
+            gin[label == g] += np.stack([f, (t / 2 + U[2]**2) * f], -1)
+    return n_in, gin
+
+
 def limited(m):
     """Moments (K, 3, 6) at the corners of every triangle, drawn towards the average of the triangle as far as needed to keep density and
     temperature positive at the corners: the linear scaling limiter of Zhang & Shu, J. Comput. Phys. 229 (2010) 8918. The averages do not change;
-    triangles without a problem are untouched. Needed next to a vacuum, where a linear profile undershoots."""
+    triangles without a problem are untouched; one whose average itself makes no sense (no gas gets there) counts as empty. Needed next to a vacuum, where a linear profile undershoots."""
     n, T = m[..., 0], lambda x: 1 + (x[..., 3] - 2 / 3 * (x[..., 1:3]**2).sum(-1) / x[..., 0]) / x[..., 0]
     with np.errstate(all="ignore"):
         bad = np.flatnonzero(~((n > 0) & (T(m) > 0)).all(1))
         if not len(bad):
             return m
         b, a = m[bad], m[bad].mean(1, keepdims=True)
+        empty = ~((a[..., 0] > 1e-12 * np.abs(m[..., 0]).max()) & (T(a) > 0))[:, 0]
+        a[empty] = 0.0
+        a[empty, 0, 0] = 1e-12 * np.abs(m[..., 0]).max()
+        b[empty] = a[empty]
         good = lambda x: ((x[..., 0] > 0.01 * a[..., 0]) & (T(x) > 0.01 * T(a))).all(1)
         lo, hi = np.zeros(len(bad)), np.ones(len(bad))
         for _ in range(30):
@@ -109,7 +128,7 @@ def limited(m):
 
 
 def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=48, S=None, tol=1e-6, outer=30,
-          mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0, T_wall=300.0, T_reflect=None, released=None, _thinner=0):
+          mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0, T_wall=300.0, T_reflect=None, released=None, partner=None, _thinner=0):
     """Fields are averages per triangle.
     T_wall [K]: walls and pump, one value or segment -> T. T_reflect: gate -> T [K] of what a partly absorbing gate sends back
     (default: the temperature of its inflow). Both as in radiosity.solver.run_model.
@@ -120,6 +139,8 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     rate: collisions per time and density [m^3/s], a number (default: EIRENE's) or a function of T [K] (collisions.gas.rate_d2: real D2).
     S: number of speeds, default 12, and 20 when the inflow is more than 8 times hotter than the surfaces (12 is then off by up to 0.002).
     prandtl: 1 = BGK, 2/3 = Shakhov model (right heat conduction at the same viscosity).
+    partner: collisions with another gas (collisions/hot.py): (rate per molecule [1/s], velocity (K, 2) [m/s], temperature [K]) per triangle of mesh;
+    each takes a molecule out and puts it back in the Maxwellian with that velocity and temperature.
     Result "gates": per gate the returning molecules by panel, direction and speed:
     flux [1/(m s)] that leaves through the gate, angle [rad] in the plane, in-plane speed [m/s], energy [J] per molecule.
     tol: relative error of the moments (without accelerate: their change in one flight). accelerate: fluid preconditioner (collisions/synthetic.py), for low Kn."""
@@ -147,14 +168,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     shape *= unit / (shape @ (q * c))[:, None]     # the same flux at every temperature, exactly
     shape = np.stack([shape, t / 2 * shape], -1)
     zeta = panel_zeta(P, zeta_pump, absorb)
-    n_in, gin = np.zeros(B), np.zeros((B, mesh.ND, S, 2))
-    for g, v in gas.items():
-        n_in[label == g] = sum(x["n"] for x in v) / n0
-        for x in v:
-            t, U = x["T"] / T0, np.asarray(x.get("V", (0, 0, 0)), float) / v0
-            along = (mesh.ex * U[0] + mesh.ey * U[1])[:, None]
-            f = x["n"] / n0 / t * np.exp(ref * c**2 - ((c - along)**2 + U[0]**2 + U[1]**2 - along**2) / t)
-            gin[label == g] += np.stack([f, (t / 2 + U[2]**2) * f], -1)
+    n_in, gin = incoming(mesh, gas, c, ref, n0, T0)
     # emitted flux of density 1 with these directions, per panel: exact conservation
     N = np.stack([P["p1"][:, 1] - P["p0"][:, 1], P["p0"][:, 0] - P["p1"][:, 0]], 1)
     into = -(N @ np.stack([mesh.ex, mesh.ey]))
@@ -166,11 +180,15 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     inflow = mesh.w * np.einsum("bd,bds,s->b", np.clip(into, 0, None), gin[..., 0], q * c) + free
     free = free / unit
     sweeps = [0]
+    if partner is not None:
+        out_rate = np.ascontiguousarray(partner[0], float) / v0
+        other = np.column_stack([np.asarray(partner[1]) / v0, np.asarray(partner[2]) / T0]).astype(float).copy()
 
     def once(x, gin, sig, full, gout=None):
         sweeps[0] += 1
         src = x[:M].reshape(K, 3, 6)
-        mom, arr, _ = mesh.sweep(limited(src) if full else src, x[M:], shape, sig, c, q, full, gin, gout, prandtl, ref)
+        pair = {} if partner is None or not full else dict(mix=out_rate / (sig + out_rate + 1e-300), other=other)
+        mom, arr, _ = mesh.sweep(limited(src) if full else src, x[M:], shape, sig + out_rate if pair else sig, c, q, full, gin, gout, prandtl, ref, **pair)
         if prandtl == 1 and gout is None:
             mom[..., 4:] = 0            # BGK does not use the heat flux
         return np.concatenate([mom.ravel(), refl * arr + (0 if gin is None else free)]), arr
@@ -242,9 +260,9 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
                 raise RuntimeError("no start found, also not at 1/4000 of the density: is part of the domain (nearly) empty?")
             # cold start too far off: first a rough solution at a quarter of the density
             thin = solve(geometry, mesh_size, {g: [{**x, "n": x["n"] / 4} for x in v] for g, v in gas.items()}, rate=rate, zeta_pump=zeta_pump,
-                         absorbance=absorbance, D=D, S=S, tol=1e-3, outer=outer, mesh=mesh, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=None if released is None else lambda P: np.asarray(released(P) if callable(released) else released, float) / 4, _thinner=_thinner + 1)
+                         absorbance=absorbance, D=D, S=S, tol=1e-3, outer=outer, mesh=mesh, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=None if released is None else lambda P: np.asarray(released(P) if callable(released) else released, float) / 4, partner=partner, _thinner=_thinner + 1)
             s = solve(geometry, mesh_size, gates, rate=rate, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=tol,
-                      outer=outer, mesh=mesh, start=thin, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=released)
+                      outer=outer, mesh=mesh, start=thin, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=released, partner=partner)
             return {**s, "sweeps": s["sweeps"] + thin["sweeps"] + sweeps[0], "time_mesh": t1 - t0, "time_solve": time.perf_counter() - t1}
         x, r = y, r_new
         history.append(error(x, r))

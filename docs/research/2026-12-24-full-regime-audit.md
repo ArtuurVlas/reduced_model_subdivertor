@@ -161,3 +161,19 @@ Strong flow near the speed of sound, tested nowhere before. W = flow relative to
 - For the measured inflow BGK pumps 5-6 % too much and changes the pumping in the wrong direction; Shakhov 17 % too little. EIRENE uses BGK. No model in the repository is right there yet.
 - The "below" rows used an input file that was overwritten later (0.2990 is now 0.3004 without collisions). A copy of today's input is in hot_molecules/below.json.
 - The cross section between 1 and 1000 eV is an interpolation in the source, not a measurement.
+
+## Hot gas as a gas of its own (added 2026-12-25, collisions/hot.py, thin_limit.py; not reviewed) [R]
+Hot inflow until its first wall hit = gas 1; the rest and all that the walls re-emit = gas 2. Between them the pairwise BGK model of Bobylev et al. (2018) with the cross section of Phelps. Nothing fitted.
+| Pumped, Kn 1, 15 mm | BGK, D2 | hot part free, cold Shakhov | two gases, cold BGK | **two gases, cold Shakhov** | DSMC (tabulated cross section) |
+|---|---|---|---|---|---|
+| 12 % at 2900 K | 0.3133 (+2.9 %) | 0.2902 (-4.7 %) | 0.3074 (+1.0 %) | **0.3052 (+0.2 %)** | 0.3045 |
+| 12 % at 20 000 K | 0.3351 (+9.8 %) | 0.2902 (-4.9 %) | 0.3118 (+2.2 %) | **0.2988 (-2.1 %)** | 0.3052 |
+| measured inflow | 0.3117 (+5.9 %) | 0.2939 (-0.1 %) | 0.2991 (+1.6 %) | **0.2894 (-1.7 %)** | 0.2943 |
+| measured, up gate 1 / 2 | 0.362 / 0.327 | 0.374 / 0.332 | 0.370 / 0.331 | 0.376 / 0.335 | 0.373 / 0.333 |
+
+- From up to 10 % off to about 2 % at most. Hot limit 2000 or 12 000 K: 0.2894 / 0.2889. About 20 s.
+- The free-flight limit is right for the measured inflow, but 5 % low in the other two: its agreement there must not be read as general.
+- What is left: a struck cold molecule (thousands of K) joins the cold gas and heats all of it at its next collision. BGK and Shakhov in the cold gas err on opposite sides. Do not average them: that would be tuning.
+- Not for dense gas (ITER, DEMO): in the slab the two-gas model has 24 % density error at tau 20. The energy groups of the hot molecules note reach 1.8 % there, with other errors left.
+- Only one geometry and Kn 1 so far, and the DSMC itself is still in review.
+- Phelps' cross section with isotropic scattering gives a viscosity 28 % too high at 300 K; used only among hot molecules.

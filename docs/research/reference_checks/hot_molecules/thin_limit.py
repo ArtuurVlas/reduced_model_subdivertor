@@ -1,7 +1,7 @@
 """collisions/hot.py (hot part free, the rest with collisions) against the reviewer's DSMC with the tabulated cross section (2026-12-24-full-regime-audit.md, last section).
 Run from the root: python3 docs/research/reference_checks/hot_molecules/thin_limit.py <2900 | 20000 | measured> [T_hot]
 measured: inflow of coupling_test/iter1/r2 (coupling_spectrum.py)."""
-import json, sys
+import json, sys, time
 import numpy as np
 R = "docs/research/reference_checks"; sys.path[:0] = [".", R]
 from collisions import dvm, hot
@@ -25,9 +25,11 @@ if case == "measured":
 else:
     T = float(case); gas = {g: [{"n": x / np.hypot(*v) * 2 * np.sqrt(np.pi) / np.sqrt(2 * K_B * T / M_D2), "T": T}] for g, v, x in zip(("gate1", "gate2"), edge, d["down"])}
 show = lambda name, f, e="": print("%-9s %-34s pumped %.4f  up %.4f %.4f %s" % (case, name, *f.values(), e), flush=True)
-kw = dict(D=24, accelerate=True, released=released); wide = dict(S=28, T_max=150000. if case == "measured" else None)
+kw = dict(D=24, released=released); wide = dict(accelerate=True, S=28, T_max=150000. if case == "measured" else None)
 show("no collisions", dvm.solve(geo, .015, gas, rate=0, **kw, **wide)["fractions"])
 show("BGK, D2", dvm.solve(geo, .015, gas, rate=rate_d2, **kw, **wide)["fractions"])
-for pr, nm in ((1., "BGK"), (2 / 3, "Shakhov")):
-    s = hot.solve(geo, .015, gas, T_hot=T_hot, rate=rate_d2, prandtl=pr, **kw); show("hot part free (> %g K), %s, D2" % (T_hot, nm), s["fractions"], "free path %.2f m, balance %.4f, out/in %.5f" % (s["path"], s["cold"]["balance"], sum(s["fractions"].values())))
+for pairs, pr in ((False, 2 / 3), (True, 1.), (True, 2 / 3)):
+    t = time.time(); s = hot.solve(geo, .015, gas, T_hot=T_hot, pairs=pairs, prandtl=pr, **kw)
+    show("%s (> %g K), cold %s" % ("two gases" if pairs else "hot part free", T_hot, "BGK" if pr == 1 else "Shakhov"), s["fractions"], "hot in/out %.4f, balance %.4f, mean n %.4g T %.0f, %d rounds, %.0f s"
+         % (s["hits"] / s["entering"], s["cold"]["balance"], np.average(s["n"], weights=s["mesh"].area), np.average(s["T"], weights=s["mesh"].area * s["n"]), s["rounds"], time.time() - t))
 print("%-9s DSMC, tabulated cross section        pumped %s" % (case, DSMC))
