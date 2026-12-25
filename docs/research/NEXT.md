@@ -24,6 +24,7 @@ Stick to the basics: one working model with the core physics, the same settings 
   **User, 2026-12-25 (about 13:50): "yes, keep ES-BGK and build the collision switch".** Done: collisions/model.py (eirene, real, none; default eirene), COLLISIONS= in the coupling scripts, note on the coupling. With the reviewer.
   **User, 2026-12-25 (about 14:05): "run the full coupling loop with real D2"** and an agent on the best number of velocity / temperature groups (literature + measurements), then a plan to decide on together.
   Running since 14:15, detached, local processes: /scratch/leuven/380/vsc38070/claude_keep/real_loop.sh -> coupling_test/iter_real (4 short rounds), then rep_real (3 repeats); control with EIRENE's collisions: rep_energy. Output iter_real.txt, rep_real.txt ("done" at the end).
+  Fix for dense hot gas (second review, findings_switch.md) is ready and tested in claude_keep/groups_dense_fix: copy over the worktree and commit **after** rep_real is done (the loop loads the solver from here).
   Agent's note: docs/research/2026-12-25-velocity-and-temperature-groups.md (nothing is built before the user has seen the plan).
   To choose with the user: speed of the hot cases, then atoms. Not checked: hot walls with groups, inflow near 424 K.
 - Still finishing, started before this: fine-cell simulations a51-a54, reviewer (findings in claude_keep/reviewer/findings.md).
