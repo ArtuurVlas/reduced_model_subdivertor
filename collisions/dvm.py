@@ -108,7 +108,7 @@ def limited(m):
     return m
 
 
-def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=48, S=12, tol=1e-6, outer=30,
+def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=48, S=None, tol=1e-6, outer=30,
           mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0, T_wall=300.0, T_reflect=None, released=None, _thinner=0):
     """Fields are averages per triangle.
     T_wall [K]: walls and pump, one value or segment -> T. T_reflect: gate -> T [K] of what a partly absorbing gate sends back
@@ -118,6 +118,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     gates: label -> {"n", "T", optional "V": drift (x, y, z) [m/s]} or a list of such Maxwellians. The energy of a drift out of the
     plane is kept, its momentum is not. T_max [K] sets the speed points (default from the gates).
     rate: collisions per time and density [m^3/s], a number (default: EIRENE's) or a function of T [K] (collisions.gas.rate_d2: real D2).
+    S: number of speeds, default 12, and 20 when the inflow is more than 8 times hotter than the surfaces (12 is then off by up to 0.002).
     prandtl: 1 = BGK, 2/3 = Shakhov model (right heat conduction at the same viscosity).
     Result "gates": per gate the returning molecules by panel, direction and speed:
     flux [1/(m s)] that leaves through the gate, angle [rad] in the plane, in-plane speed [m/s], energy [J] per molecule.
@@ -138,7 +139,9 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     free = np.zeros(B) if released is None else np.asarray(released(P) if callable(released) else released, float)
     n0 = max([sum(x["n"] for x in v) for v in gas.values()] + [2 * np.sqrt(np.pi) * free.max() / v0])
     hot = max([0.0, *(x["T"] + M_D2 * np.dot(x.get("V", (0, 0, 0)), x.get("V", (0, 0, 0))) / (3 * K_B) for v in gas.values() for x in v)])
-    c, q, ref = speeds(S, (max(hot, T_panel[emits].max()) if T_max is None else T_max) / T0)
+    top = (max(hot, T_panel[emits].max()) if T_max is None else T_max) / T0
+    S = S or (20 if top > 8 else 12)
+    c, q, ref = speeds(S, top)
     t = np.where(emits, T_panel / T0, 1.0)[:, None]
     shape, unit = np.exp(c**2 * (ref - 1 / t)), (q * c * np.exp(c**2 * (ref - 1))).sum()
     shape *= unit / (shape @ (q * c))[:, None]     # the same flux at every temperature, exactly
@@ -252,7 +255,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     frac = {"pumped": out[label == "pump"].sum(), **{g: out[label == g].sum() for g in gates}}
     if (abs(sum(frac.values()) - 1) > 1e-3 or history[-1] > tol) and tol < 1e-3:
         warnings.warn(f"not converged: fractions add up to {sum(frac.values()):.4f}, error {history[-1]:.1e}; "
-                      + ("take a smaller tol" if accelerate else "use accelerate=True"))
+                      + ("take a smaller tol, or more speeds (S)" if accelerate else "use accelerate=True"))
     # flux of returning molecules [1/(m s)] by panel, direction and speed, and their energy [J] in the plane + mean out of it
     ret = {}
     for g in gas:

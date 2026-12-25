@@ -45,3 +45,13 @@ def test_second_geometry():
     assert s["fractions"]["pumped"] == pytest.approx(m["pumped_fraction"], abs=2e-3)
     a, b = (dvm.solve(geo, h, gas(1e20), D=24, accelerate=True)["fractions"]["pumped"] for h in (0.05, 0.033))
     assert a == pytest.approx(b, abs=3e-4) and abs(a - m["pumped_fraction"]) > 3e-3        # the effect of collisions is ten times the mesh error
+
+
+def test_flow_through_a_slit():
+    """Strong flow, near the speed of sound: no collisions gives 1 by definition; delta = 20 into vacuum 1.535 (DSMC hard spheres, Sharipov & Kozak 2009).
+    With the outer boundary at 10 slit widths ours is 1.511 (1.546 extrapolated to a large room, see the audit note)."""
+    sys.path.insert(0, str(ROOT / "docs/research/reference_checks"))
+    from audit_slit import flow
+    assert flow(0, 1.0, 10, 0.3, D=24)[0] == pytest.approx(1, abs=2e-3)
+    W, s = flow(20, 1.0, 10, 0.15, D=16)
+    assert s["balance"] == pytest.approx(1, abs=5e-4) and W == pytest.approx(1.535, rel=0.025)

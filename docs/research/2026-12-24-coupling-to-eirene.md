@@ -157,5 +157,13 @@ Settled after two rounds. Three independent pairs with 3e5 particles (coupling_r
 | EIRENE + our solver (BGK, EIRENE's rate) | 0.3119 +- 0.0005 | 0.3647 +- 0.0002 | 0.3231 +- 0.0005 |
 | difference | -1.3 +- 0.3 % | +0.3 +- 0.1 % | +1.4 +- 0.4 % |
 
-A small but real difference, cause not found. No number was tuned. To look at: the angles and the place along the gate of the D2 coming down (we take a gas at rest, even along the gate), and noise in EIRENE's
-collision background. EIRENE's cell error would work the other way at 300 K.
+**Cause found (reviewer, 2026-12-25): two approximations in our own scripts, not the collision model.**
+1. The D2 that EIRENE itself sends up was taken at 300 K. Measured (energy going down minus energy of the signed spectrum): 440-515 K. EIRENE's own collisions heat it.
+2. The sum of Maxwellians followed the flux per energy bin only and lost 21-29 % of the energy. Now flux and energy per bin are both fitted, and the totals are kept (maxwellians_from_spectrum, energy=).
+Both use measured data only; nothing is tuned. The speeds now reach 150 000 K (28 points; 400 000 K gives the same).
+| model side of the same three pairs | pumped | up gate 1 | up gate 2 |
+|---|---|---|---|
+| corrected | 0.3162 +- 0.0004 | 0.3621 +- 0.0002 | 0.3217 +- 0.0006 |
+| difference with EIRENE alone | +0.0 +- 0.3 % | -0.4 +- 0.2 % | +1.0 +- 0.5 % |
+
+EIRENE has not yet been run again with the corrected returned flow (rep_energy, running). This says that the coupling is right, with EIRENE's own BGK model on both sides. It does not say that BGK is right for hot D2: see the note on hot molecules.

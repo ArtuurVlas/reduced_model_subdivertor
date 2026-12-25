@@ -197,3 +197,20 @@ def test_speed_points_resolve_cold_and_hot_gas(T_max):
     for T in np.geomspace(1, T_max, 9):
         f = np.exp((ref - 1 / T) * c**2) / T
         np.testing.assert_allclose([(q * f).sum(), (q * c * f).sum(), (q * c**2 * f).sum()], [0.5, np.sqrt(np.pi * T) / 4, 0.5 * T], rtol=1e-3)
+
+
+def test_default_speeds_are_enough_for_hot_inflow():
+    """2900 K into a room at 300 K: with 12 speeds the balance is off by 0.002 (found by the reviewer, 2026-12-25)."""
+    gas = {"gate1": {"n": 2e19, "T": 2900.0}, "gate2": {"n": 2e19, "T": 2900.0}}
+    a, b = (dvm.solve(box_geometry(), 0.05, gas, D=16, S=S, accelerate=True) for S in (None, 32))
+    assert a["balance"] == pytest.approx(1, abs=2e-4) and a["fractions"]["pumped"] == pytest.approx(b["fractions"]["pumped"], abs=3e-4)
+
+
+def test_positivity_limiter_keeps_averages():
+    m = np.zeros((3, 3, 6)); m[..., 0] = 1.0
+    m[1, :, 0] = [1.0, 0.3, -0.2]; m[2, 0, 1] = 2.0             # negative density; a corner with more flow energy than total energy
+    out = dvm.limited(m)
+    np.testing.assert_allclose(out.mean(1), m.mean(1), atol=1e-14)
+    np.testing.assert_array_equal(out[0], m[0])
+    T = 1 + out[..., 3] / out[..., 0] - 2 / 3 * ((out[..., 1:3] / out[..., :1])**2).sum(-1)
+    assert (out[..., 0] > 0).all() and (T > 0).all()

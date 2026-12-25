@@ -79,8 +79,8 @@ Pumped fraction:
 | D2 from the walls at 300 K + 12 % at 2900 K | 0.2990 | 0.3148 | 0.3044 | **0.3021** | 0.3039 |
 | same, 12 % at 20 000 K | 0.2990 | 0.3377 | 0.2736 | **0.2993** | 0.3071 |
 
-- **Shakhov is nearer than BGK** for hot inflow and for 2900 K gas in cold gas. BGK makes the effect of collisions there 5 times too strong (0.0158 against 0.0031). EIRENE (0.3167) has the same error.
-- **At 20 000 K neither works**: +0.038 and -0.026, where real collisions change almost nothing. Shakhov's density is 15 % too low. The target distribution of Shakhov is negative for 0.5 % of the gas
+- **Shakhov is nearer than BGK** for hot inflow and for 2900 K gas in cold gas. BGK makes the effect of collisions there 5 times too strong (0.0158 against 0.0031; about 4 times with the tabulated cross section, see the last section). EIRENE (0.3167) has the same error.
+- **At 20 000 K neither works**: +0.038 and -0.026, where real collisions change the pumped fraction almost nothing (corrected 2026-12-25: they do change the rest, gate 1 from 0.353 to 0.375 and the density by 13 %). Shakhov's density is 15 % too low. The target distribution of Shakhov is negative for 0.5 % of the gas
   (6 % in the worst cell) there, against 0.02 % (0.8 %) at 2900 K and under 0.01 % in the hot inflow case.
 - The measured D2 coming down is 80 % cold and 20 % hot, with a mean of 13 eV for the hot part [N]. That lies beyond the last row.
 - Published: Shakhov and ES-BGK are within about 10 % of DSMC for heat flux and shear between plates, 1-5000 K (Ambrus et al. 2020, arXiv 1909.11552, conclusions read [P]). No paper found on a hot minority in cold gas.
@@ -105,7 +105,7 @@ Pumped fraction:
 No number was fitted to an EIRENE result. What *is* tied to JT-60SA is the evidence: apart from section 3 and box tests, everything was tested in one geometry.
 
 ## 7. Gaps, ranked
-1. **Hot D2 in cold gas: no valid collision model.** Now: use `prandtl=2/3` for real D2 up to about 3000 K and do not trust either model above. Then literature on models with separate groups (hot and cold
+1. **Hot D2 in cold gas: no valid collision model.** Now: use `prandtl=2/3` for real D2 up to about 3000 K (not for the measured inflow of JT-60SA: 17 % too little pumping) and do not trust either model above. Then literature on models with separate groups (hot and cold
    as two species, or first collisions treated apart). Check the DSMC here with a public code (SPARTA) and the measured spectrum. No EIRENE run can answer this: EIRENE is BGK.
 2. **Viscosity of real D2.** 3 % of the pumped flux at Kn 1. A rate that follows the measured viscosity: one argument at one temperature, a small change for rate(T).
 3. **EIRENE on a finer mesh, one run.** Copy of shielded_kn0p5_coll, sub-divertor triangles of 5 mm with edges along the gates, 201 iterations. Expected 0.421 instead of 0.4137. The present run took 1.2 h on
@@ -137,3 +137,27 @@ Pumped fraction, sub-divertor, 15 mm, inflow 300 K, Kn = 9e19 / n:
 
 EIRENE's rate gives too low a viscosity at 300 K: up to 2.6 % too much pumping (Kn 0.3). With walls at 812 K the heat conduction matters more than the viscosity (+3 %).
 The audit's DSMC with the viscosity of D2 gives 0.3881 at Kn 1, 300 K.
+
+## Slit into vacuum (added 2026-12-25, audit_slit.py; not reviewed) [R]
+Strong flow near the speed of sound, tested nowhere before. W = flow relative to free molecular, delta = 20. Published 1.535: DSMC, hard spheres (Sharipov & Kozak 2009, quoted in arXiv 1808.03801 [S]).
+| outer boundary at | 5 a | 10 a | 20 a | extrapolated (error ~ 1/distance) |
+|---|---|---|---|---|
+| W, BGK with the viscosity of hard spheres | 1.476 | 1.511 | 1.529 | **1.546** (+0.7 %) |
+- No collisions: 0.9997 (exact: 1). Mesh at the lip 0.15 / 0.1 / 0.08 a: 1.508 / 1.511 / 1.512. Twice the directions +0.001, 20 instead of 12 speeds 0.000. The vacuum side holds 0.1 % of the density.
+- The distance of the outer boundary in the published run is not known to us; the paper that quotes it used 10 a.
+- Two errors in the solver came out: it restarted without end when a cell in the near-vacuum had a negative density (now stops), and it could not solve that case. Cure: the limiter of Zhang & Shu (2010), which keeps the averages.
+- Shakhov finds no solution next to the vacuum. Open.
+
+## Judged again with the measured cross section (reviewer, 2026-12-25; its DSMC uses the table of Phelps 1990 and the H2-H2 potential)
+| Pumped, Kn 1 | no collisions | BGK, EIRENE | BGK, D2 | Shakhov, D2 | DSMC |
+|---|---|---|---|---|---|
+| measured inflow of the test case | 0.2971 | 0.3104 | 0.3075 | 0.2443 | **0.2943 +- 0.0006** |
+| 12 % at 2900 K | 0.3004 | 0.3160 | 0.3132 | 0.3031 | **0.3045 +- 0.0003** |
+| 12 % at 20 000 K | 0.3004 | 0.3388 | 0.3351 | 0.2726 | **0.3052 +- 0.0002** |
+| hot inflow, Kn 2.5 | 0.3753 | 0.4950 | 0.4865 | 0.4718 | **0.4677 +- 0.0004** |
+| 300 K | 0.3607 | 0.3990 | 0.3905 | 0.3920 | **0.3866 +- 0.0003** |
+
+- The "vhs" column above has 1.5-4 times too many collisions above 10 eV: do not use it for the hot cases.
+- For the measured inflow BGK pumps 5-6 % too much and changes the pumping in the wrong direction; Shakhov 17 % too little. EIRENE uses BGK. No model in the repository is right there yet.
+- The "below" rows used an input file that was overwritten later (0.2990 is now 0.3004 without collisions). A copy of today's input is in hot_molecules/below.json.
+- The cross section between 1 and 1000 eV is an interpolation in the source, not a measurement.

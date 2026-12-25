@@ -4,10 +4,10 @@ Research only: no project code changed, no EIRENE run started. Marks:
 **[agent]** from the micro-macro/AFN note (`2026-12-24-micro-macro-afn.md`), sources and code not checked by me; **[note]** earlier note in this folder; **[own]** own reasoning or estimate.
 
 ## Answers
-1. **Are atoms the bottleneck? Only partly.** In the heavy fixed-plasma runs atoms take about 43-68 % of the tracing time and D2 32-57 %. In the coupled production runs, tracing of all neutrals is only about 4-7 % of the wall time.
+1. **Are atoms the bottleneck? Only partly.** Atoms take about 43-68 % of the tracing time and D2 32-57 %, **if histories are spread like the physical flux** (corrected 2026-12-25: run1-8 spend 99 % of their time on the puff and recombination strata, so their split is unknown). In the coupled production runs, tracing of all neutrals is only about 3-8 % of the wall time.
 2. **Where are atoms collisional?** In the dense divertor plasma, through charge exchange (CX) with D+: mean free path 0.1-15 mm. Below the dome they fly almost freely in JT-60SA, but not in ITER or DEMO.
 3. **GSIS for atoms? No, for a fixed plasma.** The problem is linear with one unknown per cell. One scalar diffusion equation as preconditioner does the job: 10-14 sweeps at every Kn tested. A full fluid solver (GSIS) stays useful for D2, and for D + D2 below an ITER/DEMO dome.
-4. **Plan:** first measure the split directly, then a linear D solver on a fixed plasma, tested against EIRENE. Replacing atoms alone gains at most a factor 1.8-3 in tracing time in run1-8, because the molecules remain.
+4. **Plan:** first measure the split directly, then a linear D solver on a fixed plasma, tested against EIRENE. Replacing atoms alone gains at most a factor 1.8-3 in tracing time (same condition as in 1), because the molecules remain.
 
 ## 1. Is it true? CPU split
 **Coupled production runs** (run9, run10, run_fixed_reflection) [measured]

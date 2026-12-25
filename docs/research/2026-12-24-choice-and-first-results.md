@@ -144,7 +144,7 @@ With 300 K inflow without drift (15 mm, 24 directions) the pumped fraction chang
 | 1 | 0.39905 | 0.40028 |
 | 0.5 | 0.42111 | 0.42174 |
 
-BGK is good enough for the pumped flux here; use Shakhov for temperatures. EIRENE itself uses BGK, so compare with prandtl=1.
+BGK is good enough for the pumped flux in this case (gas and walls near 300 K), **not for hot inflow** (corrected 2026-12-25, see the full regime audit); use Shakhov for temperatures near 300 K. EIRENE itself uses BGK, so compare with prandtl=1.
 
 ## Walls at 812 K, inflow at 300 K (reference_checks/hot_walls.py)
 Pumped fraction, BGK unless noted, 15 mm, 24 directions, 12 speeds, 0.5-2 s on 2 cores. 7.5 mm, 48 directions and 20 speeds change it by at most 0.0004.
@@ -236,7 +236,7 @@ Two properties of EIRENE's mesh, put into the solver (mesh 8 mm). Pumped fractio
 
 - EIRENE's cells: rate, flow and temperature averaged over its 15 mm triangles; molecules still restart where they collided.
 - Cut cells (found by the reviewer, seen in fort.46): 29 cells are cut by the gates. EIRENE divides by their full volume while only about 65 % has gas, so density and rate there are too low.
-- So the whole gap is EIRENE's mesh, and the solver itself is right to about 0.0002. This replaces the linearised estimate (1/2, 3/4, 90 % of the gap).
+- So the whole gap is EIRENE's mesh, and the solver solves the BGK equation to about 0.0002 (corrected 2026-12-25: this says nothing about how well BGK describes D2). This replaces the linearised estimate (1/2, 3/4, 90 % of the gap).
   It is a model of EIRENE's averaging: an EIRENE run on a finer mesh with edges along the gates would prove it directly.
 - EIRENE's higher rate above 1160 K changes nothing here: the hottest cell is about 880 K.
 
