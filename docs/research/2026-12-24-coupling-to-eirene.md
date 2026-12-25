@@ -241,7 +241,7 @@ Per D2 made or coming down, +- from the scatter between three repeats:
   At 5.3e18 the pumped fraction agrees as well without collisions: no test of the collision model. At 3.9e19 the difference is 13 % (pumped) and 22 % (gate 1) of the effect, if all of it comes from collisions; that is not known.
 - **Errors in the table are standard errors.** With three repeats the 95 % limits are 4.3 times as wide. Beyond doubt: gate 1 at 3.9e19 (-0.6 +- 0.2 %), real D2 pumped (-0.6 +- 0.4 % and -4.6 +- 0.3 %). Not on their own: gate 1 at 5.3e18
   (-0.4 +- 0.5 %), pumped at 3.9e19 (+0.4 +- 0.5 %).
-- Gate 1 is 0.4-0.6 % low at all three densities; not explained yet (separate note).
+- Gate 1 is 0.4-0.6 % low at all three densities; from the hand-over at the gates, not from the collisions (2026-12-25-why-gate1-is-low.md).
 - The -6.9 % for real D2 above belongs to 7e19, a density that no run has. No reference from EIRENE for these numbers: they are the effect of the collision model below the gates only; EIRENE keeps its own above them.
 - Real D2 needed only groups a factor 4 apart (estimated error 0.06 % and 0.3-0.5 %).
 - Collisions of D with D2 are in neither side (about half of the effect of collisions in run10).

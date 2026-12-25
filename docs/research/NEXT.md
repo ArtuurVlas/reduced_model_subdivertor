@@ -31,7 +31,7 @@ Stick to the basics: one working model with the core physics, the same settings 
   First part in and reported (18:20): 5.2e18 /m3, EIRENE's collisions, 3 pairs: pumped 0.3003 +- 0.0002 against 0.3005 +- 0.0008 (EIRENE alone), up gate 1 -0.4 +- 0.2 %, gate 2 +0.2 +- 0.3 %. Real D2 and dens_run10 still to come.
   Real D2 at 5.3e18: pumped 0.2983 (-0.6 +- 0.1 % against EIRENE's collisions), reported 18:50. dens_run10, EIRENE's collisions: pumped +0.4 +- 0.2, gate 1 -0.6 +- 0.1, gate 2 +0.3 +- 0.2 %, reported 19:12; real D2 pumped 0.2941 (-4.6 +- 0.1 %), done 19:27. All in the last section of the note on the coupling; reviewed (findings_density.md), corrected: not the collisionality of the runs themselves (walls 300 K, pump 30 %).
   Next to choose with the user: the loop with the walls and pump of run10.
-  **User, 2026-12-25 (about 19:15): "put an agent on why gate 1 comes out low".** Running (note 2026-12-25-why-gate1-is-low.md, work in claude_keep/gate1/). Report back.
+  **User, 2026-12-25 (about 19:15): "put an agent on why gate 1 comes out low".** Done, reported 20:00, with the reviewer (2026-12-25-why-gate1-is-low.md): the hand-over at the gates (place and direction of the D2 coming down), not the collisions. Fix possible, not built: ask the user.
   **User, 2026-12-25 (about 17:45): why is an exact match not possible, which assumption breaks it?** With an agent (note 2026-12-25-why-not-exact.md, work in claude_keep/exactness/). Report back.
   To choose with the user: speed of the hot cases, then atoms. Not checked: hot walls with groups, inflow near 424 K.
 - Still finishing, started before this: fine-cell simulations a51-a54, reviewer (findings in claude_keep/reviewer/findings.md).
