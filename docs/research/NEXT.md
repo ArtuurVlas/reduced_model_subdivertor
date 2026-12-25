@@ -30,11 +30,12 @@ Results of runs that may just have finished are in /scratch/leuven/380/vsc38070/
 An empty or missing result: run again with the command in the first line of hot_dsmc.py. First steps in a new session:
 1. Set the timer again. /tmp is new: make /tmp/claude-2538070 and copy env.sh from claude_keep.
 2. All models pump 0.4-2 % too much at 300 K, more at low Kn. Not the gas (same_gas.py, 0.1-0.4 %), not our solver (converged to 0.0001), at Kn 1 not the cells of the simulation (a41). At Kn 0.3 and 0.1 the cells may be too coarse: done for Kn 0.3 (6 mm): the plus drops from 1.5 to 1.0 % (BGK). Kn 0.1 with about 2 mm still to do; the rest (0.4-1 %) is the model itself or isotropic scattering in the simulation.
-   a43: hot case with 7.5 mm (compare with a33, 0.2436). If empty: run again.
+   Hot case (Kn 1, 12 % at 20 000 K) with 7.5 mm: 0.2440 instead of 0.2436, so nothing changes there either (two gases with ES-BGK +1.9 / 4.0 %).
 3. Reviewed: hot.py, hot_dsmc.py, audit_plates.py (last section of the audit). Not reviewed: ES-BGK (es=True in dvm.py, `stress` in dgsweep.c), same_gas.py. Start a reviewer for these.
 4. Use one cross section table in models and simulation in every comparison (same_gas.py does; the tables of hot_dsmc.py do not).
 
 ## Running or to finish
+- tests/test_box_regression.py: two tests fail (mesh not bit-identical to the stored one), also at 15099c5 and with radiosity/ unchanged. Probably the gmsh version (4.14.0 in env.sh); check in the environment the reference was made in. All others pass (2026-12-25 11:30).
 - Done: coupling with collisions closed with EIRENE three times: pumped 0.3161 +- 0.0002 against 0.3161 +- 0.0008; gate 2 +1.0 +- 0.4 %, cause open.
 - Done: run10 in EIRENE, collisions raise pumping by 31 +- 2 %, of which D2-D2 about 12 and D with D2 about 16 (EIRENE, BGK, frozen plasma). So step 6 matters for real cases.
 - To the reviewer: collisions/hot.py, `partner` in dvm.py and `mix` in dgsweep.c, hot_dsmc.py, audit_plates.py.
