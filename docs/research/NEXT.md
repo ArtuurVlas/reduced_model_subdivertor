@@ -20,6 +20,8 @@ Stick to the basics: one working model with the core physics, the same settings 
 - **Done and reported to the user (2026-12-25, notification sent):** 2026-12-25-model-comparison.md (all_cases.py, all_models_dsmc.py). Main numbers checked against the raw files; the reviewer has it now.
   **User, 2026-12-25 (answer to the question): "yes, build and test the temperature groups for hot D2".** So energy groups are approved: build, test on all EIRENE cases, DSMC cases and other geometry, compare
   with the ladder (same table), reviewer, then report. Alongside: helper equations off in thin gas (small speed gain).
+- **Groups built and tested (13:30):** collisions/groups.py, section "Model 8" of the comparison note: 11 real-D2 cases pumped 1.2 / 2.1 %, density 0.8 / 1.5 %; smallest of all models. With the reviewer.
+  Open: ratio 2 not converged when all inflow is hot (0.468 / 0.459 / 0.454 at 3 / 2 / 1.41): why; -1.9 % at 20 000 K below the gates; speed (exchange over empty groups, number of passes); cold gas BGK or ES-BGK.
 - Still finishing, started before this: fine-cell simulations a51-a54, reviewer (findings in claude_keep/reviewer/findings.md).
 - Parked: run10 with only D2-D2 in EIRENE (scratch coupling_test/real10_only_d2d2, done) against our solver (real_case_model.py, geometry jt60sa_subdivertor_run10; not working yet).
   **Open problem:** at the pump surface of run10 hits minus re-emitted D2 is 2 % of the hits, not the 5 % of the input, and the gas below the gates is 4 % out of balance when 5 % is assumed.

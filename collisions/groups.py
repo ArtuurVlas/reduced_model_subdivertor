@@ -171,6 +171,10 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
     s, old, partner, size, passes = None, None, {}, 0.0, 0
     mix, used, change, history = Anderson(), None, 1.0, []
     dev, flux = np.zeros((N, C, 3)), np.zeros((N, C, 2))
+    loss, num, mom, sec, third = exchange(n, u, T, ratio, dev, flux)
+    for k in range(1, N):                           # start: the hot gas alone, so that group 0 has what the walls send back, also when all the inflow is hot
+        if came[k].any():
+            n[k], u[k], T[k], dev[k], flux[k], hits[k], heat[k] = sweep(k, num[k], mom[k], sec[k], third[k], loss[k])
     for rounds in range(1, outer + 1):
         s = dvm.solve(geometry, mesh_size, part[0], released=own + (1 - zeta) * hits.sum(0) * n0 * v0 / P["length"], start=s, tol=min(1e-3, max(0.1 * tol, 0.03 * change)),
                       S=S or 16, T_max=size or None, **partner, **kw)

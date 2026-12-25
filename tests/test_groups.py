@@ -82,3 +82,10 @@ def test_mesh_and_group_width_do_not_matter(mix):
     finer, narrow = groups.solve(GEO, 0.035, MIX, **KW), groups.solve(GEO, 0.05, MIX, ratio=2**0.5, **KW)
     np.testing.assert_allclose(values(finer), values(mix), atol=1e-3)
     np.testing.assert_allclose(values(narrow), values(mix), atol=2e-3)
+
+
+def test_all_inflow_hot():
+    """Nothing comes in cold: group 0 only holds what the walls send back."""
+    s = groups.solve(GEO, 0.05, {"gate1": {"n": 2e19, "T": 1500.0, "V": (-500.0, -500.0, 0.0)}, "gate2": {"n": 1e19, "T": 1000.0}}, **KW)
+    assert s["balance"] == pytest.approx(1, abs=2e-4) and s["energy"][1] == pytest.approx(s["energy"][0], rel=1e-3)
+    assert s["cold"]["n"].min() > 0 and 300 < s["T"].mean() < 1500

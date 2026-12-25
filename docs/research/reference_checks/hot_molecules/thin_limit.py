@@ -4,13 +4,13 @@ measured: inflow of coupling_test/iter1/r2 (coupling_spectrum.py)."""
 import json, os, sys, time
 import numpy as np
 R = "docs/research/reference_checks"; sys.path[:0] = [".", R]
-from collisions import dvm, hot
+from collisions import dvm, groups, hot
 from collisions.coupling import match, read_surfaces
 from collisions.gas import rate_d2
 from radiosity.constants import K_B, M_D2
 from radiosity.geometry import load_geometry
 if "TABLE" in os.environ:          # the cross section of the simulation in the models too, also for the cold gas
-    tab = json.load(open(R + "/hot_molecules/cross_section.json")); hot.ENERGY, hot.CROSS = np.array(tab["energy"]), 1e-20 * np.array(tab["cross"]); hot.self_rate = rate_d2 = hot._self_rate()
+    tab = json.load(open(R + "/hot_molecules/cross_section.json")); hot.ENERGY, hot.CROSS = np.array(tab["energy"]), 1e-20 * np.array(tab["cross"]); hot.self_rate = groups.self_rate = rate_d2 = hot._self_rate()
 case, T_hot = sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else 2000.
 DSMC = {"2900": "0.3045", "20000": "0.3052", "measured": "0.2943 (gates 0.373 0.333)"}[case]
 geo = load_geometry("geometries/jt60sa_subdivertor.toml"); walls = np.array([*range(39, 74), *range(75, 82), *range(89, 103)])
@@ -28,6 +28,11 @@ else:
     T = float(case); gas = {g: [{"n": x / np.hypot(*v) * 2 * np.sqrt(np.pi) / np.sqrt(2 * K_B * T / M_D2), "T": T}] for g, v, x in zip(("gate1", "gate2"), edge, d["down"])}
 show = lambda name, f, e="": print("%-9s %-34s pumped %.4f  up %.4f %.4f %s" % (case, name, *f.values(), e), flush=True)
 kw = dict(D=24, released=released); wide = dict(accelerate=True, S=28, T_max=150000. if case == "measured" else None)
+if "RATIOS" in os.environ:         # only collisions/groups.py, with these group ratios
+    for x in os.environ["RATIOS"].split():
+        t = time.time(); s = groups.solve(geo, .015, gas, ratio=float(x), rate=rate_d2, **kw)
+        show("groups, ratio %s" % x, s["fractions"], "balance %.4f, mean n %.4g T %.0f, %d groups, %d rounds, %.0f s, DSMC %s" % (s["balance"], np.average(s["n"], weights=s["mesh"].area), np.average(s["T"], weights=s["mesh"].area * s["n"]), len(s["groups"]), s["rounds"], time.time() - t, DSMC))
+    sys.exit()
 show("no collisions", dvm.solve(geo, .015, gas, rate=0, **kw, **wide)["fractions"])
 show("BGK, D2", dvm.solve(geo, .015, gas, rate=rate_d2, **kw, **wide)["fractions"])
 for pairs, pr, es in ((False, 2 / 3, False), (True, 1., False), (True, 2 / 3, False), (False, 2 / 3, True), (True, 2 / 3, True)):

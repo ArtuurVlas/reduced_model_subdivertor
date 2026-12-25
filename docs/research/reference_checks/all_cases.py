@@ -1,6 +1,6 @@
 """The basic model on every EIRENE case of the isolated sub-divertor: error, time, and where the time goes. The same settings for every case, nothing chosen per case.
 Every case is solved from scratch on one core. First audit_extract.py. Usage: OMP_NUM_THREADS=1 python3 all_cases.py <model> <mesh size [m]> <directions over half a turn> <speeds> [out.json]
-Models: viewfactors (no collisions at all), fluid (collisions/fluid.py: isothermal, 300 K only), and with collisions/dvm.py bgk_eirene (EIRENE's collision rate), bgk_d2, shakhov, es (all three: viscosity of real D2).
+Models: viewfactors (no collisions at all), fluid (collisions/fluid.py: isothermal, 300 K only), and with collisions/dvm.py bgk_eirene (EIRENE's collision rate), bgk_d2, shakhov, es (all three: viscosity of real D2), and groups (collisions/groups.py).
 Without collisions the last four are the same: only bgk_eirene does those cases. The two-gas model (collisions/hot.py) equals es here: no case has inflow above its limit of 2000 K."""
 import json, sys, time
 from pathlib import Path
@@ -10,7 +10,7 @@ from radiosity.geometry import load_geometry
 from radiosity.mesh import build_mesh
 from radiosity.moments import moments
 from radiosity.solver import run_model
-from collisions import dvm, fluid, synthetic
+from collisions import dvm, fluid, groups, synthetic
 from collisions.gas import rate_d2
 import matplotlib.tri as mt
 E = np.load("/tmp/claude-2538070/audit/eirene_fields.npz"); model, h, D, S = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]); geo = load_geometry(W + "/geometries/jt60sa_subdivertor.toml"); A = {"gate1": .5, "gate2": .5}
@@ -23,7 +23,7 @@ def timed(cls, name, key):
     setattr(cls, name, g)
 timed(dvm.Mesh, "sweep", "sweep"); timed(synthetic.Accelerator, "update", "fluid"); timed(synthetic.Accelerator, "__call__", "fluid")
 t = time.perf_counter(); P, nodes, tr, _ = build_mesh(geo, h); t_gmsh = time.perf_counter() - t; t = time.perf_counter(); mesh = dvm.Mesh(nodes, tr, P, D); t_order = time.perf_counter() - t
-KIND = {"bgk_eirene": dict(rate=dvm.RATE_EIRENE), "bgk_d2": dict(rate=rate_d2), "shakhov": dict(rate=rate_d2, prandtl=2 / 3), "es": dict(rate=rate_d2, prandtl=2 / 3, es=True)}
+KIND = {"bgk_eirene": dict(rate=dvm.RATE_EIRENE), "bgk_d2": dict(rate=rate_d2), "shakhov": dict(rate=rate_d2, prandtl=2 / 3), "es": dict(rate=rate_d2, prandtl=2 / 3, es=True), "groups": {}}
 print(model, "| mesh %g mm: %d triangles, %d panels, %d directions, %d speeds | gmsh %.2f s, sweep order %.2f s (once per geometry)" % (h * 1e3, mesh.K, mesh.B, 2 * D, S, t_gmsh, t_order))
 tri, area = E["tri"], .5 * abs(np.cross(E["tri"][:, 1] - E["tri"][:, 0], E["tri"][:, 2] - E["tri"][:, 0]))
 k = 6; l = np.array([(i + 1 / 3, j + 1 / 3) for i in range(k) for j in range(k - i)] + [(i + 2 / 3, j + 2 / 3) for i in range(k - 1) for j in range(k - 1 - i)]) / k; l = np.c_[1 - l.sum(1), l]
@@ -48,6 +48,9 @@ for case in {"viewfactors": NO + YES, "bgk_eirene": NO + YES, "fluid": YES[:6]}.
                 except RuntimeError as x: r, why = None, str(x)
             if r is None: raise RuntimeError(why)
             t = r["time"]; f = np.array([*r["fractions"].values()]); n, u, T = r["n"], r["u"], 0 * r["n"] + 300.; assert len(n) == mesh.K; note = "relax %g, %d rounds, change left %.0e" % (relax, len(r["history"]), r["history"][-1])
+        elif model == "groups":
+            s = groups.solve(geo, h, g, absorbance=A, D=D, S=S, mesh=mesh, T_wall=Tw, T_reflect=refl, tol=1e-5); t = time.perf_counter() - t
+            f = np.array([float(x) for x in s["fractions"].values()]); n, u, T = s["n"], s["u"], s["T"]; note = "%d groups, %d rounds, %d passes" % (len(s["groups"]), s["rounds"], s.get("passes", 0))
         else:
             s = dvm.solve(geo, h, g, **({"rate": 0} if free else KIND[model]), absorbance=A, D=D, S=S, mesh=mesh, accelerate=not free, T_wall=Tw, T_reflect=refl, tol=1e-5); t = time.perf_counter() - t
             f = np.array([float(x) for x in s["fractions"].values()]); n, u, T = s["n"], s["u"], s["T"]
