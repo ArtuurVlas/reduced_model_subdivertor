@@ -267,7 +267,7 @@ Scripts and table: `/scratch/leuven/380/vsc38070/claude_keep/auto_groups/`.
 
 **Open:** ratio 4 in dense gas keeps a balance error of 0.1 % (also before). The estimate watches the fractions and the density, not the energy that goes up through the gates. A choice made at the start of a coupling loop is not checked again when the inflow changes a lot.
 
-### After the review (16:00-17:00; findings_auto.md of the reviewer). This replaces the way of choosing, the table of choices and "Open" above
+### After the review (2026-12-25, afternoon; findings_auto.md of the reviewer). This replaces the way of choosing, the table of choices and "Open" above
 The solver changes were right. The choice was not safe: the estimate was too low in 3 of 10 new cases, and runs that did not settle were used as answers. Changed:
 - **Why narrow groups did not settle:** when two groups have nearly the same local temperature, all products of their collisions jumped together from one group to the next, for ever. Now the products are spread over at least the width
   of one group when they are divided (numerical, vanishes as the ratio goes to 1; number, momentum and energy exact as before). The reviewer's case (900 / 500 / 300 K, ratio 1.41): balance 0.962 after 25 rounds before, 1.0000 after 8 rounds now.
