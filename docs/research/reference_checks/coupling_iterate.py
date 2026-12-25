@@ -29,19 +29,21 @@ from coupling_spectrum import inflow, own_temperature, read
 from collisions.coupling import match, read_surfaces
 from radiosity.geometry import load_geometry
 d = json.load(open(case + "/exchange.json"))
+x = float(open(case + "/rate.txt").read()) if os.path.exists(case + "/rate.txt") else 1.      # collision rate of this EIRENE run times x (RATE, coupling_test_inputs.py) = all flows times x here
 S = read_surfaces("/data/leuven/380/vsc38070/solps-iter/runs/JT60SA_narrow_Donly/shielded_kn2p5_nocoll/eirene_add_surfaces.input.json"); geo = load_geometry(W + "/geometries/jt60sa_subdivertor.toml")
 def released(p):
     q = match(p, S); out = np.zeros(len(q))
-    for i, r in zip(walls, d["made"]): out[q == i] = max(r, 0) / p["length"][q == i].sum()
+    for i, r in zip(walls, d["made"]): out[q == i] = x * max(r, 0) / p["length"][q == i].sum()
     return out
 edge = [S[i][1] - S[i][0] for i in gates]; down = [np.array([v[1], -v[0]]) / np.hypot(*v) for v in edge]; down = [n if n[1] < 0 else -n for n in down]        # normal towards the sub-divertor
-parts, info = inflow(case + "/run.log", d["skip"], d["down"], d["energy"], [np.hypot(*v) for v in edge], down, own=d["own"]); gas = dict(zip(("gate1", "gate2"), parts))
+parts, info = inflow(case + "/run.log", d["skip"], d["down"], d["energy"], [np.hypot(*v) for v in edge], down, own=d["own"]); gas = {g: [{**m, "n": x * m["n"]} for m in p] for g, p in zip(("gate1", "gate2"), parts)}
 print("D2 coming down: hot share %s, energy share of it %s, T of the cold part %s K" % (*info.T[:2].round(3), info[:, 2].round()))
 choice = os.environ.get("COLLISIONS", "eirene")
 s = model.solve(geo, .015, gas, collisions=choice, D=48, S=int(os.environ.get("S", 28)), released=released, tol=1e-6, T_max=float(os.environ.get("T_MAX", 150000)))
 f = np.array(list(s["fractions"].values())); total = sum(d["made"]) + sum(d["down"]); up = f[1:] * total; own = np.array(d["own"])
 E = np.array([float((g["flux"] * g["energy"]).sum() / g["flux"].sum() / 1.602177e-19) for g in s["gates"].values()])
 spectra = read(case + "/run.log", d["skip"])[0]; Town = np.array([own_temperature(spectra, g, *x) for g, x in zip(gates, zip(d["down"], d["energy"], d["own"]))])
-new = up - own; Tnew = (E * up - Town * KT * own) / new / KT; assert (new > 0).all() and np.isfinite(Tnew).all()
+n, A = s["n"], s["mesh"].area; new = up - own; Tnew = (E * up - Town * KT * own) / new / KT; assert (new > 0).all() and np.isfinite(Tnew).all()
 open(case + "/return.txt", "w").write("%.5e,%.5e,%.1f,%.1f" % (*new, *Tnew))
 print("model (collisions: " + choice + "): per D2 made or coming down: pumped %.4f, up %.4f %.4f; pumped %.4g /s; energy going up %s eV; returned %s at %s K; straight up at %s K" % (*f, f[0] * total, E.round(4), new.round(-17), Tnew.round(), Town.round()))
+print("   density below the gates %.3g /m3 (rate x %.4g); groups %s, their error %s" % (np.average(n, weights=A), x, s.get("ratio") or s.get("limits"), s.get("group_error")))

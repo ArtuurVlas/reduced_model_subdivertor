@@ -8,6 +8,8 @@ Closed loop, open gates (they only count) and all plasma strata on:
   "open_coll"   as "open" with BGK collisions, iterated [iterations] times: reference for the model with collisions. Time step 1e-12 s: plasma frozen
   "loop_coll"   as "loop" with BGK collisions, [iterations] times: one round of coupling_iterate.py. The gas returned through the gates now has its real
            strength and temperature: env RETURN="molecules/s gate 1,gate 2,T1,T2"
+env RATE=x: D2-D2 collision rate times x. With a frozen plasma the gas is linear but for these collisions, so this is the same as all sources and densities
+times x. 1/14.18 (one metre of the 14.18 m torus) gives the density the plasma really has; written to <new folder>/rate.txt for coupling_iterate.py.
 env FLIP=1: gates turned round, so wldnm with its energy ewldm counts what comes down and -wldrm what goes up.
 Usage: coupling_test_inputs.py <new folder> <particles per stratum> [open|loop|gate|open_coll|loop_coll] [iterations]; run it with coupling_test_run.csh. The original case is only read."""
 import json, os, shutil, sys, copy
@@ -15,7 +17,8 @@ from pathlib import Path
 R = Path("/data/leuven/380/vsc38070/solps-iter/runs/JT60SA_narrow_Donly"); src = R / "shielded_kn2p5_nocoll"
 new, npts = Path(sys.argv[1]), int(sys.argv[2]); mode = sys.argv[3] if len(sys.argv) > 3 else "first"
 if "/solps-iter/" in str(new.resolve()): sys.exit("not inside solps-iter")
-new.mkdir(parents=True); work = new / "b2mn.exe.dir"
+rate = float(os.environ.get("RATE", 1)); assert 0 < rate <= 100        # 0 would mean 1 to EIRENE
+new.mkdir(parents=True); (new / "rate.txt").write_text(repr(rate)); work = new / "b2mn.exe.dir"
 for d in ("", "tracing", "output", "batch_av", "run_av"): (work / d).mkdir()
 for f in [*src.glob("b2.*.parameters"), src / "b2mn.dat", src / "user_data.input", src / "b2fstati", src / "b2faveri", src / "mesh.extra", src / "input.dat", *src.glob("eirene_AMData.json"),
           src / "eirene_physics_model_nocollisions.input.json", *(src / f"fort.{i}" for i in (33, 34, 35))]:
@@ -69,7 +72,7 @@ if mode != "first":
     coll = "eirene_physics_model_collisions.input.json"; ph = json.loads((R / "shielded_kn2p5_coll" / coll).read_text()); spec = ph["PHYSICS_MODEL"]["SPECIES_SPEC"]; k = 0
     d, m2 = spec["ATOMS"]["SPECIES"][0], spec["MOLECULES"]["SPECIES"][0]
     assert d["REACTIONS"].pop(0)["IBGKA"] == 111 and m2["REACTIONS"][0]["IBGKM"] == 112; d["NRCA"] -= 1         # D-D collisions out: not in the model either
-    if mode not in ("open_coll", "loop_coll"): m2["REACTIONS"][0]["FREACM"] = 1e-12
+    m2["REACTIONS"][0]["FREACM"] = 1e-12 if mode not in ("open_coll", "loop_coll") else rate
     for f in (new, work): (f / coll).write_text(json.dumps(ph, indent=2))
     for m in find(e, "INCLUDE"):
         if m["INCLUDE"] == "eirene_physics_model_nocollisions.input.json": m["INCLUDE"] = coll; k += 1

@@ -26,6 +26,9 @@ Stick to the basics: one working model with the core physics, the same settings 
   **Loop done and reported (14:50):** pumped 0.2943 against 0.3161 with the collisions of EIRENE (-6.9 %), settled; last section of the note on the coupling. Fix for dense hot gas is in the solver.
   **Number of groups: done, main claim repeated, not reviewed** (2026-12-25-velocity-and-temperature-groups.md). Plan put to the user (15:20): nothing is built before the answer.
   **User said yes; built** (section 4 of the same note): number of speeds and of temperature groups chosen by the run, faster settling. Reviewed, corrected (same note, "After the review"), second look by the reviewer. Refined (uneven) groups: tested, user said yes, built in (last section of the note), with the reviewer. Overview for the user (groups, speed, accuracy): docs/research/2026-12-25-groups-overview.*, sent.
+  **User, 2026-12-25 (about 17:30): "yes, repeat the EIRENE comparison at the real density".** Running since 17:50 as local processes: claude_keep/density_loop.sh, RATE=0.0705 (5e18 /m3, the plasma of the tests
+  on the full torus) and RATE=0.55 (3.9e19, density of run10); results in scratch coupling_test/dens_real and dens_run10. Then: section in the note on the coupling, reviewer, report + notification.
+  **User, 2026-12-25 (about 17:45): why is an exact match not possible, which assumption breaks it?** With an agent (note 2026-12-25-why-not-exact.md, work in claude_keep/exactness/). Report back.
   To choose with the user: speed of the hot cases, then atoms. Not checked: hot walls with groups, inflow near 424 K.
 - Still finishing, started before this: fine-cell simulations a51-a54, reviewer (findings in claude_keep/reviewer/findings.md).
 - Parked: run10 with only D2-D2 in EIRENE (scratch coupling_test/real10_only_d2d2, done) against our solver (real_case_model.py, geometry jt60sa_subdivertor_run10; not working yet).
