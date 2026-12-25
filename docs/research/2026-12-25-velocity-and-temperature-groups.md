@@ -145,6 +145,35 @@ The last row lies within 0.1 % of the ratio 1.41 row in all four cases, for a fi
 12 % hot at **Kn 0.3** (not in the scans above) 0.2704 in 79 s, 0.2701 in 49 s. So 1.6-2 times faster and at most 0.12 % change.
 Scripts and results: `/scratch/leuven/380/vsc38070/claude_keep/vgroups/`; the simulation with hot walls: `reference_checks/hot_molecules/wall_dsmc.py`, `wall_compare.py`.
 
+### A broad range of temperatures at once (main session, 15:10-15:40; asked by the user; not reviewed)
+Until here every gate let in one or two temperatures. New cases `broad_*` in `cases.py`: the flux of every gate shared equally by 300, 1000, 3000 and 10 000 K. 15 mm mesh, D 24, S_hot 16, rate of the simulation. Kn of the inflow on 45 mm.
+Particle simulation (8-10 mm cells, error 0.02 %), pumped fraction and error of the models:
+| | simulation | ratio 1.41 | ratio 2 | ratio 4 | one gas, ES-BGK |
+|---|---|---|---|---|---|
+| Kn 1 | 0.2721 | -0.6 % | -0.9 % | -2.8 % | **+7.6 %** |
+| Kn 0.3 | 0.3360 | -1.0 % | **-1.7 %** | -3.6 % | +6.7 % |
+
+So with a broad range the groups **do** limit the accuracy (ratio 1.41 is better in both cases), and "about 1 %, whatever the groups" above is too kind. (r2 - r4)/3 predicts the step from 2 to 1.41 well: +0.6 / +0.65 % against +0.3 / +0.66 %.
+
+Difference with ratio 2 against collisionality: pumped / rms density in %, time of the run
+| Kn | ratio 4 | ratio 8 | one gas | time ratio 2 / 4 / 8 / one gas |
+|---|---|---|---|---|
+| 30 | -0.05 / 0.04 | -0.26 / 0.20 | +0.8 / 0.4 | 4 / 3 / 3 / 2 s |
+| 10 | -0.19 / 0.15 | -0.73 / 0.60 | +2.1 / 1.1 | 5 / 3 / 4 / 2 s |
+| 3 | -0.70 / 0.69 | -2.0 / 2.0 | +5.2 / 3.1 | 9 / 7 / 6 / 3 s |
+| 1 | -1.9 / 2.1 | -3.1 / 4.2 | +8.6 / 6.0 | 26 / 16 / 13 / 3 s |
+| 0.3 | -2.0 / 2.9 | +0.4 / 2.1 | +8.5 / 7.7 | 69 / 28 / 19 / 3 s |
+| 0.1 | 0.0 / not compared | +2.0 / not compared | +6.1 / not compared | about 91 (D 12, S_hot 8, 45 rounds) / 34 / 21 / 8 s |
+
+- In thin gas the error of coarse groups falls in proportion to 1/Kn: the user's idea (fewer groups when less collisional) is right. But thin cases take 4-9 s anyway. The time is in the dense cases.
+- At Kn 0.3 the pumped fraction of ratio 8 is right by chance (density 2.1 % off): a rule must look at the density too.
+- Kn alone is no good rule: the spread in the inflow and the share of hot gas count as well.
+
+**Bug found and corrected** (groups.py): Anderson was meant to start when the fractions change by less than 0.01 per round, but the variable tested was the one of the inner loop, so it could start early.
+Broad case at Kn 0.1, ratio 2: balance 1.11 with a warning (hidden by `python -W ignore`) before, 0.9999 after (45 rounds). At Kn 0.3 the answer is the same. All 88 collision and coupling tests pass; none of them would have caught it (box geometry does not show it, the real case takes 50-90 s).
+Still open: with a coarse mesh and tolerance (20-30 mm, 1e-3) this case stalls with the balance 0.3-0.6 % off. Three other ways to start Anderson were not better.
+Scripts and results: `/scratch/leuven/380/vsc38070/claude_keep/vgroups/broad/`.
+
 ### What to use for which error [M, combinations marked + were run together]
 | Numerical error wanted | No hot gas | With hot gas |
 |---|---|---|

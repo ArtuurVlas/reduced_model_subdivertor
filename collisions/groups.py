@@ -195,7 +195,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
         flux[0] = 2 / M_D2 * s["q"] / s["n"][:, None]
         got = np.concatenate([s["n"] / n0, s["u"].ravel() / v0, s["T"] / T0])
         # group 0 as the hot groups see it: predicted from the last rounds
-        y = mix(used, got) if mix.got or change < 0.01 else got              # plain repetition is slow but safe, so first that
+        y = mix(used, got) if mix.got or (history and history[-1] < 0.01) else got      # plain repetition is slow but safe, so first that
         n[0], u[0], T[0] = np.maximum(y[:C], 0.2 * got[:C]) * n0, y[C:3 * C].reshape(C, 2) * v0, np.maximum(y[3 * C:], 0.2 * got[3 * C:]) * T0
         used = np.concatenate([n[0] / n0, u[0].ravel() / v0, T[0] / T0])
         if rounds < 4:                              # speed points of group 0: follow its temperature at first, then keep them

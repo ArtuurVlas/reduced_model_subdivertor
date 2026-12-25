@@ -12,6 +12,9 @@ half = {"gate1": .5, "gate2": .5}
 def mix(Kn, share=0, T=300.):
     n = 9e19 / Kn
     return {g: [{"n": n * (1 - share), "T": 300.}] + ([{"n": n * share * sqrt(300 / T), "T": T}] if share else []) for g in half}
+def spread(Kn, temps):
+    "The flux of 300 K gas at this Kn, shared equally by gases of all these temperatures."
+    return {g: [{"n": 9e19 / Kn / len(temps) * sqrt(300 / T), "T": T} for T in temps] for g in half}
 seg = ("inner_wall", "pump", "outer_wall", "dome")
 CASES = {   # gas, extra keywords
  "cold_kn1": (mix(1), {}), "cold_kn0p1": (mix(.1), {}),
@@ -24,6 +27,7 @@ CASES = {   # gas, extra keywords
  "dome_kn2p5": (mix(2.5), dict(absorbance=half, T_wall={s: 1200. if s == "dome" else 300. for s in seg}, T_reflect={g: 300. for g in half})),
  "dome2400_kn0p5": (mix(.5), dict(absorbance=half, T_wall={s: 2400. if s == "dome" else 300. for s in seg}, T_reflect={g: 300. for g in half})),
  "allhot_dome": ({"gate1": {"n": 3.6e19, "T": 1500., "V": (-500., -500., 0.)}, "gate2": {"n": 3.6e19, "T": 1000., "V": (300., -500., 0.)}}, dict(absorbance=half, T_wall={s: 1200. if s == "dome" else 300. for s in seg}, T_reflect={g: 300. for g in half})),
+ "broad_kn1": (spread(1, (300., 1000., 3000., 10000.)), {}), "broad_kn0p3": (spread(.3, (300., 1000., 3000., 10000.)), {}),
  "walls_hot12": (mix(1, .12, 20000.), dict(absorbance=half, T_wall=812., T_reflect={g: 812. for g in half})),
 }
 def run(case, h=.015, D=24, S=None, S_hot=16, ratio=2., tol=1e-5, mesh=None, mod=groups, name=J, **more):
