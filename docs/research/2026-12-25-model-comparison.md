@@ -19,8 +19,8 @@ One fixed setting for every case and every model: 15 mm mesh, 48 directions, 12 
 No fitted number, and the 2000 K limit of model 7 is gone. The factor 2 is a resolution. Without hot gas it is exactly model 6. Same settings as the other real-D2 runs; mean / largest error in %.
 
 **Corrected:** the first version had too few collisions between groups, 1.5 times too few at 300 K (Phelps' table stops at 0.1 eV and was kept constant below; the rate was taken at one speed). Now: the cross section that also gives the
-viscosity of D2 (H2-H2 potential, 5-8 % high; the table of the simulation, `collisions/gas.py`), averaged over the relative speeds with the kinetic-theory weight for momentum and energy exchange. Chosen for that reason, not by error.
-So models 8 and the simulation now share one cross section: these errors test the collision model, not the cross section.
+viscosity of D2 (H2-H2 potential; 5-8 % high up to 600 K, 11 % at 1000 K, 19 % at 1500 K; the table of the simulation, `collisions/gas.py`), averaged over the relative speeds with the kinetic-theory weight for momentum and energy exchange. Chosen for that reason, not by error.
+So the hot groups and the simulation now share one cross section. The cold gas does not: it has the measured viscosity, a collision rate 5 % higher than the simulation at 300 K and 11 % at 1000 K.
 
 | Model | All 11 real-D2 cases: pumped | gates | mean density | The 6 with hot gas: pumped | mean density | Time with hot gas |
 |---|---|---|---|---|---|---|
@@ -48,6 +48,8 @@ The last three simulations were repeated by the reviewer: the old 0.3052 (20 000
 - Group width: all inflow hot 0.471 / 0.468 for ratio 2 / 1.41 (30 mm; the narrower one is nearer to the simulation), reviewer with the same rate 0.4673 at 1.26. Before the correction it converged to 0.453.
 - The simulation is itself some tenths of a % low because of its cells: differences below about 1 % say little.
 - **Time:** the user's hot inflow case 40 s (was 79: the inner loop ran 600 passes for nothing). Sweeps are 75 % of that.
+- **Dense gas with only hot inflow (after the second review):** 5 times the density of the user's hot inflow found no solution. Two causes, both numerical: the extrapolation between rounds started too early (now only near the end), and the profile
+  went below zero behind a beam that dies out within one cell (up to 0.6 % of the molecules appeared or vanished; now rebalanced). Now solved up to 10 times that density (Kn 0.25), balance within 1e-4. None of the numbers above changed.
 - Not checked: walls of very different temperature together with groups, inflow just below the first group limit (424 K), other geometries than JT-60SA and step.
 
 ## Main table

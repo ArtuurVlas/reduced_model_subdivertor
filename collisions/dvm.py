@@ -308,7 +308,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     for g in gas:
         k = label == g
         flux = mesh.w * np.clip(-into[k], 0, None)[:, :, None] * gout[k][..., 0] * (q * c) * zeta[k][:, None, None] * n0 * v0
-        ez = np.divide(gout[k][..., 1], gout[k][..., 0], out=np.zeros_like(flux), where=gout[k][..., 0] > 0)
+        ez = np.divide(gout[k][..., 1], gout[k][..., 0], out=np.zeros_like(flux), where=gout[k][..., 0] != 0)         # also where f undershoots: sums of flux x energy are exact
         ret[g] = {"panels": np.flatnonzero(k), "angle": np.arctan2(mesh.ey, mesh.ex), "speed": c * v0, "flux": flux,
                   "energy": 0.5 * M_D2 * v0**2 * (c**2 + ez)}
     return {"n": m[:, 0] * n0, "u": u * v0, "T": T0 * (1 + m[:, 3] / m[:, 0] - 2 / 3 * (u**2).sum(1)), "q": m[:, 4:] / 2 * n0 * M_D2 * v0**3, "stress": second.mean(1) * n0 * v0**2,

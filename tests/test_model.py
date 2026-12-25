@@ -58,6 +58,23 @@ def test_hot_molecules_go_up_with_their_energy():
     np.testing.assert_allclose(up(a), up(b), rtol=3e-3)
 
 
+def test_hot_groups_that_go_up():
+    """Dense enough that collisions turn hot molecules round before they reach a wall: number, energy and direction of the hot part, at a gate that takes half."""
+    hot = {"gate1": {"n": 4e19, "T": 1500.0}, "gate2": {"n": 2e19, "T": 1000.0}}
+    s = model.solve(GEO, 0.05, hot, collisions="real", absorbance={"gate1": 0.5, "gate2": 1.0}, T_reflect={"gate1": 300.0}, **KW)
+    P, cold = s["mesh"].panels, s["cold"]["gates"]
+    for g, r in s["gates"].items():
+        k = len(cold[g]["speed"])
+        number, energy = s["hot_up"][g]
+        assert number > 0.01 * r["flux"].sum()                                     # there is a hot part to test
+        assert r["flux"][:, :, k:].sum() == pytest.approx(number, rel=1e-3)
+        assert (r["flux"] * r["energy"])[:, :, k:].sum() == pytest.approx(energy, rel=2e-3)
+        d = (P["p1"] - P["p0"])[r["panels"]]
+        out = d[:, 1:] * np.cos(r["angle"]) - d[:, :1] * np.sin(r["angle"])        # across the gate; the sign that points out is the one of the cold gas
+        sign = np.sign((out * cold[g]["flux"].sum(2)).sum())
+        assert abs(r["flux"][:, :, k:][sign * out < -1e-12]).max() == 0
+
+
 def test_start_and_no_jump_at_a_group_limit():
     """An inflow just below the limit gets the groups of the solution it starts from."""
     warm = lambda T: {g: {**v, "T": T} for g, v in COLD.items()}

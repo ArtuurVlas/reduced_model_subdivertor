@@ -191,4 +191,19 @@ One saved EIRENE round (coupling_test/iter1/r2, same input for all three; the de
 
 EIRENE's collisions give the energy of the hot molecules to all the gas, so it comes back 130 K warmer than with real D2.
 The saved return.txt of that round (2.306e21) is older than the correction of the inflow (d456b45); the switch is not the reason that it is now 2.287e21 (the old constant rate gives the same).
-Not done: a full loop with EIRENE and "real".
+
+### Full loop with real D2 below the gates (2026-12-25, 14:15-14:46, local processes, no job)
+Four short rounds (6e4 particles), then three repeats with 3e5 particles and the same histories as the control (rep_energy: the same loop with EIRENE's collisions). coupling_real_against_eirene.py; +- from the scatter between the repeats.
+| | EIRENE's collisions | real D2 | change |
+|---|---|---|---|
+| pumped, per D2 made or coming down | 0.3161 | **0.2943 +- 0.0001** | **-6.9 %** |
+| up gate 1 / gate 2 | 0.3621 / 0.3218 | 0.3764 / 0.3293 | +4.0 / +2.3 % |
+| pumped per second | 2.674e21 | 2.538e21 | -5.1 % |
+| handed back to EIRENE, gate 1 / 2, per second | 2.312e21 / 1.702e21 | 2.488e21 / 1.814e21 | +7.6 / +6.6 % |
+| its temperature, gate 1 / 2 | 464 / 383 K | 331 / 287 K | |
+| D2 coming down again, gate 1 / 2 | 5.35e20 / 5.26e20 | 6.26e20 / 5.80e20 | +17 / +10 % |
+
+- **Settled:** after the first round the pumped fraction stays within 0.2928-0.2952. What the model wants to return is 0.9 / 1.7 % below what EIRENE was given in the repeats (the last short round was a bit high): the effect of that on the fractions is not measured.
+- The loop makes the difference in pumped molecules smaller, -5.1 % against -6.9 %: more D2 goes up, so more comes down again.
+- **What this is:** the effect of the collision model below the gates. EIRENE keeps its own collisions above them, so the loop is not real D2 everywhere, and there is no reference for this number from EIRENE. The gas here is about 14 times denser than in the production runs (Corrections above).
+- The model side takes about 90 s per round, EIRENE 6 minutes on 4 cores with 3e5 particles.

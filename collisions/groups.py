@@ -10,6 +10,8 @@ temperature of the walls, group k the gas around RATIO^k times the local tempera
 Published parts: multigroup slowing down of fast particles (Stamnes et al. 1991), pairwise collision terms (Bobylev et al. 2018); the combination is ours (user agreed 2026-12-25).
 RATIO is a resolution, not a physical number: the uniform gas converges to particle simulation as it goes to 1 (docs/research/reference_checks/hot_molecules/groups_uniform.py).
 """
+import warnings
+
 import numpy as np
 
 from collisions import dvm
@@ -84,7 +86,8 @@ def times(tensor, v):
 
 
 class Anderson:
-    """Anderson acceleration of a fixed-point iteration y = G(y) with the last `depth` rounds (Walker & Ni, SIAM J. Numer. Anal. 49 (2011) 1715)."""
+    """Anderson acceleration of a fixed-point iteration y = G(y) with the last `depth` rounds (Walker & Ni, SIAM J. Numer. Anal. 49 (2011) 1715).
+    Only for an iteration that is near its end: far from it the extrapolation can leave the physical range (seen in dense gas with only hot inflow)."""
 
     def __init__(self, depth=5):
         self.depth, self.used, self.got = depth, [], []
@@ -101,7 +104,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
           D=48, S=None, S_hot=16, mesh=None, tol=1e-5, outer=60, **kw):
     """As dvm.solve (accelerate is on). "fractions" are of the whole inflow; "n", "u", "T" of all groups together; "groups": density per group (N, K) [1/m^3];
     "energy": [W/m] lost by the hot groups, given to group 0; "cold": the result of dvm.solve for group 0; "rounds": how often hot groups and group 0 were solved in turn.
-    "gates": as dvm.solve, the speeds of all groups one after the other.
+    "gates": as dvm.solve, the speeds of all groups one after the other. "hot_up": gate -> what the hot groups bring through it, [1/(m s)] and [W/m].
     start: an earlier result on the same mesh. Its number of groups is kept as a minimum: an inflow that wavers around a limit between groups does not make the answer jump (0.1-0.2 %)."""
     if start is not None and mesh is None:
         mesh = start["mesh"]
@@ -168,6 +171,10 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
         t = 1 + m[:, 3] / n - 2 / 3 * (x**2).sum(1)
         good = (m[:, 0] > 1e-13) & (t > 1e-3)
         n, x, t = np.where(good, n, 1e-14), np.where(good[:, None], x, 0), np.where(good, t, ratio**k)
+        # Where a beam dies out within a cell, the linear profile undershoots behind it. Cut to zero there, the group would collide more often than the flight gave:
+        # keep the total (rebalance, as in neutron transport). Without such cells the factor is 1.
+        true, cut = (loss * w) @ m[:, 0], (loss * w) @ n
+        n = np.maximum(n * (true / cut if true > 0 else 1), 1e-14)
         cov = deviator(out.mean(1) / n[:, None], x, 0)
         Q = m[:, 4:] / n[:, None] - x * ((x**2).sum(1) + 1.5 * t)[:, None] - 2 * times(cov, x)
         return n * n0, x * v0, t * T0, np.where(good[:, None], cov - (t / 2)[:, None] * np.array([1.0, 0, 1]), 0) * v0**2, np.where(good[:, None], Q, 0) * v0**3, hits, heat
@@ -188,7 +195,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
         flux[0] = 2 / M_D2 * s["q"] / s["n"][:, None]
         got = np.concatenate([s["n"] / n0, s["u"].ravel() / v0, s["T"] / T0])
         # group 0 as the hot groups see it: predicted from the last rounds
-        y = got if used is None else mix(used, got)
+        y = mix(used, got) if mix.got or change < 0.01 else got              # plain repetition is slow but safe, so first that
         n[0], u[0], T[0] = np.maximum(y[:C], 0.2 * got[:C]) * n0, y[C:3 * C].reshape(C, 2) * v0, np.maximum(y[3 * C:], 0.2 * got[3 * C:]) * T0
         used = np.concatenate([n[0] / n0, u[0].ravel() / v0, T[0] / T0])
         if rounds < 4:                              # speed points of group 0: follow its temperature at first, then keep them
@@ -201,6 +208,10 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
         history.append(change)
         if rounds > 3 and max(history[-2:]) < tol:
             n[0], u[0], T[0] = s["n"], s["u"], s["T"]
+            break
+        if rounds > 20 and min(history[-11:]) >= min(history[:-11]) and min(history) < 100 * tol:
+            # it has stopped falling: where a beam dies out within one cell, a nearly empty group flickers there
+            warnings.warn(f"hot groups: the fractions still change by {max(history[-11:]):.0e} per round; a finer mesh at the gates helps")
             break
         old = new
         first, best, stuck = None, np.inf, 0
@@ -235,12 +246,13 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
             f, h = gout[p][..., 0], gout[p][..., 1]
             r["speed"] = np.concatenate([r["speed"], c * v0])
             r["flux"] = np.concatenate([r["flux"], mesh.w * np.clip(out_of[p], 0, None)[:, :, None] * f * (q * c) * zeta[p][:, None, None] * n0 * v0], 2)
-            r["energy"] = np.concatenate([r["energy"], 0.5 * M_D2 * v0**2 * (c**2 + np.divide(h, f, out=np.zeros_like(f), where=f > 0))], 2)
+            r["energy"] = np.concatenate([r["energy"], 0.5 * M_D2 * v0**2 * (c**2 + np.divide(h, f, out=np.zeros_like(f), where=f != 0))], 2)
     unit = 0.5 * M_D2 * v0**3 * n0
+    hot_up = {g: ((zeta * hits.sum(0))[r["panels"]].sum() * n0 * v0, (zeta * heat.sum(0))[r["panels"]].sum() * unit) for g, r in ret.items()}
     lost = unit * (energy_in - heat[1:].sum())
     given = 0.5 * M_D2 * w @ (sec[0][:, [0, 2, 3]].sum(1) - loss[0] * n[0] * (3 * K_B * T[0] / M_D2 + (u[0]**2).sum(1)))
     all_n = n.sum(0)
     all_u = (n[..., None] * u).sum(0) / all_n[:, None]
     all_T = (n * (T + HEAT * ((u - all_u)**2).sum(2))).sum(0) / all_n
-    return {"fractions": frac, "gates": ret, "inflow": inflow, "balance": sum(frac.values()), "entering": entering * n0 * v0, "hits": hits.sum() * n0 * v0, "n": all_n, "u": all_u, "T": all_T,
+    return {"fractions": frac, "gates": ret, "hot_up": hot_up, "inflow": inflow, "balance": sum(frac.values()), "entering": entering * n0 * v0, "hits": hits.sum() * n0 * v0, "n": all_n, "u": all_u, "T": all_T,
             "groups": n, "energy": (lost, given), "cold": s, "mesh": mesh, "rounds": rounds, "passes": passes, "history": history}

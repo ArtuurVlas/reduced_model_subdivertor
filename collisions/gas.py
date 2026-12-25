@@ -30,7 +30,7 @@ def rate_eirene(T):
 
 
 # Cross section of D2 with D2 for even scattering in all directions [m^2], against the energy of the moving molecule [eV]. Up to 0.75 eV 3/2 of the viscosity cross section in the
-# Silvera-Goldman H2-H2 potential (arXiv 1306.4332): its viscosity is 5-8 % above the measured one. From 1.3 eV momentum transfer of Phelps, J. Phys. Chem. Ref. Data 19 (1990) 653, Table 10.
+# Silvera-Goldman H2-H2 potential (arXiv 1306.4332): its viscosity is 5-8 % above the measured one up to 600 K, 11 % at 1000 K, 19 % at 1500 K. From 1.3 eV momentum transfer of Phelps, J. Phys. Chem. Ref. Data 19 (1990) 653, Table 10.
 # Made by docs/research/reference_checks/hot_molecules/make_table.py; the particle simulation uses the same table.
 ENERGY = np.array([
     0.004, 0.005022, 0.006305, 0.007917, 0.00994, 0.01248, 0.01567, 0.01967, 0.0247, 0.03101, 0.03893, 0.04888, 0.06137, 0.07705, 0.09674, 0.1215,
