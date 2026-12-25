@@ -266,3 +266,17 @@ In a coupling loop the choice is made once: `start=` keeps the ratio.
 Scripts and table: `/scratch/leuven/380/vsc38070/claude_keep/auto_groups/`.
 
 **Open:** ratio 4 in dense gas keeps a balance error of 0.1 % (also before). The estimate watches the fractions and the density, not the energy that goes up through the gates. A choice made at the start of a coupling loop is not checked again when the inflow changes a lot.
+
+### Share of hot gas in the inflow (asked by the user; 30 mm mesh, D 12, real D2; rest of the inflow 300 K)
+| Hot part of the flux | Kn | one gas off (pumped, against ratio 1.41) | change ratio 4 to 2 / 2 to 1.41 | chosen at 2 % | molecules / energy (n T) in the hot groups |
+|---|---|---|---|---|---|
+| 0.5 % at 20 000 K | 1 | +0.2 % | 0.06 / 0.01 % | 4 | 0.1 / 0.7 % |
+| 2 % at 20 000 K | 1 | +0.7 % | 0.24 / 0.06 % | 4 | 0.5 / 2.7 % |
+| 12 % at 20 000 K | 1 | +4.1 % | 1.1 / 0.28 % | 2 | 2.5 / 14 % |
+| 50 % at 20 000 K | 1 | +14.9 % | 2.5 / 0.69 % | 2 | 9 / 42 % |
+| 12 % at 3000 K | 1 | +2.1 % | 0.36 / 0.16 % | 4 | 2.1 / 5 % |
+| 50 % at 3000 K | 1 | +6.8 % | 0.65 / 0.51 % | 4 | 8.5 / 20 % |
+| 12 % at 20 000 K | 10 | +0.6 % | 0.01 / 0.00 % | 4 | 0.4 / 10 % |
+
+Idea of the user: refine the groups by the density at each temperature, or by the distribution. Density alone is a poor guide (2.5 % of the molecules, 4 % error); energy is better, but not in thin gas (10 % of the energy at Kn 10, 0.6 % error).
+What counts is the energy that a group passes on in collisions, known in every round (`exchange`). At Kn 1 the energy is spread evenly over the groups in between, so uneven groups would save little there; not tested elsewhere. Script: `claude_keep/auto_groups/frac.py`.
