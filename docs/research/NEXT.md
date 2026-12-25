@@ -2,12 +2,27 @@
 **Aim: better accuracy, without overfitting to the existing cases. Start simple with only D2 molecules, add complexity step by step.** The physics must hold for all machines.
 Keep working until the usage limit; go on by itself after it resets. When the list is empty: choose the next improvement yourself, nearest to the aim. Update this file after every step.
 
+## FIRST (user, 2026-12-25 about 12:00; goes before the ladder below)
+Stick to the basics: one working model with the core physics, the same settings for every case, nothing tuned. It does not have to be 100 % accurate.
+1. Freeze that model. Run it on all shielded cases of the user (cold, with and without collisions) and the hot ones.
+2. Report together: speed-up against EIRENE, where the time goes (bottleneck), error per case, and whether a general solution for the error exists.
+   Never optimise the error at one spot (a gate) if that can make another case worse.
+3. Report back with a notification on the phone. Then the user and Claude choose the improvements together; no further accuracy work before that.
+
 ## Rules (short)
 - No jobs without the user's yes (sbatch, srun, salloc, scancel): collect them under "Ask the user". Tests and small EIRENE copies run on the interactive session (8 cores; copies in $VSC_SCRATCH).
 - Existing literature first, no invented methods, no fitted numbers. A mismatch means: look for the missing physics or the numerical error, never adjust a number.
 - Write only in this worktree, scratch, memory and /tmp/claude-2538070. solps-iter read-only, the Eirene module never. Commit locally after every step, no push (was refused), no Claude lines in commits.
 - Every finished piece goes to the reviewer agent (or a new one after a restart). Withdraw wrong statements openly.
 - Accuracy is judged on: published benchmarks, particle simulation (DSMC) and EIRENE, over Kn, temperature and geometry. A new step must not make an earlier benchmark worse.
+
+### State of FIRST (2026-12-25 11:55)
+- An agent compares the models from basic to advanced (view factors, fluid, BGK, BGK with real viscosity, Shakhov / ES-BGK, two gases) on the 15 finished EIRENE cases and on other problems.
+  Result: 2026-12-25-model-comparison.md, script reference_checks/all_cases.py. Then: check it, report, notification on the phone.
+- Still finishing, started before this: fine-cell simulations a51-a54, reviewer (findings in claude_keep/reviewer/findings.md).
+- Parked: run10 with only D2-D2 in EIRENE (scratch coupling_test/real10_only_d2d2, done) against our solver (real_case_model.py, geometry jt60sa_subdivertor_run10; not working yet).
+  **Open problem:** at the pump surface of run10 hits minus re-emitted D2 is 2 % of the hits, not the 5 % of the input, and the gas below the gates is 4 % out of balance when 5 % is assumed.
+  Sort this out before using any run10 number with "0.05 x hits"; the relative change of the hits (+31 %) does not use it.
 
 ## Ladder: one step at a time, each with its test before going on
 1. **D2, one gas, 300 K:** in place Kn inf to 0.01. Published channel flow, thermal creep, heat flow and a second geometry are standard tests (tests/test_benchmarks.py, 10 s).

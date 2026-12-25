@@ -1,7 +1,7 @@
 """How much do neutral collisions change the pumping in a real case? EIRENE alone, plasma frozen (time step 1e-12 s): a copy of a production run in scratch, with
 counting gates (open, turned round: wldnm = D2 coming down, with its energy spectrum in run.log; -wldrm = going up). Nothing in solps-iter is changed.
-Usage: real_case_inputs.py <run> <new folder> <all|no_d2d2|none> <factor on the particles> <iterations>; run it with coupling_test_run.csh, read it with real_case_compare.py
-  all: as in the run (BGK for D-D, D-D2, D2-D2); no_d2d2: D2-D2 off; none: all four off (rate x 1e-12, not removed: see coupling_test_inputs.py)"""
+Usage: real_case_inputs.py <run> <new folder> <all|no_d2d2|only_d2d2|none> <factor on the particles> <iterations>; run it with coupling_test_run.csh, read it with real_case_compare.py
+  all: as in the run (BGK for D-D, D-D2, D2-D2); no_d2d2: D2-D2 off; only_d2d2: the other three off (then the D2 below the gates is a closed problem for a D2 model); none: all four off (rate x 1e-12, not removed: see coupling_test_inputs.py)"""
 import json, os, shutil, sys
 from pathlib import Path
 R = Path("/data/leuven/380/vsc38070/solps-iter/runs/JT60SA_narrow_Donly"); src, new, mode, factor, its = R / sys.argv[1], Path(sys.argv[2]), sys.argv[3], float(sys.argv[4]), sys.argv[5]
@@ -32,8 +32,9 @@ ph = json.loads((src / "eirene_physics_model.input.json").read_text()); off = 0
 for kind, b, f in (("ATOMS", "IBGKA", "FREACA"), ("MOLECULES", "IBGKM", "FREACM")):
     for s in ph["PHYSICS_MODEL"]["SPECIES_SPEC"][kind]["SPECIES"]:
         for r in s["REACTIONS"]:
-            if r[b] > 0 and (mode == "none" or mode == "no_d2d2" and kind == "MOLECULES" and r[b] == 112): r[f] = 1e-12; off += 1
-assert off == {"all": 0, "no_d2d2": 1, "none": 4}[mode], off
+            d2d2 = kind == "MOLECULES" and r[b] == 112
+            if r[b] > 0 and (mode == "none" or mode == "no_d2d2" and d2d2 or mode == "only_d2d2" and not d2d2): r[f] = 1e-12; off += 1
+assert off == {"all": 0, "no_d2d2": 1, "only_d2d2": 3, "none": 4}[mode], off
 (new / "eirene_physics_model.input.json").write_text(json.dumps(ph, indent=2))
 a = json.loads((src / "eirene_add_surfaces.input.json").read_text()); A = a["ADDITIONAL_SURFACES"]; assert A["NLIMI"] == 103
 for s in json.loads((R / "shielded_kn2p5_nocoll/eirene_add_surfaces.input.json").read_text())["ADDITIONAL_SURFACES"]["SURFACES"]:
