@@ -223,8 +223,10 @@ Holway 1966: the target is a Gaussian with the measured stresses, so it can neve
 | Kn 1 | -5.5 / 3.8 % | +0.8 / 0.9 % | +1.3 / 1.1 % |
 | step.toml, Kn 0.3 | -4.4 / 2.4 % | +0.6 / 0.7 % | +0.8 / 0.6 % |
 
-Pumped / rms density. The viscosity of the simulated gas is about 5 % above the measured one that the models use, which explains part of the plus. Kn 0.3 and 0.1 in JT-60SA are being repeated: the first runs were too short (at Kn 0.1 only 82 % came out of what
-went in), so their numbers do not count.
+Pumped / rms density. The viscosity of the simulated gas is about 5 % above the measured one that the models use, which explains part of the plus.
+JT-60SA at Kn 0.3, long enough: no collisions -13.7 / 10.0 %, BGK +1.5 / 1.4 %, Shakhov +1.8 / 1.3 %, ES-BGK +2.2 / 1.7 %. (A first run at Kn 0.1 was too short: only 82 % came out of what went in; its numbers do not count.)
+
+**Why are all models a little high?** Not the gas: with the simulated gas's own cross section in the models (same_gas.py) the differences change by only 0.1-0.4 % at 300 K. Next suspect: the size of the cells of the simulation (12 mm against a free path of 13 mm at Kn 0.3). Being tested.
 
 ### ES-BGK with hot gas (same cases as above; pumped / rms density against DSMC)
 | Case | BGK, one gas | two gases, Shakhov | two gases, BGK | ES-BGK, one gas | **two gases, ES-BGK** |
