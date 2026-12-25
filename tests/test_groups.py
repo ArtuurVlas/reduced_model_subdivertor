@@ -147,7 +147,7 @@ def test_groups_chosen_again_when_the_inflow_becomes_hot(monkeypatch):
     calls = []
     monkeypatch.setattr(groups, "choose", lambda *a, **k: calls.append(1) or [(dict(ratio=2.0), 0.01), (dict(ratio=4.0), 0.03)])
     s = groups.solve_within(GEO, 0.05, COLD, **KW)
-    assert s["rounds"] == 1 and not calls                                       # no hot gas: no groups, no trials
+    assert s["rounds"] == 1 and not calls and np.isnan(s["group_error"])         # no hot gas: no groups, no trials, no estimate
     s = groups.solve_within(GEO, 0.05, MIX, start=s, **KW)
     assert len(calls) == 1 and s["ratio"] == 2 and s["group_error"] == 0.01
     groups.solve_within(GEO, 0.05, {g: [{**x, "n": 1.2 * x["n"]} for x in (v if isinstance(v, list) else [v])] for g, v in MIX.items()}, start=s, **KW)
@@ -163,6 +163,8 @@ def test_choice_kept_around_the_hot_limit_and_repeated_for_other_walls(monkeypat
     s = None
     for T in (415.0, 433.0, 415.0, 433.0):                                      # around 424 K, with hotter gas next to it
         s = groups.solve_within(GEO, 0.05, gas(T), start=s, **KW)
+    assert len(calls) == 1
+    groups.solve_within(GEO, 0.05, gas(415.0), start=s, T_wall=302.0, **KW)      # nearly the same walls
     assert len(calls) == 1
     groups.solve_within(GEO, 0.05, gas(415.0), start=s, T_wall=350.0, **KW)
     assert len(calls) == 2
@@ -193,6 +195,38 @@ def test_wider_groups_when_a_run_does_not_settle(monkeypatch):
     with pytest.warns(UserWarning, match="ratio 2.00 instead"):
         s = groups.solve_within(GEO, 0.05, MIX, **KW)
     assert s["ratio"] == 2 and s["group_error"] == 0.03
+
+
+def test_once_more_from_nothing_when_a_start_fails(monkeypatch):
+    real, starts = groups.solve, []
+    def solve(*a, start=None, **k):
+        starts.append(start is not None)
+        if start is not None:
+            raise RuntimeError("does not settle")
+        return real(*a, **k)
+    s = groups.solve_within(GEO, 0.05, COLD, **KW)
+    monkeypatch.setattr(groups, "solve", solve)
+    with pytest.warns(UserWarning, match="from nothing"):
+        groups.solve_within(GEO, 0.05, COLD, start=s, **KW)
+    assert starts == [True, False]
+
+
+def test_one_limit_is_two_groups():
+    np.testing.assert_allclose(groups.width(np.array([2.0])), [4.0, 4.0])
+    s = groups.solve(GEO, 0.05, MIX, limits=np.array([2.0]), **KW)
+    assert s["balance"] == pytest.approx(1, abs=2e-3)
+
+
+def test_refined_width_follows_the_energy_passed_on(monkeypatch):
+    """An eighth of the energy per ln(T): groups twice as wide in ln(T)."""
+    from types import SimpleNamespace
+    monkeypatch.setattr(groups, "pair_rate", lambda T, d2: np.ones_like(T))
+    N = 12
+    T = 300.0 * 2.0 ** np.arange(N)
+    n = np.append(1.0, 1e-6 * np.where(np.arange(1, N) < 5, 1.0, 1 / 8) / T[1:])
+    state = (n[:, None], np.zeros((N, 1, 2)), T[:, None])
+    q = np.log(groups.width(groups.refined({"state": state, "limits": groups.limits_of(2.0, N), "mesh": SimpleNamespace(area=np.ones(1))})))
+    assert q[1] == pytest.approx(np.log(2) / 2, rel=1e-3) and q[-1] == pytest.approx(np.log(2), rel=1e-3)
 
 
 def test_cold_beam_is_hot_gas():

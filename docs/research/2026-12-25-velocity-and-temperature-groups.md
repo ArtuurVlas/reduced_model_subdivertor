@@ -328,7 +328,7 @@ Coarse mesh (30 mm, D 12), difference in fractions / density: Kn 0.3 equal 2 0.4
 Narrower than 1.41 at the cold end (1.19) does not settle well. An error estimate for uneven groups does not exist yet: `choose` works with equal ones.
 Scripts and results: `/scratch/leuven/380/vsc38070/claude_keep/uneven/`.
 
-### Refined groups built in (2026-12-25, after the user's yes; being reviewed)
+### Refined groups built in (2026-12-25, after the user's yes; reviewed)
 - `groups.solve(limits=...)`: lower ends of the groups at any temperature. `groups.refined`: the rule above, from the trial with ratio 2. `groups.choose`: only when ratio 1.41 would be needed, a fourth rough trial with refined groups;
   their error is the difference with the trial at 1.41 plus the estimated error of 1.41 itself. Used if that is within the accuracy asked and there are fewer groups; if the run fails: 1.41, then 2, then 4.
 - Broad range at Kn 0.3, all trials included: 225 to 154 s; pumped 0.3311 (1.41: 0.3319, simulation 0.3360), estimate 1.8 %, balance 0.9996. In a coupling loop the choice and its trials are made once.
@@ -336,3 +336,13 @@ Scripts and results: `/scratch/leuven/380/vsc38070/claude_keep/uneven/`.
 - Asked for 1 %: broad range at Kn 1 takes ratio 2 (0.9 %), all hot takes 1.41 (0.87 %; no room left for refined groups).
 - **First rounds in dense gas:** a step of the direct form that only just succeeded could end far off, and the run then failed; which way it went depended on rounding. After a failed step the easy form is now kept for two more rounds. Seven variations of the dense hot box settle, in 5-11 s.
 - With equal groups the answers are the same as before.
+
+### Third look of the reviewer (2026-12-25, claude_keep/reviewer/findings_auto.md)
+No wrong answers; the estimate was safe in all 7 full-mesh cases with refined groups (0.6-2.2 % estimated, at most 0.4 % found against 1.41). What had to change:
+- **The gain above does not hold for `model.solve`.** 225 to 154 s was measured with the collision rate of the particle simulation (`self_rate`). With the rate of real D2 (`rate_d2`, a bit denser in collisions) the refined groups are
+  estimated at 2.23 %, just above the 2 % asked: ratio 1.41 is taken, 228 s. At the default accuracy refined groups are rarely used; a real gain in one of the reviewer's cases (30 % at 30 000 K).
+- **Refined against even groups of the same number** (rough mesh, against ratio 1.26): clearly better in 5 of 11 cases (broad range Kn 0.3: density 0.92 against 1.36 %), a little better in 2, mixed in 2, worse in the 2 thinner ones; always less
+  than 0.6 % apart. Most of the gain over ratio 2 comes from having more groups, not from where they are.
+- Now only used if they save a quarter of the groups. Walls and gates may change 5 % before the groups are chosen again (they were compared exactly). A failed last option is tried once more without `start`. One limit works.
+  One cold gas gives no estimate (nan) instead of 0.
+- Open: a very dense mix (box, 3e20 at 300 / 3000 / 20 000 K) ends in an error (clear message, no wrong answer).
