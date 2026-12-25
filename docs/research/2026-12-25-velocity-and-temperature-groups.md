@@ -327,3 +327,12 @@ Coarse mesh (30 mm, D 12), difference in fractions / density: Kn 0.3 equal 2 0.4
 12 % hot: 0.12 / 0.29, rule 0.09 / 0.17. All hot: 0.54 / 0.70, rule 0.28 / 0.26. In these three the rule costs about as much as equal 1.41 on the coarse mesh, because of the rough run; full mesh not run.
 Narrower than 1.41 at the cold end (1.19) does not settle well. An error estimate for uneven groups does not exist yet: `choose` works with equal ones.
 Scripts and results: `/scratch/leuven/380/vsc38070/claude_keep/uneven/`.
+
+### Refined groups built in (2026-12-25, after the user's yes; being reviewed)
+- `groups.solve(limits=...)`: lower ends of the groups at any temperature. `groups.refined`: the rule above, from the trial with ratio 2. `groups.choose`: only when ratio 1.41 would be needed, a fourth rough trial with refined groups;
+  their error is the difference with the trial at 1.41 plus the estimated error of 1.41 itself. Used if that is within the accuracy asked and there are fewer groups; if the run fails: 1.41, then 2, then 4.
+- Broad range at Kn 0.3, all trials included: 225 to 154 s; pumped 0.3311 (1.41: 0.3319, simulation 0.3360), estimate 1.8 %, balance 0.9996. In a coupling loop the choice and its trials are made once.
+- Box (100 mm mesh), four mixes: refined 0.05-0.2 % from ratio 1.41 with 6 of 8 or 9 of 12 limits, ratio 2 0.8-2.4 % (fractions, energy, density).
+- Asked for 1 %: broad range at Kn 1 takes ratio 2 (0.9 %), all hot takes 1.41 (0.87 %; no room left for refined groups).
+- **First rounds in dense gas:** a step of the direct form that only just succeeded could end far off, and the run then failed; which way it went depended on rounding. After a failed step the easy form is now kept for two more rounds. Seven variations of the dense hot box settle, in 5-11 s.
+- With equal groups the answers are the same as before.

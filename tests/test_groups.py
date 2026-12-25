@@ -145,7 +145,7 @@ def test_number_of_groups_chosen_by_accuracy():
 
 def test_groups_chosen_again_when_the_inflow_becomes_hot(monkeypatch):
     calls = []
-    monkeypatch.setattr(groups, "choose", lambda *a, **k: calls.append(1) or [0.03, 0.01, 0.001])
+    monkeypatch.setattr(groups, "choose", lambda *a, **k: calls.append(1) or [(dict(ratio=2.0), 0.01), (dict(ratio=4.0), 0.03)])
     s = groups.solve_within(GEO, 0.05, COLD, **KW)
     assert s["rounds"] == 1 and not calls                                       # no hot gas: no groups, no trials
     s = groups.solve_within(GEO, 0.05, MIX, start=s, **KW)
@@ -158,7 +158,7 @@ def test_groups_chosen_again_when_the_inflow_becomes_hot(monkeypatch):
 
 def test_choice_kept_around_the_hot_limit_and_repeated_for_other_walls(monkeypatch):
     calls = []
-    monkeypatch.setattr(groups, "choose", lambda *a, **k: calls.append(1) or [0.03, 0.01, 0.001])
+    monkeypatch.setattr(groups, "choose", lambda *a, **k: calls.append(1) or [(dict(ratio=2.0), 0.01), (dict(ratio=4.0), 0.03)])
     gas = lambda T, trace=8000.0: {"gate1": [{"n": 2e19, "T": T}, {"n": 5e17, "T": trace}], "gate2": {"n": 1e19, "T": 300.0}}
     s = None
     for T in (415.0, 433.0, 415.0, 433.0):                                      # around 424 K, with hotter gas next to it
@@ -189,8 +189,8 @@ def test_wider_groups_when_a_run_does_not_settle(monkeypatch):
             raise RuntimeError("does not settle")
         return real(*a, ratio=ratio, **k)
     monkeypatch.setattr(groups, "solve", solve)
-    monkeypatch.setattr(groups, "choose", lambda *a, **k: [0.09, 0.03, 0.01])
-    with pytest.warns(UserWarning, match="wider ones instead"):
+    monkeypatch.setattr(groups, "choose", lambda *a, **k: [(dict(ratio=2**0.5), 0.01), (dict(ratio=2.0), 0.03)])
+    with pytest.warns(UserWarning, match="ratio 2.00 instead"):
         s = groups.solve_within(GEO, 0.05, MIX, **KW)
     assert s["ratio"] == 2 and s["group_error"] == 0.03
 
@@ -221,7 +221,42 @@ def test_released_gas_in_the_trials(monkeypatch):
     free = np.where(P["label"] == "wall", 1e22 * (1 + P["p0"][:, 0]), 0.0)
     for given in (free, lambda panels: np.where(panels["label"] == "wall", 1e22 * (1 + panels["p0"][:, 0]), 0.0)):
         with pytest.warns(UserWarning, match="fails"):
-            assert np.isnan(groups.choose(GEO, 0.05, MIX, released=given)).all()
+            assert np.isnan([e for _, e in groups.choose(GEO, 0.05, MIX, 0.02, released=given)]).all()
     for rough, amount in seen:
         assert len(rough["length"]) < len(P["length"]) and (amount[rough["label"] != "wall"] == 0).all()
         assert (amount * rough["length"]).sum() == pytest.approx((free * P["length"]).sum())
+
+
+def test_even_limits_are_the_ratio():
+    a, b = groups.solve(GEO, 0.05, MIX, ratio=4.0, **KW), None
+    b = groups.solve(GEO, 0.05, MIX, limits=a["limits"], **KW)
+    np.testing.assert_allclose(values(b), values(a), atol=1e-12)
+    c = groups.solve(GEO, 0.05, MIX, limits=a["limits"], start=b, **KW)
+    assert c["rounds"] <= 5
+    np.testing.assert_allclose(values(c), values(a), atol=1e-4)
+
+
+WIDE = {g: [{"n": 3e19 * (300 / T)**0.5, "T": T} for T in (300.0, 1000.0, 3000.0)] for g in ("gate1", "gate2")}
+
+
+def test_refined_groups():
+    """Narrow where the energy is passed on, gradually wider elsewhere; far closer to narrow groups everywhere than even ones twice as wide."""
+    even, fine = (groups.solve(GEO, 0.1, WIDE, ratio=q, tol=1e-3, D=12) for q in (2.0, 2**0.5))
+    limits = groups.refined(even)
+    q = np.log(groups.width(limits))
+    assert q.min() == pytest.approx(np.log(2) / 2) and q.max() <= np.log(4) + 1e-9 and (q[1:] / q[:-1]).max() < 1.5 + 1e-9
+    assert len(limits) < len(fine["limits"]) and limits[-1] > 3000 / 300 / 4
+    s = groups.solve(GEO, 0.1, WIDE, limits=limits, tol=1e-3, D=12)
+    off = lambda x: np.sqrt(np.average((x["n"] / fine["n"] - 1)**2, weights=fine["mesh"].area))
+    assert off(s) < 0.3 * off(even) and s["balance"] == pytest.approx(1, abs=2e-3)
+
+
+def test_refined_groups_are_chosen_when_narrow_ones_are_needed():
+    error = {k["ratio"]: e for k, e in groups.choose(GEO, 0.05, WIDE, 1e-9)}         # nothing is good enough: all three
+    assert set(error) == set(groups.RATIOS)
+    options = groups.choose(GEO, 0.05, WIDE, 0.98 * error[2.0])
+    assert "limits" in options[0][0] and options[1][0] == dict(ratio=2**0.5) and options[1][1] < options[0][1] < error[2.0]
+    s = groups.solve_within(GEO, 0.05, WIDE, accuracy=0.98 * error[2.0], tol=1e-3, D=12)
+    assert s["ratio"] is None and s["group_error"] == pytest.approx(options[0][1])
+    again = groups.solve_within(GEO, 0.05, WIDE, accuracy=0.98 * error[2.0], tol=1e-3, D=12, start=s)
+    assert again["rounds"] <= 5 and again["chosen"] is s["chosen"]
