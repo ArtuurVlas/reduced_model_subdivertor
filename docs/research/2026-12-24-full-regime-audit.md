@@ -171,7 +171,7 @@ Hot inflow until its first wall hit = gas 1; the rest and all that the walls re-
 | measured inflow | 0.3117 (+5.9 %) | 0.2939 (-0.1 %) | 0.2991 (+1.6 %) | **0.2894 (-1.7 %)** | 0.2943 |
 | measured, up gate 1 / 2 | 0.362 / 0.327 | 0.374 / 0.332 | 0.370 / 0.331 | 0.376 / 0.335 | 0.373 / 0.333 |
 
-- From up to 10 % off to about 2 % at most. Hot limit 2000 or 12 000 K: 0.2894 / 0.2889. About 20 s.
+- Pumped fraction: from up to 10 % off to about 2 % in these three cases (up to 3.2 % in the wider set below; corrected 2026-12-25 11:26). Hot limit 2000 or 12 000 K: 0.2894 / 0.2889. About 20 s.
 - The free-flight limit is right for the measured inflow, but 5 % low in the other two: its agreement there must not be read as general.
 - What is left: a struck cold molecule (thousands of K) joins the cold gas and heats all of it at its next collision. BGK and Shakhov in the cold gas err on opposite sides. Do not average them: that would be tuning.
 - Not for dense gas (ITER, DEMO): in the slab the two-gas model has 24 % density error at tau 20. The energy groups of the hot molecules note reach 1.8 % there, with other errors left.
@@ -190,7 +190,7 @@ Error against DSMC: pumped / rms of the density. DSMC noise 0.1 % of the pumped 
 | Kn 1, 30 % at 3000 K | -10.7 / 5.5 % | +5.0 / 3.8 % | +1.1 / 2.1 % | +1.8 / 3.1 % |
 | step.toml (0.4 m), Kn 1, 12 % at 20 000 K | -2.8 / 13.1 % | +3.3 / 18.4 % | -2.8 / **12.5 %** | +0.1 / **14.3 %** |
 
-- The two-gas model is better than BGK in every case with hot gas, but **not good enough in general**: with much hot gas, or a room many free paths wide, the density is 7-14 % off. The cold gas gets too hot (+26 to +89 K).
+- The two-gas model has a smaller density error than BGK in every case with hot gas (corrected after review: not always a better pumped fraction, -3.2 against +2.5 % with 12 % at 20 000 K), but is **not good enough in general**. Its density can even be worse than with no collisions at all (6.9 against 3.5 %). In short: with much hot gas, or a room many free paths wide, the density is 7-14 % off. The cold gas gets too hot (+26 to +89 K).
 - That is the known fault: a struck cold molecule joins the cold gas and heats all of it at its next collision. "Cold BGK" gives the better pumped fraction, but not the better density: two errors that cancel, no reason to choose it.
 - In dense gas the same (slab at tau 20: 24 %). So a model with more than one hot group is needed for a general answer.
 
@@ -241,3 +241,11 @@ JT-60SA at Kn 0.3, long enough: no collisions -13.7 / 10.0 %, BGK +1.5 / 1.4 %, 
 - The reason for the constant +2 % is not known; about 1 % is there without hot gas too, part of it from the 5 % higher viscosity of the simulated gas.
 - The three cases of the reviewer's DSMC, two gases with ES-BGK: measured inflow of the JT-60SA test case 0.2964 against 0.2943 (+0.7 %; gates 0.372 / 0.332 against 0.373 / 0.333), 2900 K 0.3051 against 0.3045 (+0.2 %),
   20 000 K 0.3095 against 0.3052 (+1.4 %). BGK with the viscosity of D2: +5.9, +2.9, +9.8 %.
+
+## After the review of the two-gas model (2026-12-25 11:25)
+- **Code confirmed:** pair target, rates, bookkeeping, and the energy that goes from hot to cold gas (equal to 1e-6). Now also a test; it fails if the target temperature is wrong. Plates benchmark and figure reading confirmed. ES-BGK itself is not reviewed yet.
+- **Models and simulation did not use the same cross section below about 1 eV.** With one table in both (thin_limit.py with TABLE=1), two gases with ES-BGK, pumped against DSMC:
+  measured inflow 0.2963 (+0.7 %), 2900 K 0.3073 (**+0.9 %, not +0.2 %**: that was partly two differences that cancelled), 20 000 K 0.3096 (+1.4 %).
+- The simulation itself is uncertain by about 1 % of the pumped fraction near 3000 K: isotropic scattering cannot have both the right viscosity and the right exchange of momentum. Differences below 1 % say nothing.
+- **Density, against no collisions at all:** two gases with ES-BGK 4.1 % against 3.5 % (Kn 1, 12 % at 20 000 K), 0.9 against 3.4 % (2 %), 1.9 against 5.5 % (30 % at 3000 K), 8.9 against 13.1 % (step.toml). So in one of the four cases leaving out all collisions gives the better density.
+- Kn 0.3 with hot gas: the reviewer's finer simulation (7 mm) gives 0.2707 instead of 0.2692; use at most 7 mm there.

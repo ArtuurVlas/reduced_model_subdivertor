@@ -36,6 +36,12 @@ def test_hot_gas_is_conserved_and_mesh_does_not_matter():
     np.testing.assert_allclose(values(a), values(b), atol=1e-3)
 
 
+def test_energy_goes_from_the_hot_to_the_cold_gas():
+    """Guards the temperature and velocity of the pair target: what the hot molecules lose in flight is what the cold gas gets."""
+    lost, given = hot.solve(GEO, 0.05, MIX, prandtl=2 / 3, tol=1e-6, **KW)["energy"]
+    assert lost > 0 and given == pytest.approx(lost, rel=2e-3)
+
+
 def test_labels_on_one_gas_change_little():
     """Everything at 300 K but called hot: the pairs then stand for collisions in one gas, so nearly the BGK result."""
     a, b = hot.solve(GEO, 0.05, COLD, T_hot=200.0, rate=hot.self_rate, **KW), dvm.solve(GEO, 0.05, COLD, rate=hot.self_rate, accelerate=True, **KW)

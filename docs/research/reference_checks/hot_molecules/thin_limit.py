@@ -1,7 +1,7 @@
 """collisions/hot.py (hot part free, the rest with collisions) against the reviewer's DSMC with the tabulated cross section (2026-12-24-full-regime-audit.md, last section).
 Run from the root: python3 docs/research/reference_checks/hot_molecules/thin_limit.py <2900 | 20000 | measured> [T_hot]
 measured: inflow of coupling_test/iter1/r2 (coupling_spectrum.py)."""
-import json, sys, time
+import json, os, sys, time
 import numpy as np
 R = "docs/research/reference_checks"; sys.path[:0] = [".", R]
 from collisions import dvm, hot
@@ -9,6 +9,8 @@ from collisions.coupling import match, read_surfaces
 from collisions.gas import rate_d2
 from radiosity.constants import K_B, M_D2
 from radiosity.geometry import load_geometry
+if "TABLE" in os.environ:          # the cross section of the simulation in the models too, also for the cold gas
+    tab = json.load(open(R + "/hot_molecules/cross_section.json")); hot.ENERGY, hot.CROSS = np.array(tab["energy"]), 1e-20 * np.array(tab["cross"]); hot.self_rate = rate_d2 = hot._self_rate()
 case, T_hot = sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else 2000.
 DSMC = {"2900": "0.3045", "20000": "0.3052", "measured": "0.2943 (gates 0.373 0.333)"}[case]
 geo = load_geometry("geometries/jt60sa_subdivertor.toml"); walls = np.array([*range(39, 74), *range(75, 82), *range(89, 103)])
@@ -29,7 +31,7 @@ kw = dict(D=24, released=released); wide = dict(accelerate=True, S=28, T_max=150
 show("no collisions", dvm.solve(geo, .015, gas, rate=0, **kw, **wide)["fractions"])
 show("BGK, D2", dvm.solve(geo, .015, gas, rate=rate_d2, **kw, **wide)["fractions"])
 for pairs, pr, es in ((False, 2 / 3, False), (True, 1., False), (True, 2 / 3, False), (False, 2 / 3, True), (True, 2 / 3, True)):
-    t = time.time(); s = hot.solve(geo, .015, gas, T_hot=T_hot, pairs=pairs, prandtl=pr, es=es, **kw)
+    t = time.time(); s = hot.solve(geo, .015, gas, T_hot=T_hot, pairs=pairs, prandtl=pr, es=es, rate=rate_d2, **kw)
     show("%s (> %g K), cold %s" % ("two gases" if pairs else "hot part free", T_hot, "BGK" if pr == 1 else "ES-BGK" if es else "Shakhov"), s["fractions"], "hot in/out %.4f, balance %.4f, mean n %.4g T %.0f, %d rounds, %.0f s"
          % (s["hits"] / s["entering"], s["cold"]["balance"], np.average(s["n"], weights=s["mesh"].area), np.average(s["T"], weights=s["mesh"].area * s["n"]), s["rounds"], time.time() - t))
 print("%-9s DSMC, tabulated cross section        pumped %s" % (case, DSMC))

@@ -18,8 +18,8 @@ Keep working until the usage limit; go on by itself after it resets. When the li
 4. **Hot D2 in cold gas** (20 % of the inflow, mean 13 eV): the weakest point. Note 2026-12-24-hot-molecules-collision-model.md. BGK pumps 5-6 % too much for the measured gas (DSMC with tabulated cross section 0.2943, no collisions 0.2971, BGK 0.310).
    a) DSMC with the table of the cross section as referee (reviewer's copy in /tmp/claude-2538070/review; get it into reference_checks, have cross.py checked).
    b) Done: collisions/hot.py, hot gas and cold gas with a target per pair (published: Bobylev et al. 2018): within 2.1 % of DSMC in three cases, where BGK is up to 10 % off. Table in the audit.
-   c) Done: seven more cases (hot_dsmc.py, table in the audit). Better than BGK everywhere, but with much hot gas or a room many free paths wide the density is 7-14 % off: not general.
-   c2) Cold gas with ES-BGK (es=True): density error 0.9-8.9 %, smallest in all four cases, pumped +1.5 to +2.5 %. Best published choice so far. Measured JT-60SA inflow +0.7 %. To do: why always high (0.2-2.5 %).
+   c) Done: seven more cases (hot_dsmc.py, table in the audit). Smaller density error than BGK everywhere (not always a better pumped fraction), but with much hot gas or a room many free paths wide the density is 7-14 % off: not general.
+   c2) Cold gas with ES-BGK (es=True): density error 0.9-8.9 %, smallest in all four cases, pumped +1.5 to +2.5 %. Best published choice so far. Measured JT-60SA inflow +0.7 %, 2900 K +0.9 %, 20 000 K +1.4 % with one cross section in both. To do: why always high.
    d) Dense gas (ITER, DEMO): energy groups (note on hot molecules, candidate 1). Each idea published, the combination not: **ask the user first**.
 5. **Real cases:** run10 in EIRENE with and without collisions (real_case_*.py) against our solver with the measured inflow.
 6. **D atoms** in the gas below the gates, after 1-5 (notes atoms-methods, micro-macro-afn). **The user agreed on 2026-12-25 10:30:** "First for the molecules only. And if you're happy with that, you can extend it to atoms as well."
@@ -30,7 +30,8 @@ Results of runs that may just have finished are in /scratch/leuven/380/vsc38070/
 An empty or missing result: run again with the command in the first line of hot_dsmc.py. First steps in a new session:
 1. Set the timer again. /tmp is new: make /tmp/claude-2538070 and copy env.sh from claude_keep.
 2. a41-a43: do finer cells in the simulation remove the +1-2 % by which all models pump too much? Compare with a1 (0.2416), a31 (0.2644), a33 (0.2436). Not the gas (same_gas.py) and not our solver (converged to 0.0001).
-3. The reviewer (collisions/hot.py, ES-BGK, hot_dsmc.py, audit_plates.py) was still busy; without its report start a new reviewer with the same list.
+3. Reviewed: hot.py, hot_dsmc.py, audit_plates.py (last section of the audit). Not reviewed: ES-BGK (es=True in dvm.py, `stress` in dgsweep.c), same_gas.py. Start a reviewer for these.
+4. Use one cross section table in models and simulation in every comparison (same_gas.py does; the tables of hot_dsmc.py do not).
 
 ## Running or to finish
 - Done: coupling with collisions closed with EIRENE three times: pumped 0.3161 +- 0.0002 against 0.3161 +- 0.0008; gate 2 +1.0 +- 0.4 %, cause open.

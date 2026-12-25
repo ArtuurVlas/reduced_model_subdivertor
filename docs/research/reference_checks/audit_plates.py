@@ -1,5 +1,5 @@
 """Heat between two parallel plates at a temperature ratio of 7 (0.25 and 1.75 times the mean), no flow: collisions/dvm.py against published values.
-Ambrus, Sharipov & Sofonea, arXiv 1909.11552, Fig. 4 (points read from the drawing commands in the PDF, 4He at about 300 K; between 100 and 1000 K they change by less than 0.001):
+Ambrus, Sharipov & Sofonea, arXiv 1909.11552, Fig. 4 (points read from the drawing commands in the PDF, 4He at about 300 K; between 100 and 1000 K they change by at most 0.0015):
 DSMC with ab initio forces, and their own solution of the Shakhov equation. Q = q T_ref / (p_ref v0 dT), p_ref from the mean density, delta = height p_ref / (viscosity(T_ref) v0), v0 = sqrt(2 k T_ref / m).
 A noble gas: no rotation. Viscosity ~ T^0.69 (helium near 300 K). Solver used as it is: open ends far away, values from the middle 20 % of the channel, inflow adjusted until delta is right.
 Run from the root: python3 docs/research/reference_checks/audit_plates.py <delta> [prandtl] [length / height] [cells over the height] [D] [S]   (environment ES=1: ES-BGK, published 0.1228 / 0.3144 / 0.3970 at delta 10 / 1 / 0.1)"""

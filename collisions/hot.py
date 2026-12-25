@@ -43,7 +43,7 @@ self_rate = _self_rate()
 
 def solve(geometry, mesh_size, gates, *, T_hot=2000.0, pairs=True, rate=rate_d2, zeta_pump=0.3, absorbance=None, released=None, D=48, S=None, S_hot=28,
           mesh=None, tol=1e-5, outer=40, **kw):
-    """As dvm.solve (accelerate is on). "fractions" are of the whole inflow; "n", "T" of both parts together; "hot": density of the hot part [1/m^3];
+    """As dvm.solve (accelerate is on). "fractions" are of the whole inflow; "n", "T" of both parts together; "hot": density of the hot part [1/m^3]; "energy": [W/m] lost by the hot part, given to the cold;
     "cold": the result of dvm.solve for the cold part; "rounds": how often the two parts were solved in turn, until the fractions change less than tol."""
     if mesh is None:
         panels, nodes, triangles, _ = build_mesh(geometry, mesh_size)
@@ -62,10 +62,10 @@ def solve(geometry, mesh_size, gates, *, T_hot=2000.0, pairs=True, rate=rate_d2,
     nothing, shape = np.zeros(mesh.B), np.zeros((mesh.B, S_hot, 2))
     N = np.stack([P["p1"][:, 1] - P["p0"][:, 1], P["p0"][:, 0] - P["p1"][:, 0]], 1)
     entering = (mesh.w * np.einsum("bd,bds,s->", np.clip(-(N @ np.stack([mesh.ex, mesh.ey])), 0, None), gin[..., 0], q * c)) * n0 * v0
-    sweep = lambda src, sig, **k: mesh.sweep(dvm.limited(src), nothing, shape, sig, c, q, True, gin, None, 1.0, ref, **k)[:2]
+    sweep = lambda src, sig, **k: mesh.sweep(dvm.limited(src), nothing, shape, sig, c, q, True, gin, None, 1.0, ref, **k)
     start = np.zeros((mesh.K, 3, 6))
     start[..., 0] = 1.0
-    m_hot, hits = sweep(start, np.zeros(mesh.K))
+    m_hot, hits, heat_out = sweep(start, np.zeros(mesh.K))
     s, old, pair = None, None, {}
     for rounds in range(1, outer + 1):
         s = dvm.solve(geometry, mesh_size, cold, rate=rate, zeta_pump=zeta_pump, absorbance=absorbance, released=own + (1 - zeta) * hits * n0 * v0 / P["length"],
@@ -86,7 +86,7 @@ def solve(geometry, mesh_size, gates, *, T_hot=2000.0, pairs=True, rate=rate_d2,
             r = pair_rate(np.sqrt(3 * K_B * (s["T"] + Th) / M_D2 + slip))
             u, T = (s["u"] + uh) / 2, (s["T"] + Th) / 2 + M_D2 * slip / (12 * K_B)
             among, across = self_rate(Th) * nh * n0 / v0, r * s["n"] / v0
-            m_new, hits = sweep(m_hot, among + across, mix=across / (among + across), other=np.column_stack([u / v0, T / T0]).copy())
+            m_new, hits, heat_out = sweep(m_hot, among + across, mix=across / (among + across), other=np.column_stack([u / v0, T / T0]).copy())
             done = np.linalg.norm(m_new - m_hot) < 0.1 * tol * np.linalg.norm(m_hot)
             m_hot = m_new
             if not np.isfinite(hits).all():
@@ -96,6 +96,12 @@ def solve(geometry, mesh_size, gates, *, T_hot=2000.0, pairs=True, rate=rate_d2,
         pair = dict(partner=(r * nh * n0, u, T))
     else:
         raise RuntimeError(f"hot and cold part do not settle in {outer} rounds")
+    # energy per second and metre [W/m] that the hot part loses on its way (in through the gates minus arriving), and that the collisions give to the cold gas: must be equal
+    unit, given = 0.5 * M_D2 * v0**3 * n0, 0.0
+    lost = unit * (mesh.w * np.einsum("bd,bdsk,sk->", np.clip(-(N @ np.stack([mesh.ex, mesh.ey])), 0, None), gin, np.stack([q * c**3, q * c], 1)) - heat_out.sum())
+    if pair:
+        r_c, u_c, T_c = pair["partner"]
+        given = w @ (r_c * s["n"] * (1.5 * K_B * (T_c - s["T"]) + 0.5 * M_D2 * ((u_c**2).sum(1) - (s["u"]**2).sum(1))))
     m = dvm.limited(m_hot).mean(1)
     nh = m[:, 0] * n0
     uh = m[:, 1:3] / np.maximum(m[:, :1], 1e-12) * v0
@@ -103,5 +109,5 @@ def solve(geometry, mesh_size, gates, *, T_hot=2000.0, pairs=True, rate=rate_d2,
     n = s["n"] + nh
     u = (s["n"][:, None] * s["u"] + nh[:, None] * uh) / n[:, None]
     T = (s["n"] * s["T"] + nh * Th + M_D2 / (3 * K_B) * (s["n"] * ((s["u"] - u)**2).sum(1) + nh * ((uh - u)**2).sum(1))) / n
-    return {"fractions": out, "inflow": total, "balance": sum(out.values()), "entering": entering, "hits": hits.sum() * n0 * v0, "n": n, "T": T, "u": u, "hot": nh,
+    return {"fractions": out, "inflow": total, "balance": sum(out.values()), "entering": entering, "hits": hits.sum() * n0 * v0, "n": n, "T": T, "u": u, "hot": nh, "energy": (lost, given),
             "path": s["n"] @ w / (s["n"] @ (w * s["n"])) / np.interp(np.log(2 * K_B * T_top / EV), np.log(ENERGY), CROSS), "cold": s, "mesh": mesh, "rounds": rounds}
