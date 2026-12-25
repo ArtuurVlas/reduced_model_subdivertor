@@ -59,6 +59,19 @@ def test_spectrum_keeps_flux_speed_and_energy():
     assert moved[2] == pytest.approx(E, rel=1e-6) and moved[3] == pytest.approx(200.0, rel=1e-6)
 
 
+def test_spectrum_with_measured_energy():
+    """One molecule in 200 is very hot and carries most of the energy: kept exactly when the energy is given."""
+    edges = np.concatenate([[0], np.geomspace(1e-3, 1e4, 60)]) * 1.602176634e-19
+    gas = lambda flux, T: -np.diff((1 + edges / (K_B * T)) * np.exp(-edges / (K_B * T))) * flux
+    heat = lambda flux, T: -np.diff((1 + edges / (K_B * T) + (edges / (K_B * T))**2 / 2) * np.exp(-edges / (K_B * T))) * flux * 2 * K_B * T
+    E = 2 * K_B * (0.995 * 300 + 0.005 * 300000)
+    parts = maxwellians_from_spectrum(edges, gas(0.995e22, 300.0) + gas(0.005e22, 300000.0), N, T=np.geomspace(150, 600000, 24), energy=heat(0.995e22, 300.0) + heat(0.005e22, 300000.0))
+    flux, _, got, _ = crossing_moments(parts, N)
+    assert flux == pytest.approx(1e22, rel=1e-6) and got == pytest.approx(E, rel=1e-5)
+    with pytest.raises(ValueError, match="outside"):
+        maxwellians_from_spectrum(edges, gas(1e22, 300.0), N, T=np.array([400.0, 800.0]), energy=heat(1e22, 300.0))
+
+
 def test_gas_released_at_the_walls_leaves_as_the_table_says():
     dvm = pytest.importorskip("collisions.dvm")
     gates = {"gate1": [], "gate2": []}

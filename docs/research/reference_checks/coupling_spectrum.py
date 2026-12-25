@@ -1,6 +1,7 @@
 """Energy spectrum of the D2 coming down through the gates, from a run made with FLIP=1 (coupling_test_inputs.py), as a sum of Maxwellians for dvm.py.
 EIRENE prints one signed spectrum per gate (down positive, up negative). In the closed loop
-what goes up comes straight from walls at 300 K, so its spectrum is known and is added back (own): nothing to choose.
+what goes up is what EIRENE itself sent up after its collisions (own). Its energy is measured: total energy going down minus the energy of the signed
+spectrum (440-515 K, not the 300 K of the walls). It is added back as a gas at rest of that temperature: nothing to choose.
 Without own (gates with all gas going up): above CUT nothing goes up; below CUT the D2 coming down is what is left of its total flux and energy
 (wldnm, ewldm), taken as one Maxwellian. The answer then depends on CUT (pumped 0.314-0.322 for 0.4-1.3 eV): only a rough check."""
 import os, re
@@ -26,7 +27,13 @@ def read(log, skip):
     return {k: np.mean([r for r in v[skip:] if len(r) == len(e)], 0) for k, v in got.items()}, e
 
 
-def inflow(log, skip, down, energy, length, normal, own=None, T=np.geomspace(150, 150000, 20)):
+
+def own_temperature(s, gate, down, energy, own):
+    """T [K] of what EIRENE sends up itself; gas at rest crosses with 2 kT. s: from read; down, own [1/s]; energy [eV per D2 going down]."""
+    return (down * energy - s[gate, 2].sum() / EV) / own / 2 * 11604.518
+
+
+def inflow(log, skip, down, energy, length, normal, own=None, T=np.geomspace(150, 600000, 24)):
     """down [1/s], energy [eV per D2] per gate -> list of lists of Maxwellians {"n", "T", "V"}, and the share and energy share of the hot part."""
     from collisions.coupling import maxwellians_from_spectrum
     s, e = read(log, skip); first = int(np.searchsorted(e, CUT * .99)); out, info = [], []
@@ -34,9 +41,11 @@ def inflow(log, skip, down, energy, length, normal, own=None, T=np.geomspace(150
     share = lambda x: -np.diff((1 + x) * np.exp(-x))        # of the flux of a gas at rest between x = E / kT
     for i, (g, F, E, L, n) in enumerate(zip((104, 105), down, energy, length, normal)):
         if own is not None:
-            f = s[g, 1] / EV + own[i] * share(edges / (300 / 11604.518 * EV)); lost = f[f < 0].sum() / F; f = np.maximum(f, 0)
+            To = own_temperature(s, g, F, E, own[i])
+            f = s[g, 1] / EV + own[i] * share(edges / (To / 11604.518 * EV)); lost = f[f < 0].sum() / F; f = np.maximum(f, 0)
+            x = edges / (To / 11604.518 * EV); q = np.maximum(s[g, 2] / EV - own[i] * 2 * To / 11604.518 * np.diff((1 + x + x * x / 2) * np.exp(-x)), 0); q *= F * E / q.sum()
             hot = f[first:].sum() / f.sum(); print("   gate %d: spectrum / counted D2 %.4f, negative bins %.4f" % (g, f.sum() / F, lost))
-            out.append(maxwellians_from_spectrum(edges, f / f.sum() * F / L, n, T=T)); info.append((hot, s[g, 2][first:].sum() / EV / (F * E), (F * E - s[g, 2][first:].sum() / EV) / F / (1 - hot) / 2 * 11604.518)); continue
+            out.append(maxwellians_from_spectrum(edges, f / f.sum() * F / L, n, T=T, energy=q * EV / L)); info.append((hot, s[g, 2][first:].sum() / EV / (F * E), (F * E - s[g, 2][first:].sum() / EV) / F / (1 - hot) / 2 * 11604.518)); continue
         hot, hotE = np.maximum(s[g, 1][first:], 0) / EV, max(s[g, 2][first:].sum(), 0) / EV      # 1/s, eV/s
         cold = F - hot.sum(); Tc = (F * E - hotE) / cold / 2 * 11604.518
         assert cold > 0 and Tc > 50, (F, hot.sum(), Tc)

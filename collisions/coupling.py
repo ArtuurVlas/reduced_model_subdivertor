@@ -104,14 +104,26 @@ def crossing_moments(maxwellians, normal):
     return tot[0], *(tot[1:] / tot[0])
 
 
-def maxwellians_from_spectrum(edges, spectrum, normal, normal_speed=None, along=0.0, T=np.geomspace(200, 20000, 14)):
+def maxwellians_from_spectrum(edges, spectrum, normal, normal_speed=None, along=0.0, T=np.geomspace(200, 20000, 14), energy=None):
     """Sum of Maxwellians for gas whose energy spectrum at the gate is known. edges (N+1,) [J], spectrum (N,): flux [1/(m^2 s)] per energy bin.
     Gas at rest at temperature T crosses with the energy distribution x exp(-x), x = E / kT; the shares per T follow from non-negative least
-    squares, then all parts get the drift that gives the mean speed through (normal_speed) and along the gate [m/s]."""
+    squares. energy (N,): measured energy flux [W/m^2] per bin. It is then fitted as well, and flux and energy are kept exactly: the flux per
+    bin alone says little about the few hottest molecules, which carry most of the energy. T must reach high enough. Then all parts get the drift that gives the mean speed through (normal_speed) and along the gate [m/s]."""
     spectrum = np.asarray(spectrum, float)
     x = np.asarray(edges)[:, None] / (K_B * T)
-    share = nnls(np.concatenate([-np.diff((1 + x) * np.exp(-x), axis=0), np.ones((1, len(T)))]), np.append(spectrum, spectrum.sum()) / spectrum.sum())[0]
-    keep = share > 1e-3 * share.max()
+    rows, want = [-np.diff((1 + x) * np.exp(-x), axis=0), np.ones((1, len(T)))], np.append(spectrum, spectrum.sum()) / spectrum.sum()
+    if energy is None:
+        share = nnls(np.concatenate(rows), want)[0]
+        keep = share > 1e-3 * share.max()
+    else:
+        energy = np.asarray(energy, float) / spectrum.sum()
+        E = energy.sum()
+        if not T.min() < E / (2 * K_B) < T.max():
+            raise ValueError("the mean energy is outside the range of T")
+        big, hot = 1e4, 2 * K_B * T / E             # flux and energy as (nearly) exact conditions
+        share = nnls(np.concatenate([rows[0], -np.diff((1 + x + x * x / 2) * np.exp(-x), axis=0) * hot, big * rows[1], big * hot[None]]),
+                     np.concatenate([want[:-1], energy / E, [big, big]]))[0]
+        keep = share > 0
     share, T = share[keep] / share[keep].sum(), T[keep]
     normal, side = np.asarray(normal, float), np.array([-normal[1], normal[0]])
     E, scale, u = 2 * K_B * share @ T, 1.0, 0.0

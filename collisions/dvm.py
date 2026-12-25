@@ -87,8 +87,29 @@ def speeds(S, T_max=1.0):
     return c, w / 2 * scale * a * np.cosh(a * (x + 1) / 2) * c * np.exp(-c**2 / T_max), 1 / T_max
 
 
+def limited(m):
+    """Moments (K, 3, 6) at the corners of every triangle, drawn towards the average of the triangle as far as needed to keep density and
+    temperature positive at the corners: the linear scaling limiter of Zhang & Shu, J. Comput. Phys. 229 (2010) 8918. The averages do not change;
+    triangles without a problem are untouched. Needed next to a vacuum, where a linear profile undershoots."""
+    n, T = m[..., 0], lambda x: 1 + (x[..., 3] - 2 / 3 * (x[..., 1:3]**2).sum(-1) / x[..., 0]) / x[..., 0]
+    with np.errstate(all="ignore"):
+        bad = np.flatnonzero(~((n > 0) & (T(m) > 0)).all(1))
+        if not len(bad):
+            return m
+        b, a = m[bad], m[bad].mean(1, keepdims=True)
+        good = lambda x: ((x[..., 0] > 0.01 * a[..., 0]) & (T(x) > 0.01 * T(a))).all(1)
+        lo, hi = np.zeros(len(bad)), np.ones(len(bad))
+        for _ in range(30):
+            mid = (lo + hi) / 2
+            ok = good(a + mid[:, None, None] * (b - a))
+            lo, hi = np.where(ok, mid, lo), np.where(ok, hi, mid)
+    m = m.copy()
+    m[bad] = a + lo[:, None, None] * (b - a)
+    return m
+
+
 def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=48, S=12, tol=1e-6, outer=30,
-          mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0, T_wall=300.0, T_reflect=None, released=None):
+          mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0, T_wall=300.0, T_reflect=None, released=None, _thinner=0):
     """Fields are averages per triangle.
     T_wall [K]: walls and pump, one value or segment -> T. T_reflect: gate -> T [K] of what a partly absorbing gate sends back
     (default: the temperature of its inflow). Both as in radiosity.solver.run_model.
@@ -145,7 +166,8 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
 
     def once(x, gin, sig, full, gout=None):
         sweeps[0] += 1
-        mom, arr, _ = mesh.sweep(x[:M].reshape(K, 3, 6), x[M:], shape, sig, c, q, full, gin, gout, prandtl, ref)
+        src = x[:M].reshape(K, 3, 6)
+        mom, arr, _ = mesh.sweep(limited(src) if full else src, x[M:], shape, sig, c, q, full, gin, gout, prandtl, ref)
         if prandtl == 1 and gout is None:
             mom[..., 4:] = 0            # BGK does not use the heat flux
         return np.concatenate([mom.ravel(), refl * arr + (0 if gin is None else free)]), arr
@@ -168,7 +190,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         return (rate(T) if callable(rate) else rate) * n0 / v0 * np.maximum(m[:, 0], 0)
 
     def physical(x):
-        m = x[:M].reshape(-1, 6)
+        m = mean(x)
         return (m[:, 0] > 0).all() and (1 + m[:, 3] / m[:, 0] - 2 / 3 * ((m[:, 1:3] / m[:, :1])**2).sum(1) > 0).all()
 
     # Jacobian-free Newton-Krylov: GMRES on finite differences of the full residual, rate and Maxwellian included
@@ -203,7 +225,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         step, size_r = 1.0, np.linalg.norm(fluid(r) if fluid else r)
         while step > (0.1 if cold else 1e-3):        # a cold start that needs small steps is better served by the detour below
             y = x + step * dx
-            if physical(y):
+            if not collide or physical(y):        # without collisions the equations are linear: a small undershoot in a near-vacuum does no harm
                 r_new = residual(y)
                 # in dense gas the residual says little about the error: compare the estimated errors, same estimator for both
                 if np.linalg.norm(fluid(r_new) if fluid else r_new) < (1 - step / 4) * size_r:
@@ -212,9 +234,11 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         else:
             if not cold:
                 raise RuntimeError(f"Newton step fails at residual {history[-1]:.1e}; start from a solution at higher Kn")
+            if _thinner == 6:
+                raise RuntimeError("no start found, also not at 1/4000 of the density: is part of the domain (nearly) empty?")
             # cold start too far off: first a rough solution at a quarter of the density
             thin = solve(geometry, mesh_size, {g: [{**x, "n": x["n"] / 4} for x in v] for g, v in gas.items()}, rate=rate, zeta_pump=zeta_pump,
-                         absorbance=absorbance, D=D, S=S, tol=1e-3, outer=outer, mesh=mesh, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=None if released is None else lambda P: np.asarray(released(P) if callable(released) else released, float) / 4)
+                         absorbance=absorbance, D=D, S=S, tol=1e-3, outer=outer, mesh=mesh, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=None if released is None else lambda P: np.asarray(released(P) if callable(released) else released, float) / 4, _thinner=_thinner + 1)
             s = solve(geometry, mesh_size, gates, rate=rate, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=tol,
                       outer=outer, mesh=mesh, start=thin, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=released)
             return {**s, "sweeps": s["sweeps"] + thin["sweeps"] + sweeps[0], "time_mesh": t1 - t0, "time_solve": time.perf_counter() - t1}
