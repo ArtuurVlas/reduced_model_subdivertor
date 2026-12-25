@@ -26,7 +26,7 @@ int order(long K, long ND, const double *xy, const int *tri, const int *nb, cons
    arr, arrE (B): arriving particle and energy flux per length. w: weight of a direction. */
 void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri, const int *nb, const int *ord,
               const double *ex, const double *ey, double w, const double *c, const double *q, const double *sig,
-              const double *src, const double *em, const double *shape, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE, double ref, const double *mix, const double *other, const double *stress, double *stressout, const double *gain)
+              const double *src, const double *em, const double *shape, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE, double ref, const double *mix, const double *other, const double *stress, double *stressout, const double *gain, const double *aniso)
 {
     double *tot = calloc(27 * K, sizeof(double));
     memset(mom, 0, 18 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double));
@@ -85,11 +85,15 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
                     for (long s = 0; s < S; s++) { Mg[i][s] = x[0] + y * c[s] + (c[s] * c[s] - 1) * x[3]; Mh[i][s] = .5 * (x[0] + y * c[s] + c[s] * c[s] * x[3]); }
                 }
             }
-            if (mix && (gain || mix[t] > 0)) {        /* a share mix of the collisions is with another gas and ends in the Maxwellian with the velocity and temperature in other, same density; with gain: of density gain (per cell) */
-                double ux = other[3 * t], uy = other[3 * t + 1], T = other[3 * t + 2], bb = 1 / T, y = ex[d] * ux + ey[d] * uy, pre = (gain ? gain[t] : mix[t]) * bb, uu = bb * (ux * ux + uy * uy);
-                for (int i = 0; i < 3; i++) { double n0 = (gain ? 1 : src[18 * t + 6 * i]) * pre;
+            if (mix && (gain || mix[t] > 0)) {        /* a share mix of the collisions is with another gas and ends in the Maxwellian with the velocity and temperature in other, same density; with gain: of density gain (per cell); with aniso (K,3: xx, xy, yy; same units as T): a Gaussian with that temperature tensor */
+                double ux = other[3 * t], uy = other[3 * t + 1], T = other[3 * t + 2], bb = 1 / T, pre = (gain ? gain[t] : mix[t]) * bb;
+                double Ax = bb, Ay = 0, Az = bb, half = .5 * T, p0 = pre;
+                if (aniso) { const double *z = aniso + 3 * t; double Lz = 3 * T - z[0] - z[2], det = z[0] * z[2] - z[1] * z[1];
+                    if (z[0] > .01 * T && z[2] > .01 * T && Lz > .01 * T && det > 1e-4 * T * T) { Ax = z[2] / det; Ay = -z[1] / det; Az = z[0] / det; half = .5 * Lz; p0 = pre * T / sqrt(det); } }
+                double e2 = Ax * ex[d] * ex[d] + 2 * Ay * ex[d] * ey[d] + Az * ey[d] * ey[d], e1 = (Ax * ux + Ay * uy) * ex[d] + (Ay * ux + Az * uy) * ey[d], e0 = Ax * ux * ux + 2 * Ay * ux * uy + Az * uy * uy;
+                for (int i = 0; i < 3; i++) { double n0 = (gain ? 1 : src[18 * t + 6 * i]) * p0;
 #pragma omp simd
-                    for (long s = 0; s < S; s++) { double M = n0 * exp((ref - bb) * c[s] * c[s] + 2 * bb * y * c[s] - uu); Mg[i][s] = (1 - mix[t]) * Mg[i][s] + M; Mh[i][s] = (1 - mix[t]) * Mh[i][s] + .5 * T * M; } }
+                    for (long s = 0; s < S; s++) { double M = n0 * exp((ref - e2) * c[s] * c[s] + 2 * e1 * c[s] - e0); Mg[i][s] = (1 - mix[t]) * Mg[i][s] + M; Mh[i][s] = (1 - mix[t]) * Mh[i][s] + half * M; } }
             }
             double *G = g + 3 * t * S, *Hh = h + 3 * t * S, An[3] = {0}, P[3] = {0}, En[3] = {0};
 #pragma omp simd

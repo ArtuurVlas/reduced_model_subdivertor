@@ -63,14 +63,14 @@ class Mesh:
         if self.lib.order(_L(self.K), _L(2 * D), _p(xy), _p(tri), _p(self.nb), _p(self.ex), _p(self.ey), _p(self.order)):
             raise RuntimeError("no sweep order for a direction")
 
-    def sweep(self, src, em, shape, sig, c, q, full=False, gin=None, gout=None, pr=1.0, ref=1.0, mix=None, other=None, stress=None, stressout=None, gain=None):
+    def sweep(self, src, em, shape, sig, c, q, full=False, gin=None, gout=None, pr=1.0, ref=1.0, mix=None, other=None, stress=None, stressout=None, gain=None, aniso=None):
         mom, arr, arrE = np.empty((self.K, 3, 6)), np.empty(self.B), np.empty(self.B)
         src, em = np.ascontiguousarray(src, float), np.ascontiguousarray(em, float)
         self.lib.dg_sweep(_L(self.K), _L(self.B), _L(self.ND), _L(len(c)), _p(self.xy), _p(self.tri), _p(self.nb), _p(self.order),
                           _p(self.ex), _p(self.ey), ctypes.c_double(self.w), _p(c), _p(q), _p(sig), _p(src), _p(em), _p(shape), _L(int(full)), ctypes.c_double(pr),
                           None if gin is None else _p(gin), None if gout is None else _p(gout), _p(mom), _p(arr), _p(arrE), ctypes.c_double(ref),
                           None if mix is None else _p(mix), None if other is None else _p(other),
-                          None if stress is None else _p(stress), None if stressout is None else _p(stressout), None if gain is None else _p(gain))
+                          None if stress is None else _p(stress), None if stressout is None else _p(stressout), None if gain is None else _p(gain), None if aniso is None else _p(aniso))
         return mom, arr, arrE
 
 
@@ -130,7 +130,7 @@ def limited(m):
 
 def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=48, S=None, tol=1e-6, outer=30,
           mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0, T_wall=300.0, T_reflect=None, released=None, partner=None, es=False, _thinner=0):
-    """Fields are averages per triangle.
+    """Fields are averages per triangle; "stress": int v_x^2, v_x v_y, v_y^2 of the distribution [m^-3 (m/s)^2].
     T_wall [K]: walls and pump, one value or segment -> T. T_reflect: gate -> T [K] of what a partly absorbing gate sends back
     (default: the temperature of its inflow). Both as in radiosity.solver.run_model.
     released: gas set free at the surfaces besides the inflow, per panel [1/(m^2 s)] (array, or function of the panels), diffuse at the
@@ -143,7 +143,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     es: with prandtl 2/3, the ES-BGK model (Holway 1966) instead of Shakhov: same viscosity and heat conduction, never a negative distribution.
     partner: collisions with another gas (collisions/hot.py): (rate per molecule [1/s], velocity (K, 2) [m/s], temperature [K]) per triangle of mesh;
     each takes a molecule out and puts it back in the Maxwellian with that velocity and temperature. With a fourth array, the molecules set free per second and
-    volume [1/(m^3 s)] in that Maxwellian, instead of as many as were taken out (collisions/groups.py).
+    volume [1/(m^3 s)] in that Maxwellian, instead of as many as were taken out, and a fifth (K, 3): their temperature tensor xx, xy, yy [K] (collisions/groups.py).
     Result "gates": per gate the returning molecules by panel, direction and speed:
     flux [1/(m s)] that leaves through the gate, angle [rad] in the plane, in-plane speed [m/s], energy [J] per molecule.
     tol: relative error of the moments (without accelerate: their change in one flight). accelerate: fluid preconditioner (collisions/synthetic.py), used where the gas is dense enough for it."""
@@ -189,18 +189,23 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         out_rate = np.ascontiguousarray(partner[0], float) / v0
         other = np.column_stack([np.asarray(partner[1]) / v0, np.asarray(partner[2]) / T0]).astype(float).copy()
         made = np.asarray(partner[3], float) / (n0 * v0) if len(partner) > 3 else None
+        aniso = np.ascontiguousarray(partner[4], float) / T0 if len(partner) > 4 else None
+
+    second = np.empty((K, 3, 3))                            # int c_x^2, c_x c_y, c_y^2 of the last full flight, for the result
 
     def once(x, gin, sig, full, gout=None):
         sweeps[0] += 1
         src = x[:M].reshape(K, 3, 6)
         flight = prandtl * sig if es else sig                 # ES-BGK has fewer but stronger collisions
-        more = {}
+        more = dict(stressout=second) if gout is not None else {}
         if es:
             both = np.concatenate([src, x[M:E].reshape(K, 3, 3)], 2)
             both = limited(both) if full else both
             src, more = both[..., :6], dict(stress=both[..., 6:].copy() if full else None, stressout=np.empty((K, 3, 3)))
-        pair = {} if partner is None or not full else dict(mix=out_rate / (flight + out_rate + 1e-300), other=other, gain=None if made is None else np.ascontiguousarray(made / (flight + out_rate + 1e-300)))
+        pair = {} if partner is None or not full else dict(mix=out_rate / (flight + out_rate + 1e-300), other=other, gain=None if made is None else np.ascontiguousarray(made / (flight + out_rate + 1e-300)), aniso=aniso)
         mom, arr, _ = mesh.sweep(limited(src) if full and not es else src, x[E:], shape, flight + out_rate if pair else flight, c, q, full, gin, gout, prandtl, ref, **pair, **more)
+        if es:
+            second[:] = more["stressout"]
         if prandtl == 1 and gout is None:
             mom[..., 4:] = 0            # BGK does not use the heat flux
         return np.concatenate([mom.ravel(), *([more["stressout"].ravel()] if es else []), refl * arr + (0 if gin is None else free)]), arr
@@ -305,6 +310,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         ez = np.divide(gout[k][..., 1], gout[k][..., 0], out=np.zeros_like(flux), where=gout[k][..., 0] > 0)
         ret[g] = {"panels": np.flatnonzero(k), "angle": np.arctan2(mesh.ey, mesh.ex), "speed": c * v0, "flux": flux,
                   "energy": 0.5 * M_D2 * v0**2 * (c**2 + ez)}
-    return {"n": m[:, 0] * n0, "u": u * v0, "T": T0 * (1 + m[:, 3] / m[:, 0] - 2 / 3 * (u**2).sum(1)), "q": m[:, 4:] / 2 * n0 * M_D2 * v0**3, "fractions": frac, "gates": ret, "inflow": inflow.sum() * n0 * v0,
+    return {"n": m[:, 0] * n0, "u": u * v0, "T": T0 * (1 + m[:, 3] / m[:, 0] - 2 / 3 * (u**2).sum(1)), "q": m[:, 4:] / 2 * n0 * M_D2 * v0**3, "stress": second.mean(1) * n0 * v0**2,
+            "fractions": frac, "gates": ret, "inflow": inflow.sum() * n0 * v0,
             "balance": sum(frac.values()), "mesh": mesh, "x": x, "sweeps": sweeps[0], "gmres": its, "history": history,
             "time_mesh": t1 - t0, "time_solve": time.perf_counter() - t1}

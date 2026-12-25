@@ -22,11 +22,31 @@ def values(s):
 def test_collisions_keep_number_momentum_and_energy():
     r = np.random.default_rng(1)
     n, u, T = 1e19 * r.random((5, 7)), 2000 * r.normal(size=(5, 7, 2)), 300 * 2.0 ** (np.arange(5)[:, None] + 0.4 * r.random((5, 7)))
-    loss, num, mom, en = groups.exchange(n, u, T, 2.0)
+    dev = 1e5 * r.normal(size=(5, 7, 3))
+    loss, num, mom, sec = groups.exchange(n, u, T, 2.0, dev)
     e = 3 * groups.K_B * T / groups.M_D2 + (u**2).sum(2)
     np.testing.assert_allclose(num.sum(0), (loss * n).sum(0), rtol=1e-6)
     np.testing.assert_allclose(mom.sum(0), ((loss * n)[..., None] * u).sum(0), rtol=1e-6, atol=1e-6 * np.abs(mom).max())
-    np.testing.assert_allclose(en.sum(0), (loss * n * e).sum(0), rtol=1e-6)
+    np.testing.assert_allclose(sec[..., [0, 2, 3]].sum((0, 2)), (loss * n * e).sum(0), rtol=1e-6)
+
+
+def test_products_of_a_collision_against_sampled_collisions():
+    """One hot, drifting, anisotropic group and a cold one: velocity variance and momentum of the products as from isotropic scattering of sampled molecules, in total and for the hot group."""
+    r, N, k = np.random.default_rng(2), 2_000_000, groups.K_B / groups.M_D2
+    T, u, dev = np.array([300.0, 2400.0]), np.array([[200.0, 0.0], [2500.0, 800.0]]), np.array([[0.0, 0, 0], [1.2e6, 5e5, -8e5]])
+    cov = [np.array([[k * t + d[0], d[1], 0], [d[1], k * t + d[2], 0], [0, 0, k * t - d[0] - d[2]]]) for t, d in zip(T, dev)]
+    a, b = (r.multivariate_normal([*v, 0], c, N) for v, c in zip(u, cov))
+    e = r.normal(size=(N, 3))
+    e *= (np.linalg.norm(a - b, axis=1) / np.linalg.norm(e, axis=1))[:, None]
+    out = np.concatenate([(a + b + e) / 2, (a + b - e) / 2])
+    n = np.array([[1e16], [1e16]])
+    _, num, mom, sec = groups.exchange(n, u[:, None], T[:, None], 2.0, dev[:, None])
+    r1 = groups.self_rate(T[1:]) * 1e32         # without the collisions inside the hot group
+    num[1] -= r1
+    mom[1] -= r1 * u[1]
+    sec[1] -= r1 * np.array([u[1, 0]**2 + k * T[1], u[1, 0] * u[1, 1], u[1, 1]**2 + k * T[1], k * T[1]])
+    np.testing.assert_allclose(mom.sum(0)[0] / num.sum(), out.mean(0)[:2], rtol=3e-3)
+    np.testing.assert_allclose(sec.sum(0)[0] / num.sum(), [(out[:, 0]**2).mean(), (out[:, 0] * out[:, 1]).mean(), (out[:, 1]**2).mean(), (out[:, 2]**2).mean()], rtol=6e-3)
 
 
 def test_without_hot_gas_it_is_dvm():
