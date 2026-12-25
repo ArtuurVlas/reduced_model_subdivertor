@@ -272,7 +272,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     u = m[:, 1:3] / m[:, :1]
     out = zeta * arr / inflow.sum()
     frac = {"pumped": out[label == "pump"].sum(), **{g: out[label == g].sum() for g in gates}}
-    if (abs(sum(frac.values()) - 1) > 1e-3 or history[-1] > tol) and tol < 1e-3:
+    if (abs(sum(frac.values()) - 1) > 1e-3 or history[-1] > tol) and tol < 1e-4:        # not for rough starting solutions
         warnings.warn(f"not converged: fractions add up to {sum(frac.values()):.4f}, error {history[-1]:.1e}; "
                       + ("take a smaller tol, or more speeds (S)" if accelerate else "use accelerate=True"))
     # flux of returning molecules [1/(m s)] by panel, direction and speed, and their energy [J] in the plane + mean out of it

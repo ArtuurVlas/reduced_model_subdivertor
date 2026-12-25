@@ -177,3 +177,30 @@ Hot inflow until its first wall hit = gas 1; the rest and all that the walls re-
 - Not for dense gas (ITER, DEMO): in the slab the two-gas model has 24 % density error at tau 20. The energy groups of the hot molecules note reach 1.8 % there, with other errors left.
 - Only one geometry and Kn 1 so far, and the DSMC itself is still in review.
 - Phelps' cross section with isotropic scattering gives a viscosity 28 % too high at 300 K; used only among hot molecules.
+
+### The same models in more cases (hot_dsmc.py: own particle simulation with cross_section.json; walls 300 K, open gates; not reviewed)
+Error against DSMC: pumped / rms of the density. DSMC noise 0.1 % of the pumped fraction. "Share" is of the inflow.
+| Case | no collisions | BGK, D2 | two gases, cold Shakhov | two gases, cold BGK |
+|---|---|---|---|---|
+| JT-60SA, Kn 1, all 300 K | -5.5 / 3.8 % | +0.8 / 0.9 % | +1.3 / 1.1 % | +0.8 / 0.9 % |
+| Kn 1, 2 % at 20 000 K | -5.4 / 3.4 % | +1.1 / 2.8 % | +0.5 / 0.9 % | +0.8 / 1.4 % |
+| Kn 1, 12 % at 20 000 K | -6.3 / 3.5 % | +2.5 / 11.5 % | -3.2 / 6.9 % | +0.2 / 7.5 % |
+| Kn 3, 12 % at 20 000 K | -2.2 / 1.3 % | +1.0 / 5.4 % | -0.9 / 1.5 % | +0.1 / 1.6 % |
+| Kn 0.3, 12 % at 20 000 K | -15.2 / 20.3 % | +3.5 / 16.1 % | -1.8 / 12.4 % | +0.3 / 15.7 % |
+| Kn 1, 30 % at 3000 K | -10.7 / 5.5 % | +5.0 / 3.8 % | +1.1 / 2.1 % | +1.8 / 3.1 % |
+| step.toml (0.4 m), Kn 1, 12 % at 20 000 K | -2.8 / 13.1 % | +3.3 / 18.4 % | -2.8 / **12.5 %** | +0.1 / **14.3 %** |
+
+- The two-gas model is better than BGK in every case with hot gas, but **not good enough in general**: with much hot gas, or a room many free paths wide, the density is 7-14 % off. The cold gas gets too hot (+26 to +89 K).
+- That is the known fault: a struck cold molecule joins the cold gas and heats all of it at its next collision. "Cold BGK" gives the better pumped fraction, but not the better density: two errors that cancel, no reason to choose it.
+- In dense gas the same (slab at tau 20: 24 %). So a model with more than one hot group is needed for a general answer.
+
+## Heat between plates at a temperature ratio of 7 (added 2026-12-25, audit_plates.py; not reviewed) [R]
+Published: Ambrus, Sharipov & Sofonea, arXiv 1909.11552, Fig. 4, read from the drawing commands in the PDF: DSMC with ab initio forces for helium, and their own Shakhov solution [P].
+| delta | ours, Shakhov | published Shakhov | published DSMC | ours, BGK (EIRENE's model), against DSMC |
+|---|---|---|---|---|
+| 10 (16 cells over the height) | 0.1237 | 0.1243 (-0.5 %) | 0.1236 (+0.1 %) | -26 % |
+| 1 | 0.3191 | 0.3196 (-0.2 %) | 0.3097 (+3.0 %) | -7.9 % |
+| 0.1 | 0.3990 | 0.3983 (+0.2 %) | 0.3941 (+1.2 %) | - |
+
+- The solver is right for heat with large temperature differences; what is left (up to 3 %) is the Shakhov model itself.
+- This is a noble gas. D2 also carries heat in its rotation: not in any model here. Lead: Frezzotti and others (Politecnico di Milano) compare the models of Holway, Rykov and Andries with DSMC for polyatomic gas between plates [S].

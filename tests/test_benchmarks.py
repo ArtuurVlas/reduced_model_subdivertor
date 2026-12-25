@@ -55,3 +55,11 @@ def test_flow_through_a_slit():
     assert flow(0, 1.0, 10, 0.3, D=24)[0] == pytest.approx(1, abs=2e-3)
     W, s = flow(20, 1.0, 10, 0.15, D=16)
     assert s["balance"] == pytest.approx(1, abs=5e-4) and W == pytest.approx(1.535, rel=0.025)
+
+
+def test_heat_between_plates():
+    """Temperature ratio 7, against Ambrus, Sharipov & Sofonea, arXiv 1909.11552 (Fig. 4): their Shakhov solution within 1 %, their DSMC with ab initio forces within 4 %."""
+    sys.path.insert(0, str(ROOT / "docs/research/reference_checks"))
+    from audit_plates import PUBLISHED, heat
+    Q = heat(1.0, L=5.0, m=4, D=16, S=12)[0]
+    assert Q == pytest.approx(PUBLISHED[1.0][1], rel=0.01) and Q == pytest.approx(PUBLISHED[1.0][0], rel=0.04)

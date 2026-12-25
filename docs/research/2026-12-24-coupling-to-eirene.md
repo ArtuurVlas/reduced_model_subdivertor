@@ -166,4 +166,12 @@ Both use measured data only; nothing is tuned. The speeds now reach 150 000 K (2
 | corrected | 0.3162 +- 0.0004 | 0.3621 +- 0.0002 | 0.3217 +- 0.0006 |
 | difference with EIRENE alone | +0.0 +- 0.3 % | -0.4 +- 0.2 % | +1.0 +- 0.5 % |
 
-EIRENE has not yet been run again with the corrected returned flow (rep_energy, running). This says that the coupling is right, with EIRENE's own BGK model on both sides. It does not say that BGK is right for hot D2: see the note on hot molecules.
+EIRENE run again with the corrected returned flow, three times (coupling_repeats_loop.sh, scratch rep_energy):
+| | pumped | up gate 1 | up gate 2 |
+|---|---|---|---|
+| EIRENE alone | 0.3161 +- 0.0008 | 0.3637 +- 0.0005 | 0.3186 +- 0.0013 |
+| **EIRENE + our solver** | **0.3161 +- 0.0002** | 0.3621 +- 0.0002 | 0.3218 +- 0.0004 |
+| difference | 0.0 +- 0.3 % | -0.4 +- 0.1 % | +1.0 +- 0.4 % |
+
+The flow it asks EIRENE to return (2.312e21 and 1.702e21 per s, on average) is what it got (2.305e21, 1.693e21) within 0.5 %: settled. What is left is a small shift from gate 1 to gate 2, cause open
+(not looked at: angles and place along the gate of the D2 coming down). This says that the coupling is right, with EIRENE's own BGK model on both sides. It does not say that BGK is right for hot D2: see the note on hot molecules.

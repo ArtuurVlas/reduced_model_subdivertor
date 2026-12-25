@@ -11,5 +11,4 @@ for k in $(seq 1 "$2"); do
   echo "loop $k, returned $ret"
   (module purge; module load matplotlib/3.10.9-gfbf-2026.1 SciPy-bundle/2026.05-gfbf-2026.1; python3 "$H/coupling_iterate.py" eirene "$c" 2) 2>/dev/null || exit 1
   (source "$6"; OMP_NUM_THREADS=1 python3 "$H/coupling_iterate.py" model "$c") || exit 1
-  [ "$k" = 1 ] && [ -n "$FOLLOW" ] && ret=$(cat "$c/return.txt")
 done
