@@ -4,7 +4,7 @@ A real collision shares the energy of two molecules; the rest of the gas notices
 temperature of the walls, group k the gas around RATIO^k times the local temperature of group 0. Every group has its own density, flow, temperature and distribution.
   Pair of groups i, j: K n_i n_j collisions, K = g Q(g) at their mean relative speed g, Q the measured momentum transfer cross section. Where the products go, how fast and in which
   direction is the Boltzmann equation for Maxwell molecules with isotropic scattering: see exchange. Every product goes to the group in whose range its temperature is;
-  the products that reach a group form one Gaussian with their own mean velocity and velocity variance (a tensor).
+  the products that reach a group form one Gaussian with their own mean velocity, velocity variance (a tensor) and heat flux.
   Inside group 0: BGK, Shakhov or ES-BGK with the measured viscosity. Inside the others: BGK.
   Whatever a wall sends back is in group 0. Without hot gas this is exactly dvm.solve.
 Published parts: multigroup slowing down of fast particles (Stamnes et al. 1991), pairwise collision terms (Bobylev et al. 2018); the combination is ours (user agreed 2026-12-25).
@@ -25,29 +25,37 @@ from radiosity.walls import panel_temperatures
 HEAT = M_D2 / (3 * K_B)         # K per (m/s)^2
 
 
-def exchange(n, u, T, ratio, dev=None):
-    """Collisions between groups: n (N, K), u (N, K, 2), T (N, K), dev (N, K, 3): xx, xy, yy of the velocity variance minus k T / m [(m/s)^2] (default 0).
-    Returns loss (N, K) per molecule [1/s] and what is made per second and volume: number (N, K), momentum / m (N, K, 2), second moments (N, K, 4: xx, xy, yy, zz).
+def exchange(n, u, T, ratio, dev=None, heat=None):
+    """Collisions between groups: n (N, K), u (N, K, 2), T (N, K), dev (N, K, 3): xx, xy, yy of the velocity variance minus k T / m [(m/s)^2], heat (N, K, 2): mean of C C^2,
+    C = velocity relative to the flow of the group [(m/s)^3] (both default 0).
+    Returns loss (N, K) per molecule [1/s] and what is made per second and volume: number (N, K), momentum / m (N, K, 2), second moments (N, K, 4: xx, xy, yy, zz), v v^2 (N, K, 2).
     Sums over the groups keep number, momentum and energy.
-    Exact Boltzmann gain for Maxwell molecules with isotropic scattering, from its Fourier form (Bobylev), up to second order in drift and anisotropy: with s = (1 + cosine of the
-    scattering angle) / 2, evenly spread between 0 and 1, the products of i and j have
+    Exact Boltzmann gain for Maxwell molecules with isotropic scattering, from its Fourier form (Bobylev), up to third moments: with s = (1 + cosine of the scattering angle) / 2,
+    evenly spread between 0 and 1, and D = u_i - u_j, the products of i and j have
       velocity     u_s = s u_i + (1 - s) u_j                              the faster product keeps more of the motion of the hot molecule
       temperature  T_s = s T_i + (1 - s) T_j
-      variance     k T_s / m + s (3 s - 1) / 2 dev_i + (1 - s) (2 - 3 s) / 2 dev_j + s (1 - s) / 2 (|D|^2 - D D),  D = u_i - u_j    (half of the anisotropy survives a collision)"""
+      variance     k T_s / m + s (3 s - 1) / 2 dev_i + (1 - s) (2 - 3 s) / 2 dev_j + s (1 - s) / 2 (|D|^2 - D D)          half of the anisotropy survives a collision
+      heat         s^2 heat_i + (1 - s)^2 heat_j + 3 s (1 - s) (s dev_i - (1 - s) dev_j) D                               two thirds of the heat flux survive: Prandtl number 2/3"""
     N, C = n.shape
     dev = np.zeros((N, C, 3)) if dev is None else dev
-    loss, num, mom, sec = np.zeros((N, C)), np.zeros((N, C)), np.zeros((N, C, 2)), np.zeros((N, C, 4))
+    heat = np.zeros((N, C, 2)) if heat is None else heat
+    loss, num, mom, sec, third = np.zeros((N, C)), np.zeros((N, C)), np.zeros((N, C, 2)), np.zeros((N, C, 4)), np.zeros((N, C, 2))
     low = T[0] * ratio ** (np.arange(1, N)[:, None] - 0.5)              # lower end of the range of every group above 0
     low, top = np.concatenate([np.zeros((1, C)), low]), np.concatenate([low, np.full((1, C), np.inf)])
-    square = lambda a, b: np.stack([a[:, 0] * b[:, 0], (a[:, 0] * b[:, 1] + a[:, 1] * b[:, 0]) / 2, a[:, 1] * b[:, 1], 0 * a[:, 0]], 1)
-    whole = lambda d: np.concatenate([d, -d[:, :1] - d[:, 2:]], 1)
-    one = np.array([1.0, 0, 1, 1])
+
+    def add(where, rate, u, var, dev, heat):
+        """rate molecules with mean velocity u, variance var (every direction) + dev, and heat"""
+        uu = np.stack([u[..., 0]**2, u[..., 0] * u[..., 1], u[..., 1]**2, 0 * var], -1)
+        c = np.concatenate([dev, -dev[..., :1] - dev[..., 2:]], -1) + var[..., None] * np.array([1.0, 0, 1, 1])
+        num[where] += rate
+        mom[where] += rate[..., None] * u
+        sec[where] += rate[..., None] * (uu + c)
+        third[where] += rate[..., None] * (u * ((u**2).sum(-1) + 3 * var)[..., None] + 2 * times(c, u) + heat)
+
     for j in range(1, N):
         r = self_rate(T[j]) * n[j]
         loss[j] += r
-        num[j] += r * n[j]
-        mom[j] += (r * n[j])[:, None] * u[j]
-        sec[j] += (r * n[j])[:, None] * (square(u[j], u[j]) + (K_B / M_D2 * T[j])[:, None] * one)
+        add(j, r * n[j], u[j], K_B / M_D2 * T[j], 0 * dev[j], heat[j] / 3)          # among themselves: relaxation with the right viscosity and heat conduction
         for i in range(j):
             D = u[i] - u[j]
             slip = (D**2).sum(1)
@@ -58,14 +66,20 @@ def exchange(n, u, T, ratio, dev=None):
             gap = np.where(np.abs(gap) < 1e-6 * T[j], -1e-6 * T[j], gap)
             a, b = np.clip((low - T[j]) / gap, 0, 1), np.clip((top - T[j]) / gap, 0, 1)
             a, b = np.minimum(a, b), np.maximum(a, b)
-            I = [both * (b**p - a**p) / p for p in (1, 2, 3)]           # integrals of 1, s, s^2 over the products that fall in each group
-            num += I[0]
-            mom += I[0][..., None] * u[j] + I[1][..., None] * D
-            constant = square(u[j], u[j]) + (K_B / M_D2 * T[j])[:, None] * one + whole(dev[j])
-            linear = 2 * square(u[j], D) + (K_B / M_D2 * (T[i] - T[j]))[:, None] * one - whole(dev[i]) / 2 - 2.5 * whole(dev[j]) + (slip[:, None] * one - square(D, D)) / 2
-            quadratic = square(D, D) + 1.5 * (whole(dev[i]) + whole(dev[j])) - (slip[:, None] * one - square(D, D)) / 2
-            sec += I[0][..., None] * constant + I[1][..., None] * linear + I[2][..., None] * quadratic
-    return loss, num, mom, sec
+            shear = (slip[:, None] * np.array([1.0, 0, 1]) - np.stack([D[:, 0]**2, D[:, 0] * D[:, 1], D[:, 1]**2], 1)) / 2
+            for x in (-1 / 3**0.5, 1 / 3**0.5):                         # two Gauss points per range: exact up to s^3
+                s = (a + b) / 2 + x * (b - a) / 2
+                S = s[..., None]
+                rest = s * (1 - s) * slip / 3                           # trace of the last term of the variance
+                add(slice(None), both * (b - a) / 2, S * u[i] + (1 - S) * u[j], K_B / M_D2 * (s * T[i] + (1 - s) * T[j]) + rest,
+                    S * (3 * S - 1) / 2 * dev[i] + (1 - S) * (2 - 3 * S) / 2 * dev[j] + S * (1 - S) * shear - rest[..., None] * np.array([1.0, 0, 1]),
+                    S**2 * heat[i] + (1 - S)**2 * heat[j] + 3 * S * (1 - S) * times(S * dev[i] - (1 - S) * dev[j], D))
+    return loss, num, mom, sec, third
+
+
+def times(tensor, v):
+    """In-plane part (xx, xy, yy, ...) of a symmetric tensor times a vector in the plane."""
+    return np.stack([tensor[..., 0] * v[..., 0] + tensor[..., 1] * v[..., 1], tensor[..., 1] * v[..., 0] + tensor[..., 2] * v[..., 1]], -1)
 
 
 class Anderson:
@@ -122,21 +136,23 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
     nothing = np.zeros(mesh.B)
     deviator = lambda second, u, variance: second - np.stack([u[:, 0]**2 + variance, u[:, 0] * u[:, 1], u[:, 1]**2 + variance], 1)
 
-    def gaussian(num, mom, sec):
-        """number, velocity, temperature [K], temperature tensor xx, xy, yy [K]"""
+    def gaussian(num, mom, sec, third):
+        """number, velocity, temperature [K], temperature tensor xx, xy, yy [K], mean of C C^2 [(m/s)^3]"""
         d = np.maximum(num, 1e-300)
         x = mom / d[:, None]
         t = np.maximum(HEAT * (sec[:, [0, 2, 3]].sum(1) / d - (x**2).sum(1)), 0.01 * T0)
-        return num, x, t, M_D2 / K_B * deviator(sec[:, :3] / d[:, None], x, 0)
+        cov = deviator(sec[:, :3] / d[:, None], x, 0)
+        return num, x, t, M_D2 / K_B * cov, third / d[:, None] - x * ((x**2).sum(1) + t / HEAT)[:, None] - 2 * times(cov, x)
 
 
-    def sweep(k, num, mom, sec, loss):
-        """Group k with what exchange says is made: averages n, u, T, dev per triangle, arriving particles and energy per panel."""
+    def sweep(k, num, mom, sec, third, loss):
+        """Group k with what exchange says is made: averages n, u, T, dev, flux of heat per triangle, arriving particles and energy per panel."""
         c, q, ref = grid[k]
-        d, x, t, L = gaussian(num, mom, sec)
+        d, x, t, L, Q = gaussian(num, mom, sec, third)
         d, x, t = d / loss / n0, x / v0, t / T0
         src, stress, out = np.zeros((C, 3, 6)), np.empty((C, 3, 3)), np.empty((C, 3, 3))
         src[..., 0], src[..., 1:3], src[..., 3] = d[:, None], (d[:, None] * x)[:, None], (d * (t - 1 + 2 / 3 * (x**2).sum(1)))[:, None]
+        src[..., 4:] = (d[:, None] * Q / v0**3)[:, None]
         stress[:] = (d[:, None] * (L / (2 * T0) + np.stack([x[:, 0]**2, x[:, 0] * x[:, 1], x[:, 1]**2], 1)))[:, None]
         # Prandtl number "infinite": the source is the Gaussian with exactly this tensor
         m, hits, heat = mesh.sweep(src, nothing, np.zeros((mesh.B, len(c), 2)), np.ascontiguousarray(loss / v0), c, q, True, came[k], None, 1e12, ref, stress=stress, stressout=out)
@@ -146,17 +162,20 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
         t = 1 + m[:, 3] / n - 2 / 3 * (x**2).sum(1)
         good = (m[:, 0] > 1e-13) & (t > 1e-3)
         n, x, t = np.where(good, n, 1e-14), np.where(good[:, None], x, 0), np.where(good, t, ratio**k)
-        return n * n0, x * v0, t * T0, np.where(good[:, None], deviator(out.mean(1) / n[:, None], x, t / 2), 0) * v0**2, hits, heat
+        cov = deviator(out.mean(1) / n[:, None], x, 0)
+        Q = m[:, 4:] / n[:, None] - x * ((x**2).sum(1) + 1.5 * t)[:, None] - 2 * times(cov, x)
+        return n * n0, x * v0, t * T0, np.where(good[:, None], cov - (t / 2)[:, None] * np.array([1.0, 0, 1]), 0) * v0**2, np.where(good[:, None], Q, 0) * v0**3, hits, heat
 
     n, u, T = np.full((N, C), 1e-14 * n0), np.zeros((N, C, 2)), np.tile(T0 * ratio ** np.arange(N)[:, None], (1, C)).astype(float)
     hits, heat = np.zeros((N, mesh.B)), np.zeros((N, mesh.B))
     s, old, partner, size, passes = None, None, {}, 0.0, 0
     mix, used, change, history = Anderson(), None, 1.0, []
-    dev = np.zeros((N, C, 3))
+    dev, flux = np.zeros((N, C, 3)), np.zeros((N, C, 2))
     for rounds in range(1, outer + 1):
         s = dvm.solve(geometry, mesh_size, part[0], released=own + (1 - zeta) * hits.sum(0) * n0 * v0 / P["length"], start=s, tol=min(1e-3, max(0.1 * tol, 0.03 * change)),
                       S=S or 16, T_max=size or None, **partner, **kw)
         dev[0] = deviator(s["stress"] / s["n"][:, None], s["u"], K_B / M_D2 * s["T"])
+        flux[0] = 2 / M_D2 * s["q"] / s["n"][:, None]
         got = np.concatenate([s["n"] / n0, s["u"].ravel() / v0, s["T"] / T0])
         # group 0 as the hot groups see it: predicted from the last rounds
         y = got if used is None else mix(used, got)
@@ -177,19 +196,19 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
         first = None
         for _ in range(300):                        # hot groups in the given group 0, no more exactly than group 0 itself is known in this round
             passes += 1
-            loss, num, mom, sec = exchange(n, u, T, ratio, dev)
+            loss, num, mom, sec, third = exchange(n, u, T, ratio, dev, flux)
             before = n[1:].copy()
             for k in range(1, N):
                 if num[k] @ w < 1e-9 * (num.sum(0) @ w) and not came[k].any():
                     continue                        # nobody gets that hot
-                n[k], u[k], T[k], dev[k], hits[k], heat[k] = sweep(k, num[k], mom[k], sec[k], loss[k])
+                n[k], u[k], T[k], dev[k], flux[k], hits[k], heat[k] = sweep(k, num[k], mom[k], sec[k], third[k], loss[k])
             change = np.abs(n[1:] - before).sum(0) @ w / (n[1:].sum(0) @ w)
             first = first or change
             if change < max(0.03 * tol, 0.1 * first):
                 break
-        loss, num, mom, sec = exchange(n, u, T, ratio, dev)
-        _, U, t, L = gaussian(num[0], mom[0], sec[0])
-        partner = dict(partner=(loss[0], U, t, num[0], L))
+        loss, num, mom, sec, third = exchange(n, u, T, ratio, dev, flux)
+        _, U, t, L, Q = gaussian(num[0], mom[0], sec[0], third[0])
+        partner = dict(partner=(loss[0], U, t, num[0], np.concatenate([L, Q], 1)))
     else:
         raise RuntimeError(f"hot groups and cold gas do not settle in {outer} rounds")
     unit = 0.5 * M_D2 * v0**3 * n0

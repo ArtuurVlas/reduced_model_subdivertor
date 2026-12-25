@@ -143,7 +143,8 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     es: with prandtl 2/3, the ES-BGK model (Holway 1966) instead of Shakhov: same viscosity and heat conduction, never a negative distribution.
     partner: collisions with another gas (collisions/hot.py): (rate per molecule [1/s], velocity (K, 2) [m/s], temperature [K]) per triangle of mesh;
     each takes a molecule out and puts it back in the Maxwellian with that velocity and temperature. With a fourth array, the molecules set free per second and
-    volume [1/(m^3 s)] in that Maxwellian, instead of as many as were taken out, and a fifth (K, 3): their temperature tensor xx, xy, yy [K] (collisions/groups.py).
+    volume [1/(m^3 s)] in that Maxwellian, instead of as many as were taken out, and a fifth (K, 5): their temperature tensor xx, xy, yy [K]
+    and mean of C C^2 [(m/s)^3], C relative to the flow (collisions/groups.py).
     Result "gates": per gate the returning molecules by panel, direction and speed:
     flux [1/(m s)] that leaves through the gate, angle [rad] in the plane, in-plane speed [m/s], energy [J] per molecule.
     tol: relative error of the moments (without accelerate: their change in one flight). accelerate: fluid preconditioner (collisions/synthetic.py), used where the gas is dense enough for it."""
@@ -189,7 +190,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         out_rate = np.ascontiguousarray(partner[0], float) / v0
         other = np.column_stack([np.asarray(partner[1]) / v0, np.asarray(partner[2]) / T0]).astype(float).copy()
         made = np.asarray(partner[3], float) / (n0 * v0) if len(partner) > 3 else None
-        aniso = np.ascontiguousarray(partner[4], float) / T0 if len(partner) > 4 else None
+        aniso = np.ascontiguousarray(np.asarray(partner[4]) / [T0, T0, T0, v0**3, v0**3]) if len(partner) > 4 else None
 
     second = np.empty((K, 3, 3))                            # int c_x^2, c_x c_y, c_y^2 of the last full flight, for the result
 

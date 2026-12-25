@@ -72,6 +72,11 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
 #pragma omp simd
                             for (long s = 0; s < S; s++) { double X = c[s] * ex[d] - ux, Y = c[s] * ey[d] - uy; Mg[i][s] = p_ * exp(ref * c[s] * c[s] - (A_ * X * X + 2 * B_ * X * Y + C_ * Y * Y)); Mh[i][s] = .5 * Lz * Mg[i][s]; }
                         }
+                        if (pr > 1e6 && (x[4] != 0 || x[5] != 0)) {      /* a given source (collisions/groups.py): Gaussian with this tensor plus this heat flux, as in the Shakhov model */
+                            double m0 = pre * .8 * bb * bb / n0, qe = ex[d] * x[4] + ey[d] * x[5], qu = ux * x[4] + uy * x[5], u2 = ux * ux + uy * uy;
+#pragma omp simd
+                            for (long s = 0; s < S; s++) { double C2 = (c[s] * c[s] - 2 * c[s] * y + u2) * bb, M = m0 * (c[s] * qe - qu) * exp(ref * c[s] * c[s] - C2); Mg[i][s] += M * (C2 - 2); Mh[i][s] += .5 * T * M * (C2 - 1); }
+                        }
                     } else if (pr != 1) {
                         double aS = .8 * (1 - pr) * bb * bb / n0, qe = ex[d] * x[4] + ey[d] * x[5], qu = ux * x[4] + uy * x[5], u2 = ux * ux + uy * uy;
 #pragma omp simd
@@ -85,15 +90,18 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
                     for (long s = 0; s < S; s++) { Mg[i][s] = x[0] + y * c[s] + (c[s] * c[s] - 1) * x[3]; Mh[i][s] = .5 * (x[0] + y * c[s] + c[s] * c[s] * x[3]); }
                 }
             }
-            if (mix && (gain || mix[t] > 0)) {        /* a share mix of the collisions is with another gas and ends in the Maxwellian with the velocity and temperature in other, same density; with gain: of density gain (per cell); with aniso (K,3: xx, xy, yy; same units as T): a Gaussian with that temperature tensor */
+            if (mix && (gain || mix[t] > 0)) {        /* a share mix of the collisions is with another gas and ends in the Maxwellian with the velocity and temperature in other, same density; with gain: of density gain (per cell); with aniso (K,5: tensor xx, xy, yy in units of T, heat flux x, y as Q per molecule): a Gaussian with that temperature tensor and heat flux */
                 double ux = other[3 * t], uy = other[3 * t + 1], T = other[3 * t + 2], bb = 1 / T, pre = (gain ? gain[t] : mix[t]) * bb;
                 double Ax = bb, Ay = 0, Az = bb, half = .5 * T, p0 = pre;
-                if (aniso) { const double *z = aniso + 3 * t; double Lz = 3 * T - z[0] - z[2], det = z[0] * z[2] - z[1] * z[1];
+                if (aniso) { const double *z = aniso + 5 * t; double Lz = 3 * T - z[0] - z[2], det = z[0] * z[2] - z[1] * z[1];
                     if (z[0] > .01 * T && z[2] > .01 * T && Lz > .01 * T && det > 1e-4 * T * T) { Ax = z[2] / det; Ay = -z[1] / det; Az = z[0] / det; half = .5 * Lz; p0 = pre * T / sqrt(det); } }
                 double e2 = Ax * ex[d] * ex[d] + 2 * Ay * ex[d] * ey[d] + Az * ey[d] * ey[d], e1 = (Ax * ux + Ay * uy) * ex[d] + (Ay * ux + Az * uy) * ey[d], e0 = Ax * ux * ux + 2 * Ay * ux * uy + Az * uy * uy;
                 for (int i = 0; i < 3; i++) { double n0 = (gain ? 1 : src[18 * t + 6 * i]) * p0;
 #pragma omp simd
-                    for (long s = 0; s < S; s++) { double M = n0 * exp((ref - e2) * c[s] * c[s] + 2 * e1 * c[s] - e0); Mg[i][s] = (1 - mix[t]) * Mg[i][s] + M; Mh[i][s] = (1 - mix[t]) * Mh[i][s] + half * M; } }
+                    for (long s = 0; s < S; s++) { double M = n0 * exp((ref - e2) * c[s] * c[s] + 2 * e1 * c[s] - e0); Mg[i][s] = (1 - mix[t]) * Mg[i][s] + M; Mh[i][s] = (1 - mix[t]) * Mh[i][s] + half * M; }
+                    if (aniso) { const double *z = aniso + 5 * t; double m0 = (gain ? 1 : src[18 * t + 6 * i]) * pre * .8 * bb * bb, qe = ex[d] * z[3] + ey[d] * z[4], qu = ux * z[3] + uy * z[4], u2 = ux * ux + uy * uy, y = ex[d] * ux + ey[d] * uy;
+#pragma omp simd
+                        for (long s = 0; s < S; s++) { double C2 = (c[s] * c[s] - 2 * c[s] * y + u2) * bb, M = m0 * (c[s] * qe - qu) * exp(ref * c[s] * c[s] - C2); Mg[i][s] += M * (C2 - 2); Mh[i][s] += .5 * T * M * (C2 - 1); } } }
             }
             double *G = g + 3 * t * S, *Hh = h + 3 * t * S, An[3] = {0}, P[3] = {0}, En[3] = {0};
 #pragma omp simd
@@ -127,6 +135,7 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
     for (long i = 0; i < 3 * K; i++) {
         const double *a = tot + 9 * i; double *o = mom + 6 * i;
         for (int j = 0; j < 4; j++) o[j] = a[j];
+        if (pr > 1e6) { o[4] = a[4]; o[5] = a[5]; continue; }       /* groups.py takes averages per triangle first: int c c^2 f, not relative to the flow */
         if (!full) continue;
         double ux = a[1] / a[0], uy = a[2] / a[0], E = 1.5 * (a[3] + a[0]), u2 = ux * ux + uy * uy;
         o[4] = a[4] - 2 * (a[6] * ux + a[7] * uy) - ux * E + 2 * a[0] * u2 * ux;
