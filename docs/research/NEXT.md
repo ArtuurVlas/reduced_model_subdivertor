@@ -24,7 +24,7 @@ Stick to the basics: one working model with the core physics, the same settings 
   **User, 2026-12-25 (about 13:50): "yes, keep ES-BGK and build the collision switch".** Done: collisions/model.py (eirene, real, none; default eirene), COLLISIONS= in the coupling scripts, note on the coupling. With the reviewer.
   **User, 2026-12-25 (about 14:05): "run the full coupling loop with real D2"** and an agent on the best number of velocity / temperature groups (literature + measurements), then a plan to decide on together.
   **Loop done and reported (14:50):** pumped 0.2943 against 0.3161 with the collisions of EIRENE (-6.9 %), settled; last section of the note on the coupling. Fix for dense hot gas is in the solver.
-  Agent's note: docs/research/2026-12-25-velocity-and-temperature-groups.md (nothing is built before the user has seen the plan).
+  **Number of groups: done, main claim repeated, not reviewed** (2026-12-25-velocity-and-temperature-groups.md). Plan put to the user (15:20): nothing is built before the answer.
   To choose with the user: speed of the hot cases, then atoms. Not checked: hot walls with groups, inflow near 424 K.
 - Still finishing, started before this: fine-cell simulations a51-a54, reviewer (findings in claude_keep/reviewer/findings.md).
 - Parked: run10 with only D2-D2 in EIRENE (scratch coupling_test/real10_only_d2d2, done) against our solver (real_case_model.py, geometry jt60sa_subdivertor_run10; not working yet).
