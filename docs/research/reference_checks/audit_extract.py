@@ -3,7 +3,7 @@ Fields and fluxes are those of the last iteration only. Modules: matplotlib/3.10
 import os, re, sys
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 exec(open("noise.py").read().split('K=["30"')[0])
-cases = ["shielded_kn%s_%s" % (k, s) for s in ("nocoll", "coll") for k in ("30", "10", "5", "2p5", "1", "0p5")] + ["shielded_kn2p5_coll_hotwall", "shielded_kn2p5_coll_hotgas"]
+cases = ["shielded_kn%s_%s" % (k, s) for s in ("nocoll", "coll") for k in ("30", "10", "5", "2p5", "1", "0p5")] + ["shielded_kn0p1_nocoll", "shielded_kn2p5_coll_hotwall", "shielded_kn2p5_coll_hotgas"]
 out = {}
 for c in cases:
     d = R + c + "/"; f44 = read_eirene_data_fields(d + "fort.44"); f46 = read_eirene_data_fields(d + "fort.46")
