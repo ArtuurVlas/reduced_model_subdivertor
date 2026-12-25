@@ -28,8 +28,8 @@ show = lambda name, f, e="": print("%-9s %-34s pumped %.4f  up %.4f %.4f %s" % (
 kw = dict(D=24, released=released); wide = dict(accelerate=True, S=28, T_max=150000. if case == "measured" else None)
 show("no collisions", dvm.solve(geo, .015, gas, rate=0, **kw, **wide)["fractions"])
 show("BGK, D2", dvm.solve(geo, .015, gas, rate=rate_d2, **kw, **wide)["fractions"])
-for pairs, pr in ((False, 2 / 3), (True, 1.), (True, 2 / 3)):
-    t = time.time(); s = hot.solve(geo, .015, gas, T_hot=T_hot, pairs=pairs, prandtl=pr, **kw)
-    show("%s (> %g K), cold %s" % ("two gases" if pairs else "hot part free", T_hot, "BGK" if pr == 1 else "Shakhov"), s["fractions"], "hot in/out %.4f, balance %.4f, mean n %.4g T %.0f, %d rounds, %.0f s"
+for pairs, pr, es in ((False, 2 / 3, False), (True, 1., False), (True, 2 / 3, False), (False, 2 / 3, True), (True, 2 / 3, True)):
+    t = time.time(); s = hot.solve(geo, .015, gas, T_hot=T_hot, pairs=pairs, prandtl=pr, es=es, **kw)
+    show("%s (> %g K), cold %s" % ("two gases" if pairs else "hot part free", T_hot, "BGK" if pr == 1 else "ES-BGK" if es else "Shakhov"), s["fractions"], "hot in/out %.4f, balance %.4f, mean n %.4g T %.0f, %d rounds, %.0f s"
          % (s["hits"] / s["entering"], s["cold"]["balance"], np.average(s["n"], weights=s["mesh"].area), np.average(s["T"], weights=s["mesh"].area * s["n"]), s["rounds"], time.time() - t))
 print("%-9s DSMC, tabulated cross section        pumped %s" % (case, DSMC))

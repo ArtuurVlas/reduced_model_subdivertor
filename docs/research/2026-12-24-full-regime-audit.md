@@ -237,3 +237,5 @@ went in), so their numbers do not count.
 - Two gases with ES-BGK has the smallest density error in all four, and its pumped fraction is always 1.5-2.5 % high, not sometimes high and sometimes low. Never a negative distribution. Best of what is published as it stands.
 - Still not enough where much hot gas crosses a large room (8.9 %): needs more than one hot group.
 - The reason for the constant +2 % is not known; about 1 % is there without hot gas too, part of it from the 5 % higher viscosity of the simulated gas.
+- The three cases of the reviewer's DSMC, two gases with ES-BGK: measured inflow of the JT-60SA test case 0.2964 against 0.2943 (+0.7 %; gates 0.372 / 0.332 against 0.373 / 0.333), 2900 K 0.3051 against 0.3045 (+0.2 %),
+  20 000 K 0.3095 against 0.3052 (+1.4 %). BGK with the viscosity of D2: +5.9, +2.9, +9.8 %.

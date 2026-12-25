@@ -19,7 +19,7 @@ Keep working until the usage limit; go on by itself after it resets. When the li
    a) DSMC with the table of the cross section as referee (reviewer's copy in /tmp/claude-2538070/review; get it into reference_checks, have cross.py checked).
    b) Done: collisions/hot.py, hot gas and cold gas with a target per pair (published: Bobylev et al. 2018): within 2.1 % of DSMC in three cases, where BGK is up to 10 % off. Table in the audit.
    c) Done: seven more cases (hot_dsmc.py, table in the audit). Better than BGK everywhere, but with much hot gas or a room many free paths wide the density is 7-14 % off: not general.
-   c2) Cold gas with ES-BGK (es=True): density error 0.9-8.9 %, smallest in all four cases, pumped +1.5 to +2.5 %. Best published choice so far. To do: the measured inflow (thin_limit.py), why always about +2 %.
+   c2) Cold gas with ES-BGK (es=True): density error 0.9-8.9 %, smallest in all four cases, pumped +1.5 to +2.5 %. Best published choice so far. Measured JT-60SA inflow +0.7 %. To do: why always high (0.2-2.5 %).
    d) Dense gas (ITER, DEMO): energy groups (note on hot molecules, candidate 1). Each idea published, the combination not: **ask the user first**.
 5. **Real cases:** run10 in EIRENE with and without collisions (real_case_*.py) against our solver with the measured inflow.
 6. **D atoms** in the gas below the gates, after 1-5 (notes atoms-methods, micro-macro-afn). **The user agreed on 2026-12-25 10:30:** "First for the molecules only. And if you're happy with that, you can extend it to atoms as well."
