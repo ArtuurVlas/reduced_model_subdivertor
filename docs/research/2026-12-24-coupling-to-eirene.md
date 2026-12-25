@@ -207,3 +207,30 @@ Four short rounds (6e4 particles), then three repeats with 3e5 particles and the
 - The loop makes the difference in pumped molecules smaller, -5.1 % against -6.9 %: more D2 goes up, so more comes down again.
 - **What this is:** the effect of the collision model below the gates. EIRENE keeps its own collisions above them, so the loop is not real D2 everywhere, and there is no reference for this number from EIRENE. The gas here is about 14 times denser than in the production runs (Corrections above).
 - The model side takes about 90 s per round, EIRENE 6 minutes on 4 cores with 3e5 particles.
+
+## At the real density (2026-12-25, 17:38-19:27, local processes, no job; user: "yes, repeat the EIRENE comparison at the real density"; being reviewed)
+**How.** The tests above put the sources of the whole torus (14.18 m, mean over the walls below the gates) in a slice of 1 m. With a frozen plasma the gas is linear but for its own collisions, so a collision rate times x is the same as
+all sources and densities times x. `RATE=x` sets FREACM of D2-D2 in EIRENE's input; coupling_iterate.py takes x from rate.txt and scales the flows for our solver. Nothing else differs. coupling_density.sh does the whole series:
+EIRENE alone, loop with EIRENE's collisions, loop with real D2; settled first, then 3 repeats each with 3e5 particles and 6 iterations.
+- x = 0.0705 (1 / 14.18): 5.3e18 /m3, Kn 17: the plasma of the test on the full torus.
+- x = 0.55: 3.9e19 /m3, Kn 2.3: the density of run10, the densest run. Only its density: plasma, wall temperature and pump are those of the test.
+
+Per D2 made or coming down, +- from the scatter between three repeats:
+| | pumped | up gate 1 | up gate 2 | pumped [1e21/s] |
+|---|---|---|---|---|
+| **5.3e18** EIRENE alone | 0.3005 +- 0.0008 | 0.3528 +- 0.0005 | 0.3476 +- 0.0011 | 2.452 |
+| loop, EIRENE's collisions | 0.3003 +- 0.0002 | 0.3515 +- 0.0002 | 0.3483 +- 0.0004 | 2.444 |
+| difference | -0.1 +- 0.3 % | -0.4 +- 0.2 % | +0.2 +- 0.3 % | -0.3 +- 0.6 % |
+| loop, real D2 | 0.2983 +- 0.0001 | 0.3514 | 0.3502 | 2.432 |
+| real D2 against EIRENE's collisions | **-0.6 +- 0.1 %** | 0.0 | +0.6 | -0.5 +- 0.4 % |
+| **3.9e19** EIRENE alone | 0.3070 +- 0.0005 | 0.3636 +- 0.0002 | 0.3294 +- 0.0006 | 2.556 |
+| loop, EIRENE's collisions | 0.3083 +- 0.0001 | 0.3614 +- 0.0001 | 0.3303 +- 0.0002 | 2.573 |
+| difference | +0.4 +- 0.2 % | -0.6 +- 0.1 % | +0.3 +- 0.2 % | +0.7 +- 0.3 % |
+| loop, real D2 | 0.2941 +- 0.0002 | 0.3698 | 0.3361 | 2.489 |
+| real D2 against EIRENE's collisions | **-4.6 +- 0.1 %** | +2.3 | +1.8 | -3.3 +- 0.1 % |
+
+- The loop agrees with EIRENE alone within 0.7 % at both densities. At 5.3e18 collisions change little: that is mainly a test of the coupling.
+- Gate 1 is 0.4-0.6 % low at all three densities; not explained yet (separate note). Three repeats is few for an error bar.
+- The -6.9 % for real D2 above belongs to 7e19, a density that no run has. No reference from EIRENE for these numbers: they are the effect of the collision model below the gates only; EIRENE keeps its own above them.
+- Real D2 needed only groups a factor 4 apart (estimated error 0.06 % and 0.3-0.5 %).
+- Collisions of D with D2 are in neither side (about half of the effect of collisions in run10).
