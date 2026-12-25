@@ -16,7 +16,6 @@ import numpy as np
 
 from collisions import dvm
 from collisions.gas import pair_rate, rate_d2, self_rate
-from collisions.moc import speed_quadrature
 from radiosity.constants import K_B, M_D2
 from radiosity.gatesource import complete_absorbance, gate_temperatures
 from radiosity.mesh import build_mesh
@@ -85,27 +84,14 @@ def times(tensor, v):
     return np.stack([tensor[..., 0] * v[..., 0] + tensor[..., 1] * v[..., 1], tensor[..., 1] * v[..., 0] + tensor[..., 2] * v[..., 1]], -1)
 
 
-class Anderson:
-    """Anderson acceleration of a fixed-point iteration y = G(y) with the last `depth` rounds (Walker & Ni, SIAM J. Numer. Anal. 49 (2011) 1715).
-    Only for an iteration that is near its end: far from it the extrapolation can leave the physical range (seen in dense gas with only hot inflow)."""
-
-    def __init__(self, depth=5):
-        self.depth, self.used, self.got = depth, [], []
-
-    def __call__(self, used, got):
-        self.used, self.got = [*self.used, used][-self.depth - 1:], [*self.got, got][-self.depth - 1:]
-        if len(self.got) < 2:
-            return got
-        G, F = np.stack(self.got, 1), np.stack(self.got, 1) - np.stack(self.used, 1)
-        return got - np.diff(G, axis=1) @ np.linalg.lstsq(np.diff(F, axis=1), F[:, -1], rcond=1e-8)[0]
-
-
 def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3, es=True, zeta_pump=0.3, absorbance=None, T_wall=300.0, T_reflect=None, released=None, start=None,
-          D=48, S=None, S_hot=16, mesh=None, tol=1e-5, outer=60, **kw):
+          D=24, S=None, S_hot=None, mesh=None, tol=1e-4, outer=60, **kw):
     """As dvm.solve (accelerate is on). "fractions" are of the whole inflow; "n", "u", "T" of all groups together; "groups": density per group (N, K) [1/m^3];
     "energy": [W/m] lost by the hot groups, given to group 0; "cold": the result of dvm.solve for group 0; "rounds": how often hot groups and group 0 were solved in turn.
     "gates": as dvm.solve, the speeds of all groups one after the other. "hot_up": gate -> what the hot groups bring through it, [1/(m s)] and [W/m].
-    start: an earlier result on the same mesh. Its number of groups is kept as a minimum: an inflow that wavers around a limit between groups does not make the answer jump (0.1-0.2 %)."""
+    start: an earlier result on the same mesh, also with another ratio. With the same ratio its number of groups is kept as a minimum: an inflow that wavers around a limit
+    between groups does not make the answer jump (0.1-0.2 %).
+    S, S_hot: speeds of group 0 and of the others; default: as many as the temperatures ask for (dvm.speeds_needed)."""
     if start is not None and mesh is None:
         mesh = start["mesh"]
     if mesh is None:
@@ -119,25 +105,28 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
     total_T = [x["T"] + HEAT * (x["V"]**2).sum() for v in gas.values() for x in v]
     number = lambda T: int(max(round(np.log(T / T0) / np.log(ratio)), 0))
     N = 1 if not total_T or max(number(x["T"]) for v in gas.values() for x in v) == 0 else int(np.ceil(np.log(max(total_T) / T0) / np.log(ratio))) + 2
-    N = max(N, len(start["groups"]) if start else 1)
+    same = start is not None and start.get("ratio", ratio) == ratio
+    N = max(N, len(start["groups"]) if same else 1)
     back = {g: t for g, t in gate_temperatures(P, gas, absorb, T_reflect).items() if np.isfinite(t)}
     kw = dict(kw, rate=rate, prandtl=prandtl, es=es, zeta_pump=zeta_pump, absorbance=absorbance, T_wall=T_wall, T_reflect=back, mesh=mesh, D=D, accelerate=True)
     own = np.zeros(mesh.B) if released is None else np.asarray(released(P) if callable(released) else released, float)
     if N == 1:
         s = dvm.solve(geometry, mesh_size, gas, released=released, S=S, tol=tol, start=start and start["cold"], **kw)
-        return {**s, "groups": s["n"][None], "energy": (0.0, 0.0), "cold": s, "rounds": 1}
+        return {**s, "groups": s["n"][None], "energy": (0.0, 0.0), "cold": s, "rounds": 1, "ratio": ratio}
 
     part = [{g: [x for x in v if min(number(x["T"]), N - 1) == k] for g, v in gas.items()} for k in range(N)]
     v0, zeta = np.sqrt(2 * K_B * T0 / M_D2), panel_zeta(P, zeta_pump, absorb)
     n0 = max(sum(x["n"] for x in v) for v in gas.values())
-    c1, w1 = speed_quadrature(S_hot)
     grid, came = [None], [None]
     out_of = np.stack([P["p1"][:, 1] - P["p0"][:, 1], P["p0"][:, 0] - P["p1"][:, 0]], 1) @ np.stack([mesh.ex, mesh.ey])
     crossing = mesh.w * np.clip(-out_of, 0, None)
     entering, energy_in = 0.0, 0.0
     for k in range(1, N):
         top = max([2 * ratio ** (k + 0.5)] + [(x["T"] + HEAT * (x["V"]**2).sum()) / T0 for v in part[k].values() for x in v])
-        grid.append((c1 * np.sqrt(top), w1 * top, 1 / top))
+        low = ratio ** (k - 0.5)                    # in units of the lowest temperature of the group: spread, and the drifts in it
+        beams = tuple((round(x["T"] / T0 / low, 2), round(float(np.sqrt((x["V"]**2).sum() / low) / v0), 2)) for v in part[k].values() for x in v if (x["V"]**2).any())
+        c, q, ref = dvm.speeds(S_hot or dvm.speeds_needed(1.0, round(top / low, 2), beams), round(top / low, 2))
+        grid.append((c * np.sqrt(low), q * low, ref / low))
         came.append(dvm.incoming(mesh, part[k], grid[k][0], grid[k][2], n0, T0)[1])
         c, q, _ = grid[k]
         entering += np.einsum("bd,bds,s->", crossing, came[k][..., 0], q * c)
@@ -181,47 +170,21 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
 
     n, u, T = np.full((N, C), 1e-14 * n0), np.zeros((N, C, 2)), np.tile(T0 * ratio ** np.arange(N)[:, None], (1, C)).astype(float)
     hits, heat = np.zeros((N, mesh.B)), np.zeros((N, mesh.B))
-    s, old, partner, size, passes = start and start["cold"], None, {}, 0.0, 0
-    mix, used, change, history = Anderson(), None, 1.0, []
+    s, old, partner, size, passes = start and start["cold"], None, [{}], 0.0, 0
+    history = []
     dev, flux = np.zeros((N, C, 3)), np.zeros((N, C, 2))
-    loss, num, mom, sec, third = exchange(n, u, T, ratio, dev, flux)
-    for k in range(1, N):                           # start: the hot gas alone, so that group 0 has what the walls send back, also when all the inflow is hot
-        if came[k].any():
-            n[k], u[k], T[k], dev[k], flux[k], hits[k], heat[k] = sweep(k, num[k], mom[k], sec[k], third[k], loss[k])
-    for rounds in range(1, outer + 1):
-        s = dvm.solve(geometry, mesh_size, part[0], released=own + (1 - zeta) * hits.sum(0) * n0 * v0 / P["length"], start=s, tol=min(1e-3, max(0.1 * tol, 0.03 * change)),
-                      S=S or 16, T_max=size or None, **partner, **kw)
-        dev[0] = deviator(s["stress"] / s["n"][:, None], s["u"], K_B / M_D2 * s["T"])
-        flux[0] = 2 / M_D2 * s["q"] / s["n"][:, None]
-        got = np.concatenate([s["n"] / n0, s["u"].ravel() / v0, s["T"] / T0])
-        # group 0 as the hot groups see it: predicted from the last rounds
-        y = mix(used, got) if mix.got or (history and history[-1] < 0.01) else got      # plain repetition is slow but safe, so first that
-        n[0], u[0], T[0] = np.maximum(y[:C], 0.2 * got[:C]) * n0, y[C:3 * C].reshape(C, 2) * v0, np.maximum(y[3 * C:], 0.2 * got[3 * C:]) * T0
-        used = np.concatenate([n[0] / n0, u[0].ravel() / v0, T[0] / T0])
-        if rounds < 4:                              # speed points of group 0: follow its temperature at first, then keep them
-            size = max(size, 1.5 * s["T"].max(), np.nanmax(T_panel))
-        # what comes in from outside: without the molecules of hot groups that a wall sends back into group 0
-        inflow = s["inflow"] + (entering - ((1 - zeta) * hits.sum(0)).sum()) * n0 * v0
-        frac = {o: (f * s["inflow"] + (zeta * hits.sum(0))[P["label"] == ("pump" if o == "pumped" else o)].sum() * n0 * v0) / inflow for o, f in s["fractions"].items()}
-        new = np.array([*frac.values()])
-        change = 1.0 if old is None else np.abs(new - old).max()
-        history.append(change)
-        if rounds > 3 and max(history[-2:]) < tol:
-            n[0], u[0], T[0] = s["n"], s["u"], s["T"]
-            break
-        if rounds > 20 and min(history[-11:]) >= min(history[:-11]) and min(history) < 100 * tol:
-            # it has stopped falling: where a beam dies out within one cell, a nearly empty group flickers there
-            warnings.warn(f"hot groups: the fractions still change by {max(history[-11:]):.0e} per round; a finer mesh at the gates helps")
-            break
-        old = new
+
+    def hot_groups():
+        """The hot groups in the given group 0, no more exactly than group 0 itself is known in this round; then what they do to group 0."""
+        nonlocal passes, partner
         first, best, stuck = None, np.inf, 0
-        for _ in range(300):                        # hot groups in the given group 0, no more exactly than group 0 itself is known in this round
+        for _ in range(300):
             passes += 1
             loss, num, mom, sec, third = exchange(n, u, T, ratio, dev, flux)
             before = n[1:].copy()
             for k in range(1, N):
-                if num[k] @ w < 1e-9 * (num.sum(0) @ w) and not came[k].any():
-                    continue                        # nobody gets that hot
+                if not filled(k, num, sec):
+                    continue
                 n[k], u[k], T[k], dev[k], flux[k], hits[k], heat[k] = sweep(k, num[k], mom[k], sec[k], third[k], loss[k])
             change = np.abs(n[1:] - before).sum(0) @ w / (n[1:].sum(0) @ w)
             first = first or change
@@ -230,13 +193,73 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
                 break
         loss, num, mom, sec, third = exchange(n, u, T, ratio, dev, flux)
         _, U, t, L, Q = gaussian(num[0], mom[0], sec[0], third[0])
-        partner = dict(partner=(loss[0], U, t, num[0], np.concatenate([L, Q], 1)))
+        # Of the molecules that the hot ones hit, most stay in group 0: that part follows the density of group 0 while it is solved. Left to the next round, the number
+        # of molecules in group 0 would take tens of rounds to settle in dense gas (source iteration with much scattering, in neutron transport).
+        hit = loss[0] * n[0]
+        partner = [dict(partner=(loss[0], U, t, np.maximum(num[0] - hit, 0), np.concatenate([L, Q], 1), np.minimum(num[0] / np.maximum(hit, 1e-300), 1))),
+                   dict(partner=(loss[0], U, t, num[0], np.concatenate([L, Q], 1)))]
+
+    def filled(k, num, sec):
+        """Is anybody that hot? Not if the collisions bring less than a hundredth of tol there, of the molecules and of their energy."""
+        e = sec[..., [0, 2, 3]].sum(2) @ w
+        return came[k].any() or num[k] @ w > 0.01 * tol * (num.sum(0) @ w) or e[k] > 0.01 * tol * e.sum()
+
+    if same and "state" in start and len(start["groups"]) == N:             # go on where it stopped
+        n, u, T, dev, flux = (x.copy() for x in start["state"])
+        size = start["size"]
+        hot_groups()
+    elif start is not None and "state" in start:    # other groups: every old one to the new one in whose range it is, place by place
+        a = start["state"]
+        to = np.clip(np.round(np.log(a[2] / a[2][0]) / np.log(ratio)), 0, N - 1).astype(int)
+        there = lambda k, x: (np.where(to == k, a[0], 0).reshape(a[0].shape + (1,) * (x.ndim - 2)) * x).sum(0)
+        for k in range(N):
+            d, own_u = there(k, np.ones_like(a[0])), there(k, a[1])
+            good = d > 1e-10 * n0
+            e = there(k, a[2] + HEAT * (a[1]**2).sum(2))
+            n[k][good], u[k][good] = d[good], own_u[good] / d[good][:, None]
+            T[k][good] = e[good] / d[good] - HEAT * (u[k][good]**2).sum(1)
+        size = start["size"]
+        hot_groups()
+    else:
+        loss, num, mom, sec, third = exchange(n, u, T, ratio, dev, flux)
+        for k in range(1, N):                       # start: the hot gas alone, so that group 0 has what the walls send back, also when all the inflow is hot
+            if came[k].any():
+                n[k], u[k], T[k], dev[k], flux[k], hits[k], heat[k] = sweep(k, num[k], mom[k], sec[k], third[k], loss[k])
+    for rounds in range(1, outer + 1):
+        for form, begin in ((partner[0], s), (partner[-1], s), (partner[-1], None)):
+            try:
+                s = dvm.solve(geometry, mesh_size, part[0], released=own + (1 - zeta) * hits.sum(0) * n0 * v0 / P["length"], start=begin,
+                              tol=min(1e-3, max(0.1 * tol, 0.03 * (history[-1] if history else 1.0))), S=S, T_max=size or None, **form, **kw)
+                break
+            except RuntimeError:                    # far from the answer (first rounds, dense gas) the first form can be too hard; the second has the same end result
+                if begin is None:
+                    raise
+        dev[0] = deviator(s["stress"] / s["n"][:, None], s["u"], K_B / M_D2 * s["T"])
+        flux[0] = 2 / M_D2 * s["q"] / s["n"][:, None]
+        n[0], u[0], T[0] = s["n"], s["u"], s["T"]
+        if rounds < 4:                              # speed points of group 0: follow its temperature at first, then keep them
+            size = max(size, 1.5 * s["T"].max(), np.nanmax(T_panel))
+        # what comes in from outside: without the molecules of hot groups that a wall sends back into group 0
+        inflow = s["inflow"] + (entering - ((1 - zeta) * hits.sum(0)).sum()) * n0 * v0
+        frac = {o: (f * s["inflow"] + (zeta * hits.sum(0))[P["label"] == ("pump" if o == "pumped" else o)].sum() * n0 * v0) / inflow for o, f in s["fractions"].items()}
+        new = np.array([*frac.values()])
+        history.append(1.0 if old is None else np.abs(new - old).max())
+        if rounds > 3 and max(history[-2:]) < tol:
+            break
+        if rounds > 20 and min(history[-11:]) >= min(history[:-11]) and min(history) < 100 * tol:
+            # it has stopped falling: where a beam dies out within one cell, a nearly empty group flickers there
+            warnings.warn(f"hot groups: the fractions still change by {max(history[-11:]):.0e} per round; a finer mesh at the gates helps")
+            break
+        old = new
+        hot_groups()
     else:
         raise RuntimeError(f"hot groups and cold gas do not settle in {outer} rounds")
+    if abs(sum(frac.values()) - 1) > max(3e-3, 10 * tol):
+        warnings.warn(f"hot groups: the fractions add up to {sum(frac.values()):.4f}; take a smaller tol or a finer mesh")
     ret = {g: dict(r) for g, r in s["gates"].items()}           # what leaves through the gates: group 0, then the hot groups with their own speeds
     loss, num, mom, sec, third = exchange(n, u, T, ratio, dev, flux)
     for k in range(1, N):
-        if num[k] @ w < 1e-9 * (num.sum(0) @ w) and not came[k].any():
+        if not filled(k, num, sec):
             continue
         c, q, _ = grid[k]
         gout = np.zeros((mesh.B, mesh.ND, len(c), 2))
@@ -255,4 +278,65 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
     all_u = (n[..., None] * u).sum(0) / all_n[:, None]
     all_T = (n * (T + HEAT * ((u - all_u)**2).sum(2))).sum(0) / all_n
     return {"fractions": frac, "gates": ret, "hot_up": hot_up, "inflow": inflow, "balance": sum(frac.values()), "entering": entering * n0 * v0, "hits": hits.sum() * n0 * v0, "n": all_n, "u": all_u, "T": all_T,
-            "groups": n, "energy": (lost, given), "cold": s, "mesh": mesh, "rounds": rounds, "passes": passes, "history": history}
+            "groups": n, "energy": (lost, given), "cold": s, "mesh": mesh, "rounds": rounds, "passes": passes, "history": history,
+            "ratio": ratio, "size": size, "state": (n, u, T, dev, flux)}
+
+
+RATIOS = (4.0, 2.0, 2**0.5)
+
+
+def error_of_ratios(change):
+    """Estimated error with each of RATIOS from what the answer changed by from one to the next: Richardson extrapolation with the safety factors of the
+    grid convergence index (Roache 1994; Celik et al., J. Fluids Eng. 130 (2008) 078001). RATIOS halves the step in ln(T) each time.
+    One change: second order (seen in every case tried) and factor 3. Two: the order they show, kept between 1 and 2, and factor 1.25."""
+    if len(change) == 1:
+        last = 3 * change[0] / (4 - 1)
+    else:
+        last = 1.25 * change[-1] / (np.clip(change[-2] / max(change[-1], 1e-300), 2, 4) - 1)
+    return [sum(change[k:]) + last for k in range(len(change) + 1)]
+
+
+def choose(geometry, mesh_size, gates, accuracy, *, T_wall=300.0, T_reflect=None, released=None, mesh=None, absorbance=None, zeta_pump=0.3, **kw):
+    """The widest of RATIOS with which the fractions (relative, each) and the density (rms) are right within accuracy as far as the groups go, and its estimated error.
+    Measured on rough trial solutions: cells twice as large, 12 directions, tol 1e-3. The error of the groups is nearly the same there as on the fine mesh."""
+    kw = {k: v for k, v in kw.items() if k not in ("D", "tol", "S", "S_hot", "start")}
+    panels, nodes, triangles, _ = build_mesh(geometry, 2 * mesh_size)
+    rough = dvm.Mesh(nodes, triangles, panels, 12)
+    if released is not None:
+        fine = mesh.panels if mesh else build_mesh(geometry, mesh_size)[0]
+        amount = np.asarray(released(fine) if callable(released) else released, float) * fine["length"]
+        middle = lambda P: (P["p0"] + P["p1"]) / 2
+        far = np.linalg.norm(middle(fine)[:, None] - middle(panels)[None], axis=2) + 1e9 * (fine["label"][:, None] != panels["label"][None])
+        released = np.bincount(far.argmin(1), amount, len(panels["length"])) / panels["length"]
+    found, change = [], []
+    for ratio in RATIOS:
+        try:
+            s = solve(geometry, 2 * mesh_size, gates, ratio=ratio, mesh=rough, tol=1e-3, T_wall=T_wall, T_reflect=T_reflect, released=released, absorbance=absorbance, zeta_pump=zeta_pump, **kw)
+        except RuntimeError as reason:
+            warnings.warn(f"temperature groups: the trial with ratio {ratio:.2f} fails ({reason})")
+            break
+        found.append((np.array([*s["fractions"].values()]), s["n"]))
+        if len(found) > 1:
+            (f0, n0), (f1, n1) = found[-2:]
+            change.append(float(max(np.abs(f0 / np.maximum(f1, 1e-3) - 1).max(), np.sqrt(np.average((n0 / n1 - 1)**2, weights=rough.area)))))
+            error = error_of_ratios(change)
+            good = [k for k, e in enumerate(error) if e < accuracy]
+            if good:
+                return RATIOS[good[0]], error[good[0]]
+    if not change:
+        return 2.0, np.nan                          # nothing known
+    warnings.warn(f"temperature groups: error of about {error[-1]:.1%} with ratio {RATIOS[len(change)]:.2f}, {accuracy:.1%} was asked")
+    return RATIOS[len(change)], error[-1]
+
+
+def solve_within(geometry, mesh_size, gates, *, accuracy=0.02, start=None, **kw):
+    """solve with the widest groups that are good enough. accuracy: error that the groups may add to the fractions and the density (relative); the collision model itself is
+    about 1 % off. "group_error" in the result: the estimate. start: an earlier result; its ratio is kept, without new trials (coupling: many solutions close to each other)."""
+    if start is not None and "group_error" in start:
+        ratio, error = start["ratio"], start["group_error"]
+    else:
+        gas = [x for v in gates.values() for x in ([v] if isinstance(v, dict) else v)]
+        walls = kw.get("T_wall", 300.0)
+        coldest = min(walls.values()) if isinstance(walls, dict) else walls
+        ratio, error = (2.0, 0.0) if max((x["T"] for x in gas), default=0) < 2**0.5 * coldest else choose(geometry, mesh_size, gates, accuracy, **kw)
+    return {**solve(geometry, mesh_size, gates, ratio=ratio, start=start, **kw), "group_error": error}

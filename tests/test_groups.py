@@ -58,7 +58,7 @@ def test_products_of_a_collision_against_sampled_collisions():
 
 
 def test_without_hot_gas_it_is_dvm():
-    a, b = groups.solve(GEO, 0.05, COLD, **KW), dvm.solve(GEO, 0.05, COLD, rate=rate_d2, prandtl=2 / 3, es=True, accelerate=True, tol=1e-5, **KW)
+    a, b = groups.solve(GEO, 0.05, COLD, tol=1e-5, **KW), dvm.solve(GEO, 0.05, COLD, rate=rate_d2, prandtl=2 / 3, es=True, accelerate=True, tol=1e-5, **KW)
     np.testing.assert_allclose(values(a), values(b), atol=1e-9)
 
 
@@ -107,3 +107,47 @@ def test_dense_gas_with_only_hot_inflow_settles():
     """Extrapolating between the rounds from the start on made this fail."""
     s = groups.solve(GEO, 0.05, {"gate1": {"n": 2e20, "T": 1500.0, "V": (-500.0, -500.0, 0.0)}, "gate2": {"n": 2e20, "T": 1000.0}}, **KW)
     assert s["balance"] == pytest.approx(1, abs=1e-3)
+
+
+def test_dense_gas_with_many_temperatures_settles_fast():
+    """The number of cold molecules has to follow within a round what the hot ones do to them; else it creeps to its value over 40 rounds and more."""
+    gas = {g: [{"n": 2e20 * (300 / T)**0.5, "T": T} for T in (300.0, 1000.0, 3000.0, 10000.0)] for g in ("gate1", "gate2")}
+    s = groups.solve(GEO, 0.05, gas, tol=1e-3, ratio=4.0, D=12)
+    assert s["balance"] == pytest.approx(1, abs=3e-3) and s["rounds"] < 25
+
+
+def test_speeds_needed():
+    """More for a wider range of temperatures and for a narrow beam; and enough: the pumped fraction does not move with twice as many."""
+    assert dvm.speeds_needed(1.0, 1.0) == 8 < dvm.speeds_needed(1.0, 8.0) < dvm.speeds_needed(1.0, 60.0) < 30
+    assert dvm.speeds_needed(1.0, 5.0, ((0.5, 2.4),)) > dvm.speeds_needed(1.0, 5.0)
+    hot = {"gate1": {"n": 2e19, "T": 1500.0}, "gate2": {"n": 1e19, "T": 300.0}}
+    a, b = (dvm.solve(GEO, 0.05, hot, S=S, accelerate=True, **KW) for S in (None, 32))
+    np.testing.assert_allclose(values(a), values(b), atol=1e-4)
+
+
+def test_error_of_ratios():
+    """Exact for an error that falls with the square of the step, apart from the safety factor; more careful when it falls slower."""
+    e = np.array([0.16, 0.04, 0.01])
+    assert groups.error_of_ratios([0.12]) == pytest.approx([0.24, 0.12])
+    assert groups.error_of_ratios([0.12, 0.03]) == pytest.approx(e + 0.25 * e[-1])
+    assert groups.error_of_ratios([0.03, 0.03])[-1] > 0.03
+
+
+def test_number_of_groups_chosen_by_accuracy():
+    s = [groups.solve_within(GEO, 0.05, MIX, accuracy=a, **KW) for a in (0.2, 0.005)]
+    assert s[0]["ratio"] == 4 and s[1]["ratio"] < 4 and s[1]["group_error"] < 0.005
+    fine = groups.solve(GEO, 0.05, MIX, ratio=2**0.5, **KW)
+    for x in s:                                     # the estimate is on the safe side
+        assert np.abs(np.array(values(x)) / values(fine) - 1).max() < x["group_error"]
+    again = groups.solve_within(GEO, 0.05, MIX, accuracy=0.005, start=s[1], **KW)
+    assert again["ratio"] == s[1]["ratio"] and again["rounds"] <= 5
+    np.testing.assert_allclose(values(again), values(s[1]), atol=1e-4)
+    assert groups.solve_within(GEO, 0.05, COLD, **KW)["rounds"] == 1            # no hot gas: no groups, no trials
+
+
+def test_released_gas_in_the_trials():
+    """Given per panel of the fine mesh; the trials have other panels."""
+    P = groups.build_mesh(GEO, 0.05)[0]
+    free = np.where(P["label"] == "wall", 1e22, 0.0)
+    a, b = (groups.solve_within(GEO, 0.05, MIX, accuracy=0.02, released=x, **KW) for x in (free, lambda P: np.where(P["label"] == "wall", 1e22, 0.0)))
+    assert a["ratio"] == b["ratio"] and a["group_error"] == pytest.approx(b["group_error"], rel=0.05)

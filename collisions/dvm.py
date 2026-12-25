@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import time
 import warnings
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -89,6 +90,24 @@ def speeds(S, T_max=1.0):
     return c, w / 2 * scale * a * np.cosh(a * (x + 1) / 2) * c * np.exp(-c**2 / T_max), 1 / T_max
 
 
+@lru_cache(256)
+def speeds_needed(low, top, beams=(), goal=1e-4):
+    """Smallest number of speeds (at least 8) with which speeds(S, top) gives density, momentum, energy and energy flux of what can occur right within goal:
+    gas at rest at every temperature from low to top, and beams: (temperature, drift). In units of the reference temperature and its speed sqrt(2 k T / m)."""
+    what = [(t, 0.0) for t in np.geomspace(low, top, 12)] + list(beams)
+    for S in (*range(8, 24, 2), 24, 28, 32, 40):
+        c, q, ref = speeds(S, top)
+        worst = 0.0
+        for t, U in what:
+            x = np.linspace(max(U - 7 * t**0.5, 0), U + 7 * t**0.5, 2001)
+            exact = (x**np.arange(1, 5)[:, None] * np.exp(-(x - U)**2 / t)).sum(1) * (x[1] - x[0])
+            worst = max(worst, np.abs(c**np.arange(4)[:, None] @ (q * np.exp(ref * c**2 - (c - U)**2 / t)) / exact - 1).max())
+        if worst < goal:
+            return S
+    warnings.warn(f"40 speeds describe the inflow only within {worst:.0e}: a cold, fast beam?")
+    return S
+
+
 def incoming(mesh, gas, c, ref, n0, T0):
     """Density [n0] and distribution (panels, directions, speeds, 2), as the sweeps want it, of the gas that comes in through the gates."""
     label, v0 = mesh.panels["label"], np.sqrt(2 * K_B * T0 / M_D2)
@@ -128,7 +147,7 @@ def limited(m):
     return m
 
 
-def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=48, S=None, tol=1e-6, outer=30,
+def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=24, S=None, tol=1e-6, outer=30,
           mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0, T_wall=300.0, T_reflect=None, released=None, partner=None, es=False, _thinner=0):
     """Fields are averages per triangle; "stress": int v_x^2, v_x v_y, v_y^2 of the distribution [m^-3 (m/s)^2].
     T_wall [K]: walls and pump, one value or segment -> T. T_reflect: gate -> T [K] of what a partly absorbing gate sends back
@@ -138,13 +157,14 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     gates: label -> {"n", "T", optional "V": drift (x, y, z) [m/s]} or a list of such Maxwellians. The energy of a drift out of the
     plane is kept, its momentum is not. T_max [K] sets the speed points (default from the gates).
     rate: collisions per time and density [m^3/s], a number (default: EIRENE's) or a function of T [K] (collisions.gas.rate_d2: real D2).
-    S: number of speeds, default 12, and 20 when the inflow is more than 8 times hotter than the surfaces (12 is then off by up to 0.002).
+    S: number of speeds; default: as many as the temperatures and drifts ask for (speeds_needed). D: directions over half a turn; 24 is within 0.07 % of 96, above Kn 10 compare once with 48.
     prandtl: 1 = BGK, 2/3 = Shakhov model (right heat conduction at the same viscosity).
     es: with prandtl 2/3, the ES-BGK model (Holway 1966) instead of Shakhov: same viscosity and heat conduction, never a negative distribution.
     partner: collisions with another gas (collisions/hot.py): (rate per molecule [1/s], velocity (K, 2) [m/s], temperature [K]) per triangle of mesh;
     each takes a molecule out and puts it back in the Maxwellian with that velocity and temperature. With a fourth array, the molecules set free per second and
     volume [1/(m^3 s)] in that Maxwellian, instead of as many as were taken out, and a fifth (K, 5): their temperature tensor xx, xy, yy [K]
-    and mean of C C^2 [(m/s)^3], C relative to the flow (collisions/groups.py).
+    and mean of C C^2 [(m/s)^3], C relative to the flow (collisions/groups.py). A sixth: the share of the molecules taken out that comes back, on top of the fourth;
+    it follows the density of this solution, so that a change of the density does not have to wait for the next round.
     Result "gates": per gate the returning molecules by panel, direction and speed:
     flux [1/(m s)] that leaves through the gate, angle [rad] in the plane, in-plane speed [m/s], energy [J] per molecule.
     tol: relative error of the moments (without accelerate: their change in one flight). accelerate: fluid preconditioner (collisions/synthetic.py), used where the gas is dense enough for it."""
@@ -165,7 +185,9 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     n0 = max([sum(x["n"] for x in v) for v in gas.values()] + [2 * np.sqrt(np.pi) * free.max() / v0])
     hot = max([0.0, *(x["T"] + M_D2 * np.dot(x.get("V", (0, 0, 0)), x.get("V", (0, 0, 0))) / (3 * K_B) for v in gas.values() for x in v)])
     top = (max(hot, T_panel[emits].max()) if T_max is None else T_max) / T0
-    S = S or (20 if top > 8 else 12)
+    if not S:
+        gases = [(round(x["T"] / T0, 2), round(float(np.sqrt((x["V"]**2).sum()) / v0), 2)) for v in rest.values() for x in v]
+        S = speeds_needed(round(min([T_panel[emits].min() / T0] + [t for t, _ in gases]), 2), round(top, 1 if top > 8 else 2), tuple(g for g in gases if g[1] > 0.05 and g[0] + 2 / 3 * g[1]**2 < 1.01 * top))
     c, q, ref = speeds(S, top)
     t = np.where(emits, T_panel / T0, 1.0)[:, None]
     shape, unit = np.exp(c**2 * (ref - 1 / t)), (q * c * np.exp(c**2 * (ref - 1))).sum()
@@ -191,6 +213,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         other = np.column_stack([np.asarray(partner[1]) / v0, np.asarray(partner[2]) / T0]).astype(float).copy()
         made = np.asarray(partner[3], float) / (n0 * v0) if len(partner) > 3 else None
         aniso = np.ascontiguousarray(np.asarray(partner[4]) / [T0, T0, T0, v0**3, v0**3]) if len(partner) > 4 else None
+        again = np.asarray(partner[5], float) if len(partner) > 5 else 0.0
 
     second = np.empty((K, 3, 3))                            # int c_x^2, c_x c_y, c_y^2 of the last full flight, for the result
 
@@ -203,7 +226,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
             both = np.concatenate([src, x[M:E].reshape(K, 3, 3)], 2)
             both = limited(both) if full else both
             src, more = both[..., :6], dict(stress=both[..., 6:].copy() if full else None, stressout=np.empty((K, 3, 3)))
-        pair = {} if partner is None or not full else dict(mix=out_rate / (flight + out_rate + 1e-300), other=other, gain=None if made is None else np.ascontiguousarray(made / (flight + out_rate + 1e-300)), aniso=aniso)
+        pair = {} if partner is None or not full else dict(mix=out_rate / (flight + out_rate + 1e-300), other=other, gain=None if made is None else np.ascontiguousarray((made + again * out_rate * np.maximum(mean(x)[:, 0], 0)) / (flight + out_rate + 1e-300)), aniso=aniso)
         mom, arr, _ = mesh.sweep(limited(src) if full and not es else src, x[E:], shape, flight + out_rate if pair else flight, c, q, full, gin, gout, prandtl, ref, **pair, **more)
         if es:
             second[:] = more["stressout"]

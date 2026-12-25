@@ -12,14 +12,15 @@ COLLISIONS = ("eirene", "real", "none")
 
 def solve(geometry, mesh_size, gates, *, collisions="eirene", start=None, S=None, T_max=None, **kw):
     """Arguments and result as dvm.solve. "collisions" in the result: the choice made. start: an earlier result, also of another choice; used only if it was the same choice.
-    S and T_max (speeds) are for "eirene" and "none"; "real" chooses the speeds of every group itself."""
+    S and T_max (speeds) are for "eirene" and "none"; "real" chooses the speeds of every group itself, and how many groups: as few as keep their error below accuracy (0.02;
+    groups.solve_within). ratio: fixes the groups instead."""
     if collisions not in COLLISIONS:
         raise ValueError(f"collisions: {collisions!r}, must be one of {', '.join(COLLISIONS)}")
     if start is not None:
         kw.setdefault("mesh", start["mesh"])
         start = start if start.get("collisions") == collisions else None
     if collisions == "real":
-        s = groups.solve(geometry, mesh_size, gates, rate=rate_d2, prandtl=2 / 3, es=True, start=start, **kw)
+        s = (groups.solve if "ratio" in kw else groups.solve_within)(geometry, mesh_size, gates, rate=rate_d2, prandtl=2 / 3, es=True, start=start, **kw)
     else:
         s = dvm.solve(geometry, mesh_size, gates, rate=rate_eirene if collisions == "eirene" else 0, accelerate=collisions == "eirene", start=start, S=S, T_max=T_max, **kw)
     return {**s, "collisions": collisions}

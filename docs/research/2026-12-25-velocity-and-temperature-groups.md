@@ -237,3 +237,32 @@ Steps 1-4 together: hot cases about 2 times faster [M for the settings, E for th
 - Papers not obtained in full: Chen et al. 2012, Kolobov 2012, Naris and Valougeorgis 2005, Mieussens 2000, Stamnes 1991, Till 2015 (thesis on energy elements).
 
 Scripts, not kept in the repository: `/tmp/claude-2538070/s/451458567282/scratchpad/vgroups/` (scan.py, scan_new.py, quad.py, extra.py; hot walls: wall_dsmc.py, cmp.py, coarse.py, groupsw.py; results in out/).
+
+## 4. Built (2026-12-25, after the user's yes; user's idea: let the run decide how many groups it needs)
+| What | Where |
+|---|---|
+| Speeds from a check of the grid: density to energy flux of every Maxwellian that can occur right within 1e-4 (8 at one temperature, 12 for a spread of 4, 20 for 67). 1e-3 was too coarse: the balance was then off by 1e-4 | `dvm.speeds_needed` |
+| 24 directions as default, tol 1e-4 in the groups, groups with less than 0.01 tol of the molecules and of the energy are skipped | `dvm.solve`, `groups.solve` |
+| Molecules of group 0 that are hit by hot ones and stay in group 0 follow its density **within** a round (sixth part of `partner`). Before, the number of cold molecules crept to its value over 40 rounds in dense gas. If a round fails this way (dense gas, first rounds), it is done in the old way, with the same end result | `groups.solve`, `dvm.solve` |
+| Anderson removed: no longer any gain | |
+| Restart from an earlier result with everything, also the hot groups: 2 s | `start=` |
+| **Number of groups chosen by the run** | `groups.solve_within`, `choose`; default of `model.solve(collisions="real")`, `accuracy=0.02` |
+
+**How the groups are chosen.** Trial solutions on cells twice as large with 12 directions, with ratio 4, 2 and if needed 1.41. From the changes (fractions, each; density, rms) the grid convergence index (Roache 1994, Celik 2008) gives the error of each ratio;
+the widest one below `accuracy` is used for one run on the full mesh. Nothing is fitted. Why trials: the error of the groups is the same there (changes from ratio 4 to 2, trial / full mesh: Kn 1 1.90 / 1.91 %, 12 % hot 0.71 / 0.71 %, all hot -1.66 / -1.42 %).
+Starting a finer run from a coarser one saved nothing, and stopping when ratio 16 and 4 agree is not safe: all hot 0.3 % apart, while ratio 4 is 2 % off.
+
+| Case | chosen | estimated error | trials + run |
+|---|---|---|---|
+| broad range, Kn 30 / 10 / 3 | 4 / 4 / 4 | 0.15 / 0.4 / 1.7 % | 4+2 / 3+3 / 4+4 s |
+| broad range, Kn 1 | 2 | 1.2 % (simulation: total -0.9 %) | 15+12 s |
+| broad range, Kn 0.3 | 1.41 | 1.8 % (simulation: total -1.2 %) | 37+153 s |
+| broad range, Kn 0.1 | 2, with a warning: the trial with 1.41 fails | 2.5 % | 60+82 s |
+| all hot / 12 % hot / hot walls + 12 % | 2 / 2 / 4 | 2.0 / 1.1 / 0.9 % | 6+15 / 6+10 / 5+6 s |
+
+In a coupling loop the choice is made once: `start=` keeps the ratio.
+
+**Same answers:** 11 real D2 cases and 8 cases with the sub-divertor of the EIRENE runs, ratio 2, before and after: fractions within 0.011 %, density within 0.009 %; 187 s to 108 s together; 12 % hot at Kn 0.3 79 to 31 s, at Kn 1 23 to 12 s, 3000 K 25 to 12 s; cases without hot gas 10 % faster.
+Scripts and table: `/scratch/leuven/380/vsc38070/claude_keep/auto_groups/`.
+
+**Open:** ratio 4 in dense gas keeps a balance error of 0.1 % (also before). The estimate watches the fractions and the density, not the energy that goes up through the gates. A choice made at the start of a coupling loop is not checked again when the inflow changes a lot.

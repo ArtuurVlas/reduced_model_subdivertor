@@ -86,7 +86,7 @@ def test_gas_released_at_the_walls_leaves_as_the_table_says():
     s = dvm.solve(box_geometry(), 0.05, gates, rate=0, D=96, released=flux, **kw)
     assert s["balance"] == pytest.approx(1, abs=1e-3) and s["inflow"] == pytest.approx((flux * P["length"]).sum())
     np.testing.assert_allclose([s["fractions"]["pumped"], s["fractions"]["gate1"], s["fractions"]["gate2"]], want, atol=3e-3)
-    dense = dvm.solve(box_geometry(), 0.05, gates, D=16, released=10 * flux, accelerate=True, **kw)
+    dense = dvm.solve(box_geometry(), 0.05, gates, D=16, S=12, released=10 * flux, accelerate=True, **kw)
     assert dense["balance"] == pytest.approx(1, abs=1e-5) and abs(dense["fractions"]["pumped"] - want[0]) > 0.01
 
 

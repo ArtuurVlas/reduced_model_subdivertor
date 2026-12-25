@@ -162,7 +162,7 @@ def test_dg_wall_temperatures_as_in_view_factor_model():
 
 def test_accelerated_gives_the_same_answer_with_hot_walls():
     names = wall_segments(dvm.build_mesh(BOX, 0.05)[0])
-    kw = dict(D=16, tol=1e-7, absorbance={g: 0.5 for g in REST}, T_wall={x: 300.0 + 250 * i for i, x in enumerate(names)})
+    kw = dict(D=16, S=14, tol=1e-7, absorbance={g: 0.5 for g in REST}, T_wall={x: 300.0 + 250 * i for i, x in enumerate(names)})
     g = {"gate1": {"n": 1e20, "T": 300.0}, "gate2": {"n": 5e19, "T": 900.0}}
     a, b = dvm.solve(BOX, 0.05, g, **kw), dvm.solve(BOX, 0.05, g, accelerate=True, **kw)
     assert b["balance"] == pytest.approx(1, abs=1e-6)
