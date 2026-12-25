@@ -208,12 +208,14 @@ Four short rounds (6e4 particles), then three repeats with 3e5 particles and the
 - **What this is:** the effect of the collision model below the gates. EIRENE keeps its own collisions above them, so the loop is not real D2 everywhere, and there is no reference for this number from EIRENE. The gas here is about 14 times denser than in the production runs (Corrections above).
 - The model side takes about 90 s per round, EIRENE 6 minutes on 4 cores with 3e5 particles.
 
-## At the real density (2026-12-25, 17:38-19:27, local processes, no job; user: "yes, repeat the EIRENE comparison at the real density"; being reviewed)
+## At the density of the full torus and at that of run10 (2026-12-25, 17:38-19:27, local processes, no job; user: "yes, repeat the EIRENE comparison at the real density"; reviewed)
 **How.** The tests above put the sources of the whole torus (14.18 m, mean over the walls below the gates) in a slice of 1 m. With a frozen plasma the gas is linear but for its own collisions, so a collision rate times x is the same as
 all sources and densities times x. `RATE=x` sets FREACM of D2-D2 in EIRENE's input; coupling_iterate.py takes x from rate.txt and scales the flows for our solver. Nothing else differs. coupling_density.sh does the whole series:
 EIRENE alone, loop with EIRENE's collisions, loop with real D2; settled first, then 3 repeats each with 3e5 particles and 6 iterations.
-- x = 0.0705 (1 / 14.18): 5.3e18 /m3, Kn 17: the plasma of the test on the full torus.
+- x = 0.0705 (1 / 14.18): 5.3e18 /m3, Kn 17: the test on the full torus.
 - x = 0.55: 3.9e19 /m3, Kn 2.3: the density of run10, the densest run. Only its density: plasma, wall temperature and pump are those of the test.
+- **Still not the collisionality of a production run** (reviewer): with 300 K walls the gas is at 320-345 K, in the runs at 900-1000 K. By n / sqrt(T) the thin test is 3.5 times as collisional as the run with the same plasma ("run",
+  2.6e18 /m3 at 905 K), the dense one 1.7 times as run10. So the numbers below are not those of run10 itself; that needs its walls and pump in the loop.
 
 Per D2 made or coming down, +- from the scatter between three repeats:
 | | pumped | up gate 1 | up gate 2 | pumped [1e21/s] |
@@ -229,8 +231,17 @@ Per D2 made or coming down, +- from the scatter between three repeats:
 | loop, real D2 | 0.2941 +- 0.0002 | 0.3698 | 0.3361 | 2.489 |
 | real D2 against EIRENE's collisions | **-4.6 +- 0.1 %** | +2.3 | +1.8 | -3.3 +- 0.1 % |
 
-- The loop agrees with EIRENE alone within 0.7 % at both densities. At 5.3e18 collisions change little: that is mainly a test of the coupling.
-- Gate 1 is 0.4-0.6 % low at all three densities; not explained yet (separate note). Three repeats is few for an error bar.
+- The loop agrees with EIRENE alone within 0.7 % at both densities. **Against what collisions do, that is less good** (reviewer, first repeat, our model with and without collisions on the same input):
+  | | without | with EIRENE's collisions | effect | loop minus EIRENE alone (3 repeats) |
+  |---|---|---|---|---|
+  | 5.3e18 pumped | 0.3005 | 0.3006 | +0.0001 | -0.0002 |
+  | 5.3e18 up gate 1 | 0.3474 | 0.3519 | +0.0045 | -0.0013 |
+  | 3.9e19 pumped | 0.2990 | 0.3081 | +0.0091 | +0.0012 |
+  | 3.9e19 up gate 1 | 0.3514 | 0.3615 | +0.0101 | -0.0022 |
+  At 5.3e18 the pumped fraction agrees as well without collisions: no test of the collision model. At 3.9e19 the difference is 13 % (pumped) and 22 % (gate 1) of the effect, if all of it comes from collisions; that is not known.
+- **Errors in the table are standard errors.** With three repeats the 95 % limits are 4.3 times as wide. Beyond doubt: gate 1 at 3.9e19 (-0.6 +- 0.2 %), real D2 pumped (-0.6 +- 0.4 % and -4.6 +- 0.3 %). Not on their own: gate 1 at 5.3e18
+  (-0.4 +- 0.5 %), pumped at 3.9e19 (+0.4 +- 0.5 %).
+- Gate 1 is 0.4-0.6 % low at all three densities; not explained yet (separate note).
 - The -6.9 % for real D2 above belongs to 7e19, a density that no run has. No reference from EIRENE for these numbers: they are the effect of the collision model below the gates only; EIRENE keeps its own above them.
 - Real D2 needed only groups a factor 4 apart (estimated error 0.06 % and 0.3-0.5 %).
 - Collisions of D with D2 are in neither side (about half of the effect of collisions in run10).

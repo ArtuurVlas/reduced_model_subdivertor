@@ -9,7 +9,7 @@ Closed loop, open gates (they only count) and all plasma strata on:
   "loop_coll"   as "loop" with BGK collisions, [iterations] times: one round of coupling_iterate.py. The gas returned through the gates now has its real
            strength and temperature: env RETURN="molecules/s gate 1,gate 2,T1,T2"
 env RATE=x: D2-D2 collision rate times x. With a frozen plasma the gas is linear but for these collisions, so this is the same as all sources and densities
-times x. 1/14.18 (one metre of the 14.18 m torus) gives the density the plasma really has; written to <new folder>/rate.txt for coupling_iterate.py.
+times x. 1/14.18 (one metre of the 14.18 m torus) gives the density of this test on the full torus (not of the production run with that plasma: other walls and pump); written to <new folder>/rate.txt for coupling_iterate.py.
 env FLIP=1: gates turned round, so wldnm with its energy ewldm counts what comes down and -wldrm what goes up.
 Usage: coupling_test_inputs.py <new folder> <particles per stratum> [open|loop|gate|open_coll|loop_coll] [iterations]; run it with coupling_test_run.csh. The original case is only read."""
 import json, os, shutil, sys, copy
