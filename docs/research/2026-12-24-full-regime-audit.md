@@ -258,4 +258,5 @@ JT-60SA at Kn 0.3, long enough: no collisions -13.7 / 10.0 %, BGK +1.5 / 1.4 %, 
 | 0.3 (cells of 12 mm) | -13.7 / 10.0 % | +1.5 / 1.4 % | +1.8 / 1.3 % | +2.2 / 1.7 % |
 | 0.1 (cells of 7 mm) | -22.1 / 16.5 % | +1.9 / 2.1 % | +1.8 / 1.6 % | +2.1 / 1.8 % |
 
-At Kn 1 the cells of the simulation are not the reason for the small plus. At Kn 0.3 and 0.1 they are as large as the free path or larger, which makes the simulated gas too viscous and lowers its pumping: finer cells needed there (Kn 0.3 with 6 mm was running at 11:28, a42).
+At Kn 1 the cells of the simulation are not the reason for the small plus. At Kn 0.3 and 0.1 they are as large as the free path or larger, which makes the simulated gas too viscous and lowers its pumping: finer cells needed there.
+**Kn 0.3 with cells of 6 mm: 0.2657 instead of 0.2644, so BGK +1.0 / 1.1 %, Shakhov +1.3 / 1.0 %, ES-BGK +1.8 / 1.3 %.** So part of the plus at low Kn is the simulation. Kn 0.1 needs cells of about 2 mm: not done.
