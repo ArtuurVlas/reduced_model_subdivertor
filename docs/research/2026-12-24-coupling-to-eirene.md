@@ -150,5 +150,12 @@ Copy of run10 in scratch, plasma frozen, 6 x the particles, gates that only coun
 - EIRENE uses BGK, which exaggerates the effect of hot D2 in cold gas (audit, section 5). So 31 % is EIRENE's answer, not that of real D2.
 
 ## Closed loop with EIRENE's collisions above the gates (coupling_iterate.sh, five rounds)
-Settled after two rounds. Per D2 made or coming down: pumped 0.310-0.312, up 0.364 / 0.325 (EIRENE alone 0.3167 / 0.3665 / 0.3187); pumped 2.61e21 against 2.65e21 per s. Whether the 2 % is real is open:
-the +- 0.001 of EIRENE alone is the scatter between iterations with partly the same random numbers. Three independent pairs with 5 x the particles are running (coupling_repeats.sh).
+Settled after two rounds. Three independent pairs with 3e5 particles (coupling_repeats.sh), per D2 made or coming down, +- from the scatter between the pairs:
+| | pumped | up gate 1 | up gate 2 |
+|---|---|---|---|
+| EIRENE alone | 0.3161 +- 0.0008 | 0.3637 +- 0.0005 | 0.3186 +- 0.0013 |
+| EIRENE + our solver (BGK, EIRENE's rate) | 0.3119 +- 0.0005 | 0.3647 +- 0.0002 | 0.3231 +- 0.0005 |
+| difference | -1.3 +- 0.3 % | +0.3 +- 0.1 % | +1.4 +- 0.4 % |
+
+A small but real difference, cause not found. No number was tuned. To look at: the angles and the place along the gate of the D2 coming down (we take a gas at rest, even along the gate), and noise in EIRENE's
+collision background. EIRENE's cell error would work the other way at 300 K.

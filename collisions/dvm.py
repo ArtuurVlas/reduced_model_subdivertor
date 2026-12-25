@@ -96,6 +96,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     temperature of the surface: molecules that another code followed to the wall, or atoms that recombined there. Counts as inflow.
     gates: label -> {"n", "T", optional "V": drift (x, y, z) [m/s]} or a list of such Maxwellians. The energy of a drift out of the
     plane is kept, its momentum is not. T_max [K] sets the speed points (default from the gates).
+    rate: collisions per time and density [m^3/s], a number (default: EIRENE's) or a function of T [K] (collisions.gas.rate_d2: real D2).
     prandtl: 1 = BGK, 2/3 = Shakhov model (right heat conduction at the same viscosity).
     Result "gates": per gate the returning molecules by panel, direction and speed:
     flux [1/(m s)] that leaves through the gate, angle [rad] in the plane, in-plane speed [m/s], energy [J] per molecule.
@@ -150,21 +151,28 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         return np.concatenate([mom.ravel(), refl * arr + (0 if gin is None else free)]), arr
 
     cold = start is None
-    if cold and rate > 0:
+    collide = callable(rate) or rate > 0
+    if cold and collide:
         # the collisionless solution has the right temperatures and flow to begin with
         start = solve(geometry, mesh_size, gates, rate=0, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=1e-4, mesh=mesh, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=released)
         sweeps[0] += start["sweeps"]
     x = np.concatenate([np.tile([n_in.max() or 1.0, 0, 0, 0, 0, 0], 3 * K), np.zeros(B)]) if start is None else start["x"].copy()
     its = []
     mean = lambda x: x[:M].reshape(K, 3, 6).mean(1)
-    nu = lambda x: rate * n0 / v0 * np.maximum(mean(x)[:, 0], 0)
+
+    def nu(x):
+        """Collision rate / v0 per cell [1/m]."""
+        m = mean(x)
+        n = np.maximum(m[:, 0], 1e-12)
+        T = T0 * np.maximum(1 + m[:, 3] / n - 2 / 3 * ((m[:, 1:3] / n[:, None])**2).sum(1), 0.05) if callable(rate) else None
+        return (rate(T) if callable(rate) else rate) * n0 / v0 * np.maximum(m[:, 0], 0)
 
     def physical(x):
         m = x[:M].reshape(-1, 6)
         return (m[:, 0] > 0).all() and (1 + m[:, 3] / m[:, 0] - 2 / 3 * ((m[:, 1:3] / m[:, :1])**2).sum(1) > 0).all()
 
     # Jacobian-free Newton-Krylov: GMRES on finite differences of the full residual, rate and Maxwellian included
-    residual = lambda x: once(x, gin, nu(x), rate > 0)[0] - x
+    residual = lambda x: once(x, gin, nu(x), collide)[0] - x
     fluid = Accelerator(mesh, zeta, prandtl) if accelerate else None
 
     def error(x, r):
@@ -180,7 +188,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         count, size = [0], np.linalg.norm(x)
 
         def jacobian(z):
-            if rate == 0:
+            if not collide:
                 return z - once(z, None, np.zeros(K), False)[0]
             e = 1e-6 * size / max(np.linalg.norm(z), 1e-300)
             return (r - residual(x + e * z)) / e
@@ -213,7 +221,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         x, r = y, r_new
         history.append(error(x, r))
     gout = np.zeros_like(gin)
-    y, arr = once(x, gin, nu(x), rate > 0, gout)
+    y, arr = once(x, gin, nu(x), collide, gout)
     m = mean(y)
     u = m[:, 1:3] / m[:, :1]
     out = zeta * arr / inflow.sum()
