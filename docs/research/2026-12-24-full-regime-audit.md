@@ -123,3 +123,17 @@ No number was fitted to an EIRENE result. What *is* tied to JT-60SA is the evide
 
 ## 9. Not checked
 EIRENE below Kn 0.5 (no runs); DSMC below Kn 0.5; DSMC cell size for hot walls and hot inflow (10 mm, or 15 and 10 mm); ES-BGK; the measured hot spectrum; other pump and gate values. The DSMC code is new and unreviewed.
+
+## Real viscosity of D2 (added 2026-12-25, collisions/gas.py; not reviewed) [R]
+Pumped fraction, sub-divertor, 15 mm, inflow 300 K, Kn = 9e19 / n:
+| Kn, walls | EIRENE's BGK | BGK, viscosity of D2 | Shakhov, viscosity of D2 |
+|---|---|---|---|
+| 10, 300 K | 0.3649 | 0.3637 | 0.3645 |
+| 2.5, 300 K | 0.3784 | 0.3737 | 0.3753 |
+| 1, 300 K | 0.3992 | 0.3907 | 0.3921 |
+| 0.3, 300 K | 0.4390 | 0.4277 | 0.4282 |
+| 0.05, 300 K | 0.4867 | 0.4808 | 0.4804 |
+| 1, 812 K | 0.3185 | 0.3204 | 0.3294 |
+
+EIRENE's rate gives too low a viscosity at 300 K: up to 2.6 % too much pumping (Kn 0.3). With walls at 812 K the heat conduction matters more than the viscosity (+3 %).
+The audit's DSMC with the viscosity of D2 gives 0.3881 at Kn 1, 300 K.
