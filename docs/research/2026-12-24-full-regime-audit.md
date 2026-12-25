@@ -265,3 +265,7 @@ At Kn 1 the cells of the simulation are not the reason for the small plus. At Kn
 - "Why are all models a little high? Not the gas ... reason not known": mostly the cells of our own particle simulation (error about linear in the cell size) and the 5 % lower viscosity rate of the simulated gas. See 2026-12-25-model-comparison.md, corrections.
 - The free path at Kn 0.3 is 16-20 mm, not 13 mm. "Smallest density error in all four" was a tie at 2 % hot gas. "Best of what is published": for density with hot gas, not for pumping at 300 K.
 - ES-BGK into vacuum at delta 1 does converge on another mesh (W = 1.141).
+
+## Correction of two references (reviewer, 2026-12-25 13:50)
+Repeated with the present inflow and cross_section.json: **measured inflow 0.2964 +- 0.0002** (above: 0.2943, from an older inflow), **20 000 K below the gates 0.3024 +- 0.0001** (above: 0.3052, from a cross section 1.3-2.7 times larger between 3 and 30 eV), 2900 K 0.3044 (0.3045).
+With these, two gases with ES-BGK: 0.0, +2.4 and +0.9 % (above: +0.7, +1.4, +0.9). Every other percentage above against 0.2943 or 0.3052 shifts in the same way: subtract 0.7 for the measured inflow, add 0.9 for 20 000 K.

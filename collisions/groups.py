@@ -2,7 +2,7 @@
 
 A real collision shares the energy of two molecules; the rest of the gas notices nothing. BGK relaxes everything to one Maxwellian. Here group 0 is the gas around the
 temperature of the walls, group k the gas around RATIO^k times the local temperature of group 0. Every group has its own density, flow, temperature and distribution.
-  Pair of groups i, j: K n_i n_j collisions, K = g Q(g) at their mean relative speed g, Q the measured momentum transfer cross section. Where the products go, how fast and in which
+  Pair of groups i, j: K n_i n_j collisions, K = mean of g Q(g) over their relative speeds g, Q the cross section (collisions/gas.py). Where the products go, how fast and in which
   direction is the Boltzmann equation for Maxwell molecules with isotropic scattering: see exchange. Every product goes to the group in whose range its temperature is;
   the products that reach a group form one Gaussian with their own mean velocity, velocity variance (a tensor) and heat flux.
   Inside group 0: BGK, Shakhov or ES-BGK with the measured viscosity. Inside the others: BGK.
@@ -13,8 +13,7 @@ RATIO is a resolution, not a physical number: the uniform gas converges to parti
 import numpy as np
 
 from collisions import dvm
-from collisions.gas import rate_d2
-from collisions.hot import pair_rate, self_rate
+from collisions.gas import pair_rate, rate_d2, self_rate
 from collisions.moc import speed_quadrature
 from radiosity.constants import K_B, M_D2
 from radiosity.gatesource import complete_absorbance, gate_temperatures
@@ -59,9 +58,11 @@ def exchange(n, u, T, ratio, dev=None, heat=None):
         for i in range(j):
             D = u[i] - u[j]
             slip = (D**2).sum(1)
-            K = pair_rate(np.sqrt(3 * K_B * (T[i] + T[j]) / M_D2 + slip))
+            K = pair_rate(T[i] + T[j], slip)
             loss[i] += K * n[j]
             loss[j] += K * n[i]
+            if min(n[i].max(), n[j].max()) < 1e-10 * n.max():
+                continue                            # an empty group
             both, gap = 2 * K * n[i] * n[j], T[i] - T[j]
             gap = np.where(np.abs(gap) < 1e-6 * T[j], -1e-6 * T[j], gap)
             a, b = np.clip((low - T[j]) / gap, 0, 1), np.clip((top - T[j]) / gap, 0, 1)
@@ -197,7 +198,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
             n[0], u[0], T[0] = s["n"], s["u"], s["T"]
             break
         old = new
-        first = None
+        first, best, stuck = None, np.inf, 0
         for _ in range(300):                        # hot groups in the given group 0, no more exactly than group 0 itself is known in this round
             passes += 1
             loss, num, mom, sec, third = exchange(n, u, T, ratio, dev, flux)
@@ -208,7 +209,8 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
                 n[k], u[k], T[k], dev[k], flux[k], hits[k], heat[k] = sweep(k, num[k], mom[k], sec[k], third[k], loss[k])
             change = np.abs(n[1:] - before).sum(0) @ w / (n[1:].sum(0) @ w)
             first = first or change
-            if change < max(0.03 * tol, 0.1 * first):
+            best, stuck = min(best, change), 0 if change < best else stuck + 1
+            if change < max(0.03 * tol, 0.1 * first) or stuck > 10:         # it can stop falling at about 1e-6: a few cells flip between two values
                 break
         loss, num, mom, sec, third = exchange(n, u, T, ratio, dev, flux)
         _, U, t, L, Q = gaussian(num[0], mom[0], sec[0], third[0])

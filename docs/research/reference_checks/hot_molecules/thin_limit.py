@@ -12,7 +12,7 @@ from radiosity.geometry import load_geometry
 if "TABLE" in os.environ:          # the cross section of the simulation in the models too, also for the cold gas
     tab = json.load(open(R + "/hot_molecules/cross_section.json")); hot.ENERGY, hot.CROSS = np.array(tab["energy"]), 1e-20 * np.array(tab["cross"]); hot.self_rate = groups.self_rate = rate_d2 = hot._self_rate()
 case, T_hot = sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else 2000.
-DSMC = {"2900": "0.3045", "20000": "0.3052", "measured": "0.2943 (gates 0.373 0.333)"}[case]
+DSMC = {"2900": "0.3044", "20000": "0.3024", "measured": "0.2964"}[case]      # repeated by the reviewer (2026-12-25) with this inflow and cross_section.json; before: 0.3045, 0.3052 (other cross section), 0.2943 (older inflow)
 geo = load_geometry("geometries/jt60sa_subdivertor.toml"); walls = np.array([*range(39, 74), *range(75, 82), *range(89, 103)])
 S = read_surfaces("/data/leuven/380/vsc38070/solps-iter/runs/JT60SA_narrow_Donly/shielded_kn2p5_nocoll/eirene_add_surfaces.input.json"); edge = [S[i][1] - S[i][0] for i in (104, 105)]
 C = "/scratch/leuven/380/vsc38070/coupling_test/iter1/r2"; d = json.load(open(C + "/exchange.json" if case == "measured" else R + "/hot_molecules/below.json"))

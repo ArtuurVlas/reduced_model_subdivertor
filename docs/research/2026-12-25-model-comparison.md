@@ -6,6 +6,7 @@ One fixed setting for every case and every model: 15 mm mesh, 48 directions, 12 
 ## Corrections after review (12:20; the tables below are not changed yet)
 1. **The particle simulation itself pumps too little, because of its cells.** The same particle code with BGK collisions, against the exact answer of dvm: 0.4 % low (Kn 1, 15 mm), 1.1 / 0.7 % (Kn 0.3, 12 / 6 mm), 1.6 % (Kn 0.1, 7 mm).
    With that and the 5 % lower rate of the simulated gas taken off, at 300 K: BGK with real viscosity within 0.1 %, Shakhov +0.6 / +0.2 / 0.0 % and ES-BGK +1.1 / +0.7 / +0.2 % at Kn 1 / 0.3 / 0.1.
+   **Corrected again (reviewer, 13:50):** part of that cell error came from too few molecules per cell; at Kn 0.3 it is BGK +0.2, Shakhov +0.5, ES-BGK +1.0 % (estimate).
    So "+1 to +2 % left at 300 K, in all models" is mostly the reference. How large the cell error is with hot gas is not known yet.
 2. **The +1.8 % at Kn 0.5 is EIRENE's mesh, now shown without our solver:** particles with BGK on 15 mm cells (EIRENE's size) give 0.4135 / 0.3139 / 0.2726, EIRENE 0.4137 / 0.3139 / 0.2724; 7.5 mm cells 0.4170; dvm 0.4211.
    A finer EIRENE run is not needed for this question.
@@ -13,34 +14,41 @@ One fixed setting for every case and every model: 15 mm mesh, 48 directions, 12 
    So at 300 K model 4 is the best one, not 6 = 7.
 4. The times are medians. The real-D2 cases used 28 speeds, the EIRENE cases 12.
 
-## Model 8: temperature groups (12:55; user approved; not reviewed yet)
-`collisions/groups.py`. Gas in groups a factor 2 apart in temperature; every pair of groups collides with the published cross section, and the products go where the Boltzmann equation (Maxwell molecules, isotropic scattering) sends them.
+## Model 8: temperature groups (corrected after review, 14:00)
+`collisions/groups.py`. Gas in groups a factor 2 apart in temperature; every pair of groups collides, and the products go where the Boltzmann equation (Maxwell molecules, isotropic scattering) sends them.
 No fitted number, and the 2000 K limit of model 7 is gone. The factor 2 is a resolution. Without hot gas it is exactly model 6. Same settings as the other real-D2 runs; mean / largest error in %.
+
+**Corrected:** the first version had too few collisions between groups, 1.5 times too few at 300 K (Phelps' table stops at 0.1 eV and was kept constant below; the rate was taken at one speed). Now: the cross section that also gives the
+viscosity of D2 (H2-H2 potential, 5-8 % high; the table of the simulation, `collisions/gas.py`), averaged over the relative speeds with the kinetic-theory weight for momentum and energy exchange. Chosen for that reason, not by error.
+So models 8 and the simulation now share one cross section: these errors test the collision model, not the cross section.
 
 | Model | All 11 real-D2 cases: pumped | gates | mean density | The 6 with hot gas: pumped | mean density | Time with hot gas |
 |---|---|---|---|---|---|---|
 | 4 BGK, D2 | 1.8 / 5.0 | 0.7 / 2.7 | 4.6 / 17 | 2.6 / 5.0 | 7.7 / 17 | 1-4 s |
 | 6 ES-BGK | 3.1 / 6.5 | 1.1 / 2.7 | 2.1 / 8.8 | 4.4 / 6.5 | 3.1 / 8.8 | 1-5 s |
 | 7 two gases | 1.8 / 3.5 | 0.6 / 1.7 | 2.2 / 8.2 | 2.1 / 3.5 | 3.2 / 8.2 | 4-40 s |
-| **8 temperature groups** | **1.2 / 2.1** | **0.4 / 1.3** | **0.8 / 1.5** | **0.9 / 1.9** | **0.6 / 1.1** | 11-68 s |
+| **8 temperature groups** | **1.1 / 2.1** | **0.4 / 1.3** | **0.9 / 2.0** | **0.7 / 1.9** | **0.8 / 2.0** | 8-73 s |
 
-Pumped, per hot case: Kn 1 2 % at 20 000 K +1.9; Kn 3 12 % +0.7; Kn 1 12 % +0.7; Kn 0.3 12 % -0.8; Kn 1 30 % at 3000 K -1.1; step geometry +0.2.
+Pumped, per hot case: Kn 1 2 % at 20 000 K +1.9; Kn 3 12 % +0.7; Kn 1 12 % +0.8; Kn 0.3 12 % -0.2 (density -2.0); Kn 1 30 % at 3000 K +0.4; step geometry +0.2.
 
-**Cases that were not used while building it** (same cross section in model and simulation)
-| Case | 8 groups | 7 two gases | 6 ES-BGK | BGK with EIRENE's rate |
-|---|---|---|---|---|
-| All inflow hot and drifting (user's hot inflow, Kn 2.5), 10 mm | -0.3 (density rms 1.2) | - | +2.6 (2.4) | +5.8 (6.2) |
-| The same without drift | -0.4 (1.0) | - | +2.7 (2.5) | +5.9 (5.2) |
-| Measured JT-60SA inflow, 13 groups | -0.4 | +0.7 | - | - |
-| 2900 K below the gates | -1.2 | +0.9 | - | - |
-| 20 000 K below the gates | **-1.9** | +1.4 | - | - |
+**Cases that were not used while building it** (error of the pumped fraction in %; density rms in brackets)
+| Case | Simulation | 8 groups | 7 two gases | 6 ES-BGK | BGK with EIRENE's rate |
+|---|---|---|---|---|---|
+| All inflow hot and drifting (user's hot inflow, Kn 2.5), 10 mm | 0.4677 (5 mm: 0.4687) | +0.5 (1.1) | - | +2.6 (2.4) | +5.8 (6.2) |
+| The same without drift, 10 mm | 0.4307 | +0.3 (0.9) | - | +2.7 (2.5) | +5.9 (5.2) |
+| Measured JT-60SA inflow, 13 groups | 0.2964 | -1.0 | 0.0 | - | - |
+| 2900 K below the gates | 0.3044 | -0.9 | +0.9 | - | - |
+| 20 000 K below the gates | 0.3024 | -0.9 | +2.4 | - | - |
 
-- **Against EIRENE:** 7 of 8 cases as model 6 (0.5 / 2.0 %). Hot inflow: **-6.4 % pumped, +8.1 % gate 1.** The simulation of real collisions gives 0.468, EIRENE 0.490, the groups 0.459 (0.466 with the simulation's cross section).
-  So most of that difference is EIRENE's collision model (one rate, everything relaxes to one Maxwellian), about 1.5 % is the choice of cross section.
-- **Weak spots.** With much hot gas it pumps a little too little (down to -1.9 %), and the simulation is itself 0.4-1.6 % low, so the real error there may be larger. In the two cases below the gates that are not measured, model 7 is as near or nearer.
-  In the all-hot case the group width matters: 0.468 / 0.459 / 0.454 for ratio 3 / 2 / 1.41 (30 mm mesh), so ratio 2 is not converged there and part of the agreement is luck of about 1 %. Below the gates 2 and 1.41 give the same.
-- The +1.9 % with 2 % hot gas is mostly the cold gas: ES-BGK 1.9, Shakhov 1.4, BGK 0.9.
-- **Time:** 12 % at 20 000 K: half in the sweeps, more than a third in the collisions between groups (one core, plain numpy: every pair of groups, also empty ones). The user's hot inflow case takes 79 s (698 passes over the hot groups). A looser tolerance saves only 25 %.
+The last three simulations were repeated by the reviewer: the old 0.3052 (20 000 K) had another cross section and the old 0.2943 (measured) an older inflow. Statements based on those two are withdrawn, also in the audit.
+
+- **Against EIRENE:** 7 of 8 cases as model 6 (0.5 / 2.0 %). Hot inflow: -3.9 % pumped, +4.4 % gate 1 (0.471 against 0.490). The simulation of real collisions gives 0.469, so EIRENE's collision model (one rate, everything relaxes to one Maxwellian) gives nearly all of it.
+- **What is left is mostly the cold gas model, and its errors have opposite signs.** ES-BGK: +1 to +2 % for gas from the gates, -0.9 % for gas set free at the walls (reviewer, all at 300 K, constant rate; BGK -0.3, Shakhov -0.4).
+  So part of the good average is cancellation. BGK or Shakhov is nearer in both kinds at 300 K, ES-BGK is needed for heat conduction in dense gas.
+- Group width: all inflow hot 0.471 / 0.468 for ratio 2 / 1.41 (30 mm; the narrower one is nearer to the simulation), reviewer with the same rate 0.4673 at 1.26. Before the correction it converged to 0.453.
+- The simulation is itself some tenths of a % low because of its cells: differences below about 1 % say little.
+- **Time:** the user's hot inflow case 40 s (was 79: the inner loop ran 600 passes for nothing). Sweeps are 75 % of that.
+- Not checked: walls of very different temperature together with groups, inflow just below the first group limit (424 K), other geometries than JT-60SA and step.
 
 ## Main table
 Errors are |model - reference| in %, mean / largest over the cases. "Real D2" is our own particle simulation with cross sections from the literature.
