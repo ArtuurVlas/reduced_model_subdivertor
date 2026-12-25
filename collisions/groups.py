@@ -53,6 +53,20 @@ def exchange(n, u, T, ratio):
     return loss, num, mom, en
 
 
+class Anderson:
+    """Anderson acceleration of a fixed-point iteration y = G(y) with the last `depth` rounds (Walker & Ni, SIAM J. Numer. Anal. 49 (2011) 1715)."""
+
+    def __init__(self, depth=5):
+        self.depth, self.used, self.got = depth, [], []
+
+    def __call__(self, used, got):
+        self.used, self.got = [*self.used, used][-self.depth - 1:], [*self.got, got][-self.depth - 1:]
+        if len(self.got) < 2:
+            return got
+        G, F = np.stack(self.got, 1), np.stack(self.got, 1) - np.stack(self.used, 1)
+        return got - np.diff(G, axis=1) @ np.linalg.lstsq(np.diff(F, axis=1), F[:, -1], rcond=1e-8)[0]
+
+
 def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3, es=True, zeta_pump=0.3, absorbance=None, T_wall=300.0, T_reflect=None, released=None,
           D=48, S=None, S_hot=16, mesh=None, tol=1e-5, outer=60, **kw):
     """As dvm.solve (accelerate is on). "fractions" are of the whole inflow; "n", "u", "T" of all groups together; "groups": density per group (N, K) [1/m^3];
@@ -109,28 +123,41 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
     n, u, T = np.full((N, C), 1e-14 * n0), np.zeros((N, C, 2)), np.tile(T0 * ratio ** np.arange(N)[:, None], (1, C)).astype(float)
     hits, heat = np.zeros((N, mesh.B)), np.zeros((N, mesh.B))
     s, old, partner, size, passes = None, None, {}, 0.0, 0
+    mix, used, change, history = Anderson(), None, 1.0, []
     maxwellian = lambda num, mom, en: (mom / np.maximum(num, 1e-300)[:, None], lambda U: np.maximum(M_D2 / (3 * K_B) * (en / np.maximum(num, 1e-300) - (U**2).sum(1)), 0.01 * T0))
     for rounds in range(1, outer + 1):
-        s = dvm.solve(geometry, mesh_size, part[0], released=own + (1 - zeta) * hits.sum(0) * n0 * v0 / P["length"], start=s, tol=tol if s is None else 0.1 * tol,
+        s = dvm.solve(geometry, mesh_size, part[0], released=own + (1 - zeta) * hits.sum(0) * n0 * v0 / P["length"], start=s, tol=min(1e-3, max(0.1 * tol, 0.03 * change)),
                       S=S or 16, T_max=size or None, **partner, **kw)
-        n[0], u[0], T[0] = s["n"], s["u"], s["T"]
+        got = np.concatenate([s["n"] / n0, s["u"].ravel() / v0, s["T"] / T0])
+        # group 0 as the hot groups see it: predicted from the last rounds
+        y = got if used is None else mix(used, got)
+        n[0], u[0], T[0] = np.maximum(y[:C], 0.2 * got[:C]) * n0, y[C:3 * C].reshape(C, 2) * v0, np.maximum(y[3 * C:], 0.2 * got[3 * C:]) * T0
+        used = np.concatenate([n[0] / n0, u[0].ravel() / v0, T[0] / T0])
         if rounds < 4:                              # speed points of group 0: follow its temperature at first, then keep them
-            size = max(size, 1.5 * T[0].max(), np.nanmax(T_panel))
+            size = max(size, 1.5 * s["T"].max(), np.nanmax(T_panel))
         # what comes in from outside: without the molecules of hot groups that a wall sends back into group 0
         inflow = s["inflow"] + (entering - ((1 - zeta) * hits.sum(0)).sum()) * n0 * v0
         frac = {o: (f * s["inflow"] + (zeta * hits.sum(0))[P["label"] == ("pump" if o == "pumped" else o)].sum() * n0 * v0) / inflow for o, f in s["fractions"].items()}
         new = np.array([*frac.values()])
-        if rounds > 2 and np.abs(new - old).max() < tol:
+        change = 1.0 if old is None else np.abs(new - old).max()
+        history.append(change)
+        if rounds > 3 and max(history[-2:]) < tol:
+            n[0], u[0], T[0] = s["n"], s["u"], s["T"]
             break
         old = new
-        for _ in range(300):                        # hot groups in the given group 0
+        first = None
+        for _ in range(300):                        # hot groups in the given group 0, no more exactly than group 0 itself is known in this round
             passes += 1
             loss, num, mom, en = exchange(n, u, T, ratio)
             before = n[1:].copy()
             for k in range(1, N):
+                if num[k] @ w < 1e-9 * (num.sum(0) @ w) and not came[k].any():
+                    continue                        # nobody gets that hot
                 U, temperature = maxwellian(num[k], mom[k], en[k])
                 n[k], u[k], T[k], hits[k], heat[k] = sweep(k, num[k] / loss[k], U, temperature(U), loss[k])
-            if np.abs(n[1:] - before).sum(0) @ w < 0.1 * tol * (n[1:].sum(0) @ w):
+            change = np.abs(n[1:] - before).sum(0) @ w / (n[1:].sum(0) @ w)
+            first = first or change
+            if change < max(0.03 * tol, 0.1 * first):
                 break
         loss, num, mom, en = exchange(n, u, T, ratio)
         U, temperature = maxwellian(num[0], mom[0], en[0])
@@ -144,4 +171,4 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, rate=rate_d2, prandtl=2 / 3,
     all_u = (n[..., None] * u).sum(0) / all_n[:, None]
     all_T = (n * (T + HEAT * ((u - all_u)**2).sum(2))).sum(0) / all_n
     return {"fractions": frac, "inflow": inflow, "balance": sum(frac.values()), "entering": entering * n0 * v0, "hits": hits.sum() * n0 * v0, "n": all_n, "u": all_u, "T": all_T,
-            "groups": n, "energy": (lost, given), "cold": s, "mesh": mesh, "rounds": rounds, "passes": passes}
+            "groups": n, "energy": (lost, given), "cold": s, "mesh": mesh, "rounds": rounds, "passes": passes, "history": history}

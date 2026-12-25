@@ -1,7 +1,7 @@
 """Hot D2 mixed into the inflow of both gates: collisions/hot.py and dvm.py against particle simulation (audit_dsmc.c with the table cross_section.json), over density, hot share, temperature and shape.
 Open gates (all that arrives leaves), walls 300 K, pump captures 0.3. Flux through a gate: 300 K gas with density 9e19 / Kn, of which a share (of the flux) is replaced by gas at rest at T.
 Run from the root: python3 docs/research/reference_checks/hot_molecules/hot_dsmc.py <geometry> <mesh size [m]> <Kn> <T> <share> <molecules> <steps> [seed]
-Environment SIMONLY=1: only the simulation (for fine cells); the number of molecules is then set with a BGK solution on a 12 mm mesh."""
+Environment SAVE=file.npz: keep the fields of the simulation (hot_fields.py compares models with them). SIMONLY=1: only the simulation (for fine cells); the number of molecules is then set with a BGK solution on a 12 mm mesh."""
 import ctypes, json, os, subprocess, sys, tempfile, time
 from math import sqrt
 import numpy as np
@@ -36,4 +36,5 @@ if N < 0: sys.exit("too many molecules")
 x = np.stack([ab[:, lab == o].sum(1) for o in ("pump", "gate1", "gate2")], 1); fr = x / x.sum(1)[:, None]; nn = mom[:, 0] * Wt / w / (steps - skip); TT = M_D2 / (3 * K_B) * (mom[:, 3] / mom[:, 0] - (mom[:, 1]**2 + mom[:, 2]**2) / mom[:, 0]**2)
 print("%s %g mm, Kn %g, %g of the flux at %g K: DSMC %s +- %s, n %.4g T %.0f | out/in %.4f, %.0f per cell, %.0f + %.0f s" % (name, h * 1e3, Kn, share, T, fr.mean(0).round(4), (fr.std(0, ddof=1) / nb**.5).round(4), np.average(nn, weights=w), np.average(TT, weights=w * nn),
       x.sum() / (sum(s[1] for s in src) * dt / Wt * (steps - skip)), info[0] / mesh.K, t1, time.time() - t))
+if "SAVE" in os.environ: np.savez(os.environ["SAVE"], n=nn, T=TT, u=np.stack([mom[:, 1] / mom[:, 0], mom[:, 2] / mom[:, 0]], 1), fractions=fr.mean(0), error=fr.std(0, ddof=1) / nb**.5, case=json.dumps(dict(name=name, h=h, Kn=Kn, T=T, share=share)), xy=mesh.xy, tri=mesh.tri)
 for m, r in res.items(): print("   %-19s pumped %+5.1f %%  gates %+5.1f %+5.1f %%  density rms %4.1f %%  T %+5.0f K   %s" % (m, *(100 * (f(r) / fr.mean(0) - 1)), 100 * sqrt(np.average((r["n"] / nn - 1)**2, weights=w)), np.average(r["T"], weights=w * r["n"]) - np.average(TT, weights=w * nn), f(r).round(4)), flush=True)
