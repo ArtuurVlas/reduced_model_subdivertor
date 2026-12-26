@@ -56,6 +56,9 @@ Shares per D2 made or coming down below the gates, +- standard error from 3 repe
 | loop, EIRENE's collisions | 0.0679 +- 0.0001 | 0.5446 +- 0.0004 | 0.3875 +- 0.0004 |
 | difference | +0.5 +- 0.2 % | -0.2 +- 0.1 % | +0.3 +- 0.2 % |
 | our solver without collisions, input of the loop | 0.0697 | 0.5308 | 0.3995 |
+| EIRENE alone without D2-D2 collisions (3 repeats) | 0.0690 +- 0.0001 | 0.5255 +- 0.0004 | 0.4046 +- 0.0005 |
+
+Here collisions lower the pumped share: -2.1 +- 0.2 % in EIRENE, -2.6 +- 0.2 % in our solver.
 
 **B. Plasma of run10 itself** (RATE 1/14.18; the density follows and is not set: 3.3e19 /m3 at 920 K, copy of run10 3.5e19 at 917 K; 47 % of the D2 comes down through the gates, as in run10):
 | | pumped | up gate 1 | up gate 2 | pumped [1e21/s] |
@@ -90,6 +93,21 @@ A is explained within its errors. In B the hand-over gives about 60 % of the shi
 
 **Checked and not the cause:** the two gaps beside the pump plate. Our geometry closed them; they are now openings and what enters comes out through the plate where view factors of the space behind it say
 (run10_plate.py): pumped -0.3 % with collisions, 0.0 % without. Mesh 15 to 7.5 mm and 48 to 96 directions: below 0.05 %.
+
+**What our model still leaves out**, EIRENE alone each time, plasma of run10, only D2-D2 collisions **[M]**:
+| | pumped | up gate 1 | up gate 2 |
+|---|---|---|---|
+| straight slice, no plate (series B) | 0.0506 +- 0.0002 | 0.5032 +- 0.0007 | 0.4462 +- 0.0008 |
+| straight slice with plate 74 (2 repeats) | 0.0505 +- 0.0003 | 0.5016 +- 0.0007 | 0.4476 +- 0.0009 |
+| torus with plate 74 | 0.0487 +- 0.0001 | 0.5302 +- 0.0018 | 0.4209 +- 0.0020 |
+| copy of the real run10 | 0.0480 +- 0.0005 | 0.5374 +- 0.0023 | 0.4152 +- 0.0025 |
+
+- **Plate 74 changes the shares by 0.3 % at most** (it matters for the balance, because D becomes D2 there).
+- **The torus shape matters as much as the hand-over:** pumped -4 %, gate 1 +6 %, gate 2 -6 % against a straight slice. Our solver is straight, so it misses this. With it the test setup comes within 2.5 standard errors
+  of the copy of run10.
+
+**Like run10:** plasma, puff, walls at 812 K with 10 % reflection, pump with 5 %, density and temperature of the gas, share of D2 through the gates.
+**Not like run10:** straight slice instead of torus; plate 74 away; only D2-D2 collisions (D with D2 and D with D are off in both codes); plasma frozen, so the pumping does not act back on it.
 
 **Trap:** REPEAT (ERMIN 0.3 % higher) does nothing for the plasma of run10, because its fixed 10 % reflection does not use ERMIN: two runs without collisions were the same to 4 digits. With collisions the runs
 drift apart after the first iteration (scatter between runs = scatter between iterations), so those repeats count.
