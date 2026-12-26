@@ -16,6 +16,9 @@ Every finished track goes to a reviewer agent, then a report to the user.
 1. Published references (done, 6a872e4 on av/benchmarks, with the reviewer) and constructed solutions (av/manufactured). Then: corrections, one command that runs all benchmarks for all models, more references from other groups.
 2. Note on the size of the approximations. 3. run10 loop. 4. D atoms (reviewed; corrections, then plate 74). 5. EIRENE copy of run10 with corrected masses on the D-D2 cards, scratch only.
 Not now: temperature groups for D-D2.
+State 22:50: D atoms corrected, plate 74 and comparison with run10 done (8dee100 on av/atoms; it also changes dvm.py, the sweeps and the mesh code): **still to be reviewed**, after the benchmarks. Pumped +4 % against EIRENE already
+without collisions, D made into D2 at the pump and plate +18 to +42 %: suspected cause the direction of D at the gates, not measured. Possible: record energy and direction of D at the gates in a scratch copy of run10 (local, no job).
+Second round of published references (other groups, hot gas) started with cores 17, 18: 2026-12-26-published-references-2.md on av/benchmarks.
 
 ## FIRST (user, 2026-12-25 about 12:00; goes before the ladder below)
 Stick to the basics: one working model with the core physics, the same settings for every case, nothing tuned. It does not have to be 100 % accurate.
