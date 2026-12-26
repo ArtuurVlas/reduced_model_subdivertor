@@ -156,6 +156,27 @@ def limited(m):
     return m
 
 
+def refuse_empty(mesh, gates, free=0.0):
+    """ValueError if a plate closes off a part of the gas that nothing gets into: with collisions there is no density and temperature to compute there.
+    gates: label -> what comes in; free (B): set free per panel."""
+    if mesh.plate is None:
+        return
+    source = np.isin(mesh.panels["label"], [g for g, v in gates.items() if sum(x["n"] for x in ([v] if isinstance(v, dict) else v)) > 0]) | (np.asarray(free) > 0)
+    side = np.where(mesh.nb < 0, -1 - mesh.nb, mesh.plate)
+    seen = ((side >= 0) & source[side]).any(1)
+    onward = (mesh.nb >= 0) & ((mesh.plate < 0) | (mesh.through[mesh.plate, 1] > 0))
+    new = seen
+    while new.any():
+        reached = np.zeros(mesh.K, bool)
+        reached[mesh.nb[new][onward[new]]] = True
+        new = reached & ~seen
+        seen = seen | new
+    if not seen.all():
+        at = mesh.xy[mesh.tri[~seen]].mean((0, 1))
+        raise ValueError(f"no gas gets to {mesh.area[~seen].sum():.3g} m^2 around ({at[0]:.3f}, {at[1]:.3f}) m: a plate with through = 0 closes it off and nothing comes in there. "
+                         "With collisions that has no solution: give the plate a through above 0 or a gap, or leave that part out of the geometry")
+
+
 def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=24, S=None, tol=1e-6, outer=30,
           mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0, T_wall=300.0, T_reflect=None, released=None, partner=None, es=False, _thinner=0):
     """Fields are averages per triangle; "stress": int v_x^2, v_x v_y, v_y^2 of the distribution [m^-3 (m/s)^2].
@@ -245,6 +266,8 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
 
     cold = start is None
     collide = callable(rate) or rate > 0
+    if collide and partner is None:
+        refuse_empty(mesh, gas, free)
     if cold and collide:
         # the collisionless solution has the right temperatures and flow to begin with
         start = solve(geometry, mesh_size, gates, rate=0, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=1e-4, mesh=mesh, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=released, es=es)

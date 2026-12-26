@@ -57,5 +57,11 @@ c = mesh.xy[mesh.tri].mean(1); y, A = np.array(d["middle"]), np.array(d["area"])
 for g, n in ((0, "above plate 74"), (1, "below plate 74")):
     k, m = side(c) == g, side(y) == g
     row(n + ": n D, n D2", [np.average(a["n"][k], weights=w[k]), np.average(s["n"][k], weights=w[k])], [np.average(np.array(d["field_" + z][0])[m], weights=A[m]) for z in ("D", "D2")])
+rng = np.random.default_rng(1).dirichlet([1, 1, 1], 400); y3 = mesh.xy[mesh.tri]; row3 = []                       # the same numbers as run10_tilt.py
+for i in (104, 105):
+    p0, p1 = S[i] if S[i][1, 0] > S[i][0, 0] else S[i][::-1]; e_ = (p1 - p0) / np.hypot(*(p1 - p0)); n_ = np.array([e_[1], -e_[0]]); z = np.einsum("pk,ckx->cpx", rng, y3) - p0
+    k = ((z @ e_ > 0) & (z @ e_ < np.hypot(*(p1 - p0))) & (z @ n_ > 0) & (z @ n_ < .03)).mean(1) * w * 2 * np.pi * c[:, 0]; jD, jM = k @ (a["n"][:, None] * a["u"]), k @ (s["n"][:, None] * s["u"])
+    row3.append("D %+.2f [%+.4f m], D2 [%+.4f m]" % (jD @ e_ / (jD @ n_), jD @ e_ / into, 2 * jM @ e_ / into))
+print("   first 3 cm below gate 1 | gate 2, flux along the gate / down [along, per nucleus in]: " + " | ".join(row3))
 if "exchange" in s: print("   energy D -> D2: given %.4g, arrives %.4g W/m" % s["exchange"]["energy"])
 sys.stdout.flush()

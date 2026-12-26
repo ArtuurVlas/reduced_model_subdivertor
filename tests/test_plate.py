@@ -78,6 +78,20 @@ def test_closed_plate_keeps_atoms_out():
     assert s["D"]["pumped"] == 0 and s["D"]["gate2"] == 0 and s["atoms"]["n"][0.3 * c[:, 1] < c[:, 0]].max() < 1e-6 * s["atoms"]["n"].max()
 
 
+@pytest.mark.parametrize("kind", ["eirene", "real"])
+def test_closed_off_without_gas_is_refused(kind):
+    """Both gates on one side of a closed plate: nothing gets behind it. A clear message instead of a crash; a crack, a source there or no collisions are fine."""
+    atom = dict(atoms=D, reflection=atoms.Reflection(fixed=(0.3, 0.5)))
+    for f, more in ((model.solve, {}), (atoms.solve, atom)):
+        with pytest.raises(ValueError, match="no gas gets to 0.125 m"):
+            f(room((0.0, 0.0)), 0.06, GAS, collisions=kind, D=12, **more)
+        with pytest.raises(ValueError, match="no gas gets to"):          # open the wrong way only
+            f(room((0.0, 1.0)), 0.06, GAS, collisions=kind, D=12, **more)
+        assert abs(sum(f(room((0.02, 0.0)), 0.06, GAS, collisions=kind, D=12, **more)["fractions"].values()) - 1) < 1e-3
+    s = atoms.solve(room((0.0, 0.0), points=SPLIT), 0.06, GAS, collisions=kind, D=12, atoms={"gate1": D["gate1"]}, reflection=atom["reflection"])     # D on one side only
+    assert abs(s["balance"] - 1) < 1e-3 and s["D"]["gate2"] < 1e-9 and np.isfinite(s["T"]).all()
+
+
 def test_plate_that_pumps():
     """All that hits the front of a pump plate with capture 1 is gone, from behind it is open."""
     s = model.solve(room((0.0, 1.0), role="pump", points=SPLIT), 0.06, {"gate1": GAS["gate1"], "gate2": []}, collisions="none", zeta_pump=1.0, D=12)

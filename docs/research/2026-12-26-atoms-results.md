@@ -1,6 +1,6 @@
 # D atoms next to D2: results (2026-12-26)
 Branch `av/atoms`, code `collisions/atoms.py` and `atomsweep.c`, design in `2026-12-26-atoms-design.md`. Nothing fitted. Local runs, no jobs.
-**Corrected after an independent review (2026-12-26):** what changed is marked [corrected].
+**Corrected after two independent reviews (2026-12-26):** what changed is marked [corrected] and [corrected 2].
 
 ## Answer
 **It works: D from the gates, reflection, recombination to D2 at the walls, and D-D2 and D-D collisions.** Against our own particle simulation with the same cross sections and walls:
@@ -9,8 +9,9 @@ Branch `av/atoms`, code `collisions/atoms.py` and `atomsweep.c`, design in `2026
 - **Weak point 1, D2 density: 0.5 to 12 % too low**, worst with fast atoms. Part of the cause: the D2 is one gas here, so molecules heated by D heat all D2 around them. The temperature groups that
   solve this for D2 alone do not know D yet.
 - **Weak point 2, D density: up to 15 % too low** [corrected: was not named]. Worst when fast and slow D are together (case mine1). It comes from the D-D2 collisions: without them the model is right. See "Why D is too thin".
-- **Compared with run10 (step 4, with plate 74): collisions raise the pumped share by 13 % (D2-D2) and 23 % (all) in the model, 13 % and 25 % in EIRENE.** The pumped share itself is 2.5-4.4 % too high, also without
-  collisions, so that part is not the collision model: 2.3 % is the torus, the rest probably the direction of the D at the gates. D turned into D2 at plate 74 and at the pump is 18-41 % too high.
+- **Compared with run10 (step 4, with plate 74): collisions raise the pumped share by 13 % (D2-D2) and 23 % (all) in the model, 13 % and 25 % in EIRENE.** This relative rise is the test of
+  the collision model. The pumped share itself, 2.5-4.4 % too high, is not [corrected 2]: it depends on the directions in which D and D2 come through the gates, which we do not put in, and is **uncertain by about 5 %** without them.
+  D turned into D2 at plate 74 and at the pump is 18-41 % too high, also without collisions.
 
 ## Two findings beyond the model
 **1. EIRENE with the reaction cards that SOLPS writes by default lets D collide with D2 up to 1.414 times as often as D2 with D** [corrected: this is not a property of EIRENE's BGK scheme]. Rate per pair, above 0.4 eV.
@@ -47,7 +48,7 @@ The two cross sections differ by a factor 1.6 when cold and 2.8 at 5 eV, yet mov
 | What leaves a collision, against pairs drawn at random (rate independent of speed) | velocity, temperature, stress, heat right within noise |
 | Two halves of one gas = the gas, between plates | shear stress within 1.5 %, heat flux within 3 % |
 | **Published:** Ne-Ar between plates, Boltzmann equation (Ho et al. 2016, Tables 2 and 5), three densities x three mixtures | **shear stress within 2.7 %, heat flux within 2.4 %**. No independent test any more [corrected]: the first form failed here, and the coefficients of the final one come from the same paper |
-| All existing tests, unchanged | 434 passed as before, plus 22 new in `tests/test_atoms.py` and 21 in `tests/test_plate.py`. Left out: `test_box_regression.py` (failed before this work) and `test_every_choice_is_its_solver` [corrected: no real failure, it asked for equal last digits with 2 threads; fixed in 7f24bd6 on av/collision-research] |
+| All existing tests, unchanged | 434 passed as before, plus 22 new in `tests/test_atoms.py` and 23 in `tests/test_plate.py`. Left out: `test_box_regression.py` (failed before this work) and `test_every_choice_is_its_solver` [corrected: no real failure, it asked for equal last digits with 2 threads; fixed in 7f24bd6 on av/collision-research] |
 
 **Rooms with gates against particles** (`atoms_dsmc.py`; statistical error of the pumped share about 0.05-0.1 %; "medium": free path of D2 about 0.3 m):
 | Shape, case | pumped nuclei | pumped as D | D density | D2 density |
@@ -81,6 +82,7 @@ The view factor model, `moc.py` and `fluid.py` refuse plates. Without a plate: t
 | Fully open plate = no plate, same mesh | 1e-6 (D2), 1e-4 (with D) |
 | Gas in equilibrium with the walls stays uniform (exact), through 0 / 0.5 / 0.9, three collision models | 3e-4 |
 | Nuclei in = out, arriving = turned + sent back on both sides | 1e-4 |
+| A part closed off by a plate, with no gas coming in there | with collisions a clear error message [corrected 2: crashed, also with D2 alone]; without collisions density 0 |
 | No collisions, against particles: half open plate across the box; bent plate 0.8 / 0.1 with a free end plus a free-standing pump plate | **all exits and densities within 0.3 %** |
 | The same two with collisions ("medium") | pumped -0.4 / -0.4 %, D2 density -6.3 / -6.3 %, D density -1.8 / -3.2 %: as without plates |
 
@@ -100,11 +102,28 @@ Difference of the model with EIRENE; statistical error of EIRENE's pumped share 
 
 **Where it comes from.** Without collisions every flight is a straight line, so that column can be checked exactly (`run10_torus.py`, a separate ray tracer):
 - As a straight channel it gives the numbers of our model (pumped 4.40 %, D at plate 74 5.12 against our 5.14 %). So the solver is right here.
-- **The torus** lowers the pumped share by 2.3 %. Our channel does not have it. That is more than half of the +4.0 %.
-- **D behind plate 74 is not explained by the torus** (+34 % at the plate, +43 % at the pump). In EIRENE more D is stopped beside gate 1 (+9 %) and less gets deep. So the D most likely enters at a flatter angle than our
-  gas at rest at the gate. Its directions were not recorded, so this is inferred, not shown.
+- **The torus** lowers the pumped share by 2.3 %. Our channel does not have it.
+- **D behind plate 74 is not explained by the torus** (+34 % at the plate, +43 % at the pump). In EIRENE more D is stopped beside gate 1 (+9 %) and less gets deep.
+
+**The directions at the gates** [corrected 2: the first version said they were not recorded, and explained the +4.0 % as "torus + direction of the D". Both were wrong.]
+- *Measured* in EIRENE (`run10_tilt.py`, momentum per triangle in fort.46, last iteration, so no error bar; the reviewer finds the same). First 3 cm below the gate, minus: to smaller R, plus: to larger R; at both gates
+  EIRENE's gas moves in under the dome. Ours comes in without a tilt:
+  | no collisions / only D2-D2 / all | gate 1, EIRENE | gate 1, model (no / all) | gate 2, EIRENE | gate 2, model (no / all) |
+  |---|---|---|---|---|
+  | D: net flux along the gate / net flux down | **-0.48** / -0.60 / -0.64 | -0.04 / -0.05 | **+0.42** / +0.51 / +0.43 | +0.10 / +0.09 |
+  | D2: flux along the gate, mm per nucleus that comes in | **-5.0** / -4.5 / -3.4 | +1.2 / +1.1 | **+8.5** / +7.6 / +8.0 | +0.7 / +0.7 |
+
+  (D2 as flux along alone, because more D2 goes up than down. The D2 includes what comes back from the walls, so this is not purely the inflow.)
+- *Fitted by the reviewer*, no collisions, in the torus: place and angle of the D at the gates fitted only to that momentum of D, not to the walls. The error of D at plate 74 then drops from +34 % to between +12 and +17 %,
+  at the pump from +43 % to +11 or +12 %, and **that of the pumped share becomes -2.2 to -2.7 %** (statistics 1.5 %). A single drift for all D makes plate 74 worse (about +56 %): it takes more D at flat angles and another spread along the gate.
+- *Trial by the reviewer*, not fitted: D2 tilted by 0.8 thermal speeds moves the pumped share by **+7 points**, to +4.7 %, and mends most of the split over the gates (-3.2 / +3.8 to -0.8 / +0.7 %).
+- *Guessed*: that the same holds with collisions. The tilt is there in all three runs; nothing was fitted for the other two.
+- So the small errors in the pumped share are partly luck: errors of several per cent with both signs cancel. **"+2.5 %" with all collisions does not prove the collision model.** The better test is the relative rise by
+  collisions, +13 / +23 % against +13 / +25 % in EIRENE: the error of the directions is mostly in both runs and drops out. "Mostly" is an assumption too.
+
+Other differences:
 - **The energy of the D is only known as a mean.** Two temperatures instead of one, same flux and energy: pumped +2.0 instead of +2.5 %, but D density +19 instead of -6 % and D up through gate 2 +12 instead of -1 %.
-  So the D rows of the column "all" say little about the collision model. The pumped total does.
+  So the D rows of the column "all" say little about the collision model.
 - Also different: a reflected D leaves with the cosine law here, by the table in EIRENE (AINTEG 0); it concerns the 10 % reflected.
 - Without plate 74 the pumped share would be +7.9 instead of +2.5 % off: the plate had to be in.
 - With factor 1/2 both ways for D-D2 the model pumps 2.2 % more in run10 than with EIRENE's default cards. Not run in EIRENE.
@@ -129,7 +148,7 @@ The final form is better in five of these twelve cases, worse in four, equal wit
 - **Direction after reflection**: cosine law, also in our particle simulation; EIRENE takes it from the table. Earlier estimate: about 5 % of the pumped flux. Not tested here.
 - **Reflection chance itself**: binding energy uncertain, factor 2 or more below 10 eV.
 - D-D2 cross section above 1 eV: Phelps interpolated it. Forward scattering is not modelled.
-- Hot D2 from the gates together with D: one gas, no groups. No coupling with EIRENE for D. No torus.
+- Hot D2 from the gates together with D: one gas, no groups. No coupling with EIRENE for D. No torus. **Directions of D and D2 at the gates** are not taken over from EIRENE.
 
 ## Cost
 JT-60SA shape, 20 mm cells, 2 cores of a busy node: 13-30 s with collisions, 6 s without. D and D2 are solved in turn, 4-10 rounds. Cells of 14 or 28 mm, 48 directions, 8 angles to the plane or a ten times smaller tolerance change the pumped share by at most 0.1 %.
@@ -137,5 +156,5 @@ JT-60SA shape, 20 mm cells, 2 cores of a busy node: 13-30 s with collisions, 6 s
 ## Questions for you
 1. Extend the temperature groups to D-D2? It would attack the D2 density error, but it is again a combination of our own.
 2. The unequal D-D2 rates come from cards that SOLPS writes by default. Run EIRENE once with swapped masses (needs a job), or report it to the developers first?
-3. For a sharper test in run10: one more EIRENE run that records energy and direction of the D at the gates (needs a job)?
+3. For a sharper test in run10, after the benchmarks: feed in the directions at the gates, for D and D2. fort.46 has the mean flow now; a spectrum by angle and the energy of the D need one more EIRENE run (a job).
 4. Papers I could not get: list at the end of the design note.

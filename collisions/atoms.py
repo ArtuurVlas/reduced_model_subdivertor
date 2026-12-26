@@ -533,6 +533,8 @@ def solve(geometry, mesh_size, gates, *, atoms=None, collisions="eirene", reflec
     rates = Rates(collisions, symmetric, cross) if collisions != "none" else None
     own = rates.own if rates is not None and "D-D" in pairs else None
     mine = np.zeros(mesh.B) if released is None else np.asarray(released(p) if callable(released) else released, float)
+    if collisions != "none":
+        dvm.refuse_empty(mesh, {g: atoms.get(g, []) + gates[g] for g in gates}, mine)
     total = None
     a = start["atoms"] if start else None
     s = start["molecules"] if start else None
