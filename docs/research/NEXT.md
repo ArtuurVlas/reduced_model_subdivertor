@@ -2,6 +2,17 @@
 **Aim: better accuracy, without overfitting to the existing cases. Start simple with only D2 molecules, add complexity step by step.** The physics must hold for all machines.
 Keep working until the usage limit; go on by itself after it resets. When the list is empty: choose the next improvement yourself, nearest to the aim. Update this file after every step.
 
+## NOW (user, 2026-12-26 about 17:15): agents on what is open, and references that do not depend on EIRENE
+EIRENE uses BGK itself, so agreement with EIRENE does not show that the answer is right. Next to the EIRENE cases: published reference solutions in the transitional regime (box, channel, slit with inlet and
+outlet); take their numbers, not their method, and compare all our models. Four agents, 2 cores each (run10: 3, note: 1), started 17:25 on the interactive session of mindwell (until 2026-12-27 about 09:15):
+| Track | Worktree / branch | Report |
+|---|---|---|
+| Published references | benchmarks, av/benchmarks | 2026-12-26-published-references.md |
+| Pump balance of run10 (2 % against 5 %), then the loop with its walls and pump | collision-research | 2026-12-26-run10-pump-and-loop.md |
+| Size of each approximation, time step at Kn 0.3 | collision-research | 2026-12-25-why-not-exact.md |
+| D atoms, D with D2 | atoms, av/atoms | 2026-12-26-atoms-design.md, -atoms-results.md |
+Every finished track goes to a reviewer agent, then a report to the user.
+
 ## FIRST (user, 2026-12-25 about 12:00; goes before the ladder below)
 Stick to the basics: one working model with the core physics, the same settings for every case, nothing tuned. It does not have to be 100 % accurate.
 1. Freeze that model. Run it on all shielded cases of the user (cold, with and without collisions) and the hot ones.

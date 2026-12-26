@@ -36,7 +36,7 @@ def test_every_choice_is_its_solver():
         assert a[c]["collisions"] == c
         np.testing.assert_allclose(values(a[c]), values(b[c]), atol=1e-4)
     assert abs(np.subtract(values(a["eirene"]), values(a["real"]))).max() > 1e-3
-    assert values(model.solve(GEO, 0.05, COLD, tol=1e-6, **KW)) == values(a["eirene"])       # the default
+    np.testing.assert_allclose(values(model.solve(GEO, 0.05, COLD, tol=1e-6, **KW)), values(a["eirene"]), rtol=1e-12)     # the default; last digits differ with threads
     with pytest.raises(ValueError, match="must be one of"):
         model.solve(GEO, 0.05, COLD, collisions="bgk")
 
