@@ -1,6 +1,8 @@
 """run10 with frozen plasma (real_case_inputs.py): EIRENE against our solver, D2 only. The solver gets what EIRENE measured: D2 made at every wall by D, and D2 coming down
 through the gates with its energy spectrum. Pump: surface 103, 5 %. Walls 812 K. EIRENE is a torus, the solver a straight channel: fluxes per metre = flux / (2 pi R of the surface);
 compare the change by collisions, and use the run without collisions to see the error of the straight geometry. Only the run only_d2d2 is a closed problem for a D2 model.
+NOT USABLE as it stands (2026-12-26, note run10-pump-and-loop): it leaves out surface 74, a half transparent plate across the space that turns D into D2 (the 4 % that the balance
+below misses) and sends half of the D2 back; our geometry has no such plate. Use run10_balance.py for the balance and PLASMA=run10 of coupling_test_inputs.py (plate away) for a fair comparison.
   python3 real_case_model.py eirene <iterations to leave out> <case> ...    (matplotlib/3.10.9-gfbf-2026.1 SciPy-bundle/2026.05-gfbf-2026.1): writes <case>/below.json
   python3 real_case_model.py model <case> <mesh size [m]>                  (modules of the solver)"""
 import glob, json, os, sys

@@ -1,10 +1,11 @@
 """Pumping and gate flows of the frozen-plasma copies of a real case made by real_case_inputs.py, side by side.
-Usage: real_case_compare.py <iterations to leave out> <folder> <folder> ...   (matplotlib/3.10.9-gfbf-2026.1 SciPy-bundle/2026.05-gfbf-2026.1); changes are relative to the first folder"""
+Usage: real_case_compare.py <iterations to leave out> <folder> <folder> ...   (matplotlib/3.10.9-gfbf-2026.1 SciPy-bundle/2026.05-gfbf-2026.1); changes are relative to the first folder
+Surface 74, the half transparent plate, counts as a wall since 2026-12-26: D turns into D2 there too (8 % of all D2 made below; run10_balance.py)"""
 import glob, os, sys
 import numpy as np
 os.chdir(os.path.dirname(os.path.abspath(__file__))); skip, cases = int(sys.argv[1]), sys.argv[2:]; sys.argv = sys.argv[:1]
 exec(open("noise.py").read().split('K=["30"')[0])
-walls = np.array([*range(39, 74), *range(75, 82), *range(89, 103)]) - 1; base = None
+walls = np.array([*range(39, 82), *range(89, 103)]) - 1; base = None
 names = ("D2 hits on pump", "D hits on pump", "D2 hits below", "D hits below", "D2 made below", "D2 down gate 1", "D2 down gate 2", "D2 up gate 1", "D2 up gate 2", "T down gate 1", "T down gate 2", "pump hits / D2 made or coming down")
 for c in cases:
     t = []

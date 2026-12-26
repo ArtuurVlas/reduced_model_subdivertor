@@ -10,6 +10,10 @@ Closed loop, open gates (they only count) and all plasma strata on:
            strength and temperature: env RETURN="molecules/s gate 1,gate 2,T1,T2"
 env RATE=x: D2-D2 collision rate times x. With a frozen plasma the gas is linear but for these collisions, so this is the same as all sources and densities
 times x. 1/14.18 (one metre of the 14.18 m torus) gives the density of this test on the full torus (not of the production run with that plasma: other walls and pump); written to <new folder>/rate.txt for coupling_iterate.py.
+env RUN10=1: walls and pump of run10: all walls 812 K (EWALL -0.07), the pump is surface 103 (a plate in front of 58-65, seen from the front only) and takes 5 % of D2 and D; 58-65 are walls.
+BAFFLE=0.5: the plate across the space (surface 74) half transparent as in run10; default 1 = not there, as in the test case and in our solver. Written to <new folder>/run10.txt.
+PLASMA=run10 (with RUN10=1): also the plasma, gas puff, lower temperature limits and fixed 10 % reflection of run10. With RATE=1/14.18 this is run10 cut open to a straight slice, without
+the plate, and with D2-D2 collisions only.
 env FLIP=1: gates turned round, so wldnm with its energy ewldm counts what comes down and -wldrm what goes up.
 Usage: coupling_test_inputs.py <new folder> <particles per stratum> [open|loop|gate|open_coll|loop_coll] [iterations]; run it with coupling_test_run.csh. The original case is only read."""
 import json, os, shutil, sys, copy
@@ -23,6 +27,11 @@ for d in ("", "tracing", "output", "batch_av", "run_av"): (work / d).mkdir()
 for f in [*src.glob("b2.*.parameters"), src / "b2mn.dat", src / "user_data.input", src / "b2fstati", src / "b2faveri", src / "mesh.extra", src / "input.dat", *src.glob("eirene_AMData.json"),
           src / "eirene_physics_model_nocollisions.input.json", *(src / f"fort.{i}" for i in (33, 34, 35))]:
     shutil.copy(f, new)
+plasma10 = os.environ.get("PLASMA") == "run10"
+if plasma10:
+    for f in ("b2fstati", "b2faveri"): shutil.copy(R / "run10" / f, new)
+    for f, a, b, k in (("b2mn.dat", "_min'                      '0.5'", "_min'                      '0.1'", 4), ("b2.neutrals.parameters", "8.00E+20", "1.60E+22", 1)):
+        s = (new / f).read_text(); assert s.count(a) == k, (f, s.count(a)); (new / f).write_text(s.replace(a, b))
 for f in ("b2fgmtry", "b2fpardf", "b2frates"): shutil.copy((src if (src / f).exists() else R / "baserun") / f, work)
 for f in ("AMJUEL", "AMMONX", "HYDHEL", "METHANE", "H2VIBR", "SPUTER", "PHOTON", "fort.21", "fort.22"): (new / f).symlink_to((src / f).resolve())
 
@@ -38,6 +47,16 @@ mods = next(m["SURFMODS"] for m in find(e, "SURFMODS")); name = lambda m: m["NAM
 S = next(find(e, "STRATA")); S["AMPTS"] = 1.0; st = {s["ISTRA"]: s for s in S["STRATA"]}
 targets = [t for t in find(e, "NPTC") if "ITARG" in t]; assert len(targets) == 5 and sorted(st) == [6, 7, 8, 9]
 model = lambda n: next(m for m in mods if name(m) == n)
+run10 = bool(os.environ.get("RUN10")); baffle = float(os.environ.get("BAFFLE", 1)); PLATE = "SURFMOD_4_TUNGSTEN_PUMP_SMTRANS_812K"
+if run10:
+    for m in ("SURFMOD_2_TUNGSTEN_812K", "SURFMOD_3_TUNGSTEN_SMTRANS_812K", PLATE): model(m)["EWALL"] = -0.07
+    model("SURFMOD_3_TUNGSTEN_SMTRANS_812K")["TRANSP"] = [baffle, baffle]; (new / "run10.txt").write_text(repr(baffle)); k = 0
+    for c in model(PLATE)["CHANGES"]:
+        if c["SPECIES"].strip() == "D2" and c["VARIABLE"].strip() == "RECYCT": c["VALUE"] = 0.95; k += 1
+    assert k == 1
+if plasma10:
+    assert run10
+    for m in find(e, "RINTEG"): m.update(RINTEG=0.1, EINTEG=0.1, ERCUT=0.1, ERMIN=0.1)
 hit = copy.deepcopy(model("SURFMOD_2_TUNGSTEN_812K")); hit["NAME"] = "SURFMOD_7_FIRSTHIT"; use = {}
 if mode == "first":
     hit.update(RECYCF=0.0, RECYCT=0.0, CHANGES=[]); mods.append(hit); use = {"SURFMOD_2_TUNGSTEN_812K": hit["NAME"], "SURFMOD_4_TUNGSTEN_PUMP_SMTRANS_812K": hit["NAME"]}
@@ -63,7 +82,7 @@ if mode == "gate":
         model(n)["RECYCT"] = 0.0
         model(n)["CHANGES"] = [{"VARIABLE": v.ljust(8), "SPECIES": "D".ljust(8), "VALUE": 1.0} for v in ("TRANSP1", "TRANSP2")]
 for s in S["STRATA"]: s["NPTS"] = particles[s["ISTRA"]]
-share = {1: 1, 2: 2, 3: .2, 4: .5, 5: .1, 6: .1} if mode != "first" else {}        # most particles where most D2 comes from
+share = {1: 1, 2: 2, 3: .2, 4: .5, 5: .1, 6: .1} if mode != "first" and not plasma10 else {5: .1, 6: .1, 3: .5} if plasma10 else {}        # most particles where most D2 comes from
 for t in targets: t["NPTC"] = int(particles["targets"] * share.get(t["ITARG"], 1))
 st6 = next(s for s in S["STRATA"] if s["ISTRA"] == 6); st6["NPTS"] = int(st6["NPTS"] * share.get(6, 1))
 if mode != "first":
@@ -99,6 +118,8 @@ for m in find(e, "ERMIN"): m["ERMIN"] *= 1 + 3e-3 * int(os.environ.get("REPEAT",
 (new / "eirene.input.json").write_text(json.dumps(e, indent=2))
 a = json.loads((src / "eirene_add_surfaces.input.json").read_text()); n = 0
 for s in a["ADDITIONAL_SURFACES"]["SURFACES"]:
+    if run10 and 58 <= s["ILIM"] <= 65: s["SURFMOD"] = "SURFMOD_2_TUNGSTEN_812K"
+    if run10 and s["ILIM"] == 103: assert s["SURFMOD"].strip() == PLATE; s.update(ILIIN=1, ILSIDE=3, SURFMOD=use.get(PLATE, PLATE))
     if 39 <= s["ILIM"] <= 73 or 75 <= s["ILIM"] <= 81 or 89 <= s["ILIM"] <= 102: s["SURFMOD"] = use.get(s["SURFMOD"].strip(), s["SURFMOD"]); n += 1
     if s["ILIM"] in (104, 105) and mode in ("open", "loop", "open_coll", "loop_coll"): s["ILIIN"] = -2         # open, counts both directions
     if s["ILIM"] in (104, 105) and flip: s["P1"][:2], s["P2"][:2] = s["P2"][:2], s["P1"][:2]         # wldnm and its energy ewldm then count what comes down; z stays, else the gate is never hit
