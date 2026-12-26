@@ -116,13 +116,13 @@ Mesh, directions and speeds were refined separately. Black line: distance from t
 | Slit, delta 1 / 10 | 2, 4, 8 | - / 2.7 | 0.01 / 0.03 % | 0.01 % | 0.01 % |
 | Long channel, BGK | 4, 8, 16 | 1.8 | 0.1 % | 0.15 % (delta 0.5), 0.07 % (delta 1) | not tested |
 
-The table is for flows averaged over the volume, which settle unusually fast. The gas that really passes the openings, which is what pumping means, needs a finer mesh. Same runs (reviewer, repeated here):
+The table is for flows averaged over the volume, which settle unusually fast. The gas that really passes the openings, which is what pumping means, needs a finer mesh. Numbers of the reviewer; the long channel repeated here with the same outcome:
 
 | Flow through the openings | coarse | middle | fine | limit |
 |---|---|---|---|---|
 | Long channel, delta 1, BGK, 4 / 8 / 16 cells | +12 % | +3.3 % | +0.8 % | 1.537 (published 1.539) |
-| Between reservoirs, T ratio 1.96 | +2.7 % | +0.7 % | +0.2 % | 0.0083 |
-| the same, volume average | -1.1 % | -0.2 % | 0.0 % | 0.0083 |
+| Between reservoirs, T ratio 1.96, 4 / 8 / 16 cells | +2.5 % | +0.6 % | +0.1 % | 0.0083 |
+| the same, volume average | -1.2 % | -0.4 % | -0.1 % | 0.0083 |
 
 Both ways go to the same limit, so no conclusion changes.
 
