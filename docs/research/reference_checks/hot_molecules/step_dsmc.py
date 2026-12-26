@@ -1,5 +1,5 @@
 """wall_dsmc.py with the approximations of collisions/groups.py switched on one by one (step_dsmc.c).
-step_dsmc.py <case of cases.py> <mesh m> <molecules> <steps> <seed> <out.npz> <modes: rates inside products, e.g. 000 = exact pairs, 111 = all> <ratio, 0 = one gas> <time step factor>
+step_dsmc.py <case of cases.py> <mesh m> <molecules> <steps> <seed> <out.npz> <modes: rates inside products, e.g. 000 = exact pairs, 112 = the whole model of groups.py> <ratio, 0 = one gas> <time step factor>
 WINDOW (environment): memory of the moments of the groups, in crossing times (0.5 m at 300 K); default an eighth of the run. Used: 2 to 4.
 NMEAN (environment): expected mean density, saves a run of the solver."""
 from cases import *
@@ -23,7 +23,7 @@ so = tempfile.mktemp(suffix=".so"); subprocess.run(["gcc", "-O3", "-march=native
 v0 = sqrt(2 * K_B * 300 / M_D2); vh = sqrt(2 * K_B * TP.max() / M_D2); zeta = panel_zeta(P, .3, absorb); Wt = n_mean * w.sum() / NP
 Kn = 9e19 / sum(x["n"] for x in gas["gate1"]); dt = DT * .7 * h / vh * min(1, 2 * Kn); skip = max(steps // 4, 1); nb = 80; cross = dt * v0 / .5
 WINDOW = float(os.environ["WINDOW"]) / cross if "WINDOW" in os.environ else max(400., steps / 8)
-pc = np.empty(mesh.B, np.int32); k, i = np.nonzero(mesh.nb < 0); pc[-1 - mesh.nb[k, i]] = k; ab, en, mom, info = np.zeros((nb, mesh.B)), np.zeros(mesh.B), np.zeros((mesh.K, 5)), np.zeros(5)
+pc = np.empty(mesh.B, np.int32); k, i = np.nonzero(mesh.nb < 0); pc[-1 - mesh.nb[k, i]] = k; ab, en, mom, info = np.zeros((nb, mesh.B)), np.zeros(mesh.B), np.zeros((mesh.K, 5)), np.zeros(6)
 a = lambda x, t=float: np.ascontiguousarray(x, t); q = lambda x: x.ctypes.data_as(ctypes.c_void_p); l, c = ctypes.c_long, ctypes.c_double
 A = [a(mesh.xy), a(mesh.tri, np.int32), a(mesh.nb, np.int32), a(w), a(P["p0"]), a(P["p1"]), a(P["normal"]), pc, a(zeta), a(np.sqrt(2 * K_B * TP / M_D2)), a([s[0] for s in src], np.int32), a([s[1] for s in src]), a([s[2] for s in src]), a([s[3] for s in src])]
 B = [q(x) for x in A]; t = time.time()
@@ -35,5 +35,5 @@ N = lib.run(l(seed), l(steps), l(skip), c(dt), c(Wt), l(mesh.K), *B[:4], l(mesh.
 if N < 0: sys.exit("too many molecules")
 every = np.stack([ab[:, lab == o].sum(1) for o in ("pump", "gate1", "gate2")], 1)          # of the whole run in 80 parts; the first quarter is start-up
 x = every[nb // 4:].reshape(10, -1, 3).sum(1); fr = x / x.sum(1)[:, None]; nn = mom[:, 0] * Wt / w / (steps - skip); TT = M_D2 / (3 * K_B) * (mom[:, 3] / mom[:, 0] - (mom[:, 1]**2 + mom[:, 2]**2) / mom[:, 0]**2)
-print("modes", sys.argv[7], "ratio %.3g dt x %g, cut %.4f |" % (ratio, DT, info[2]), case, "COLD" * ("WCOLD" in os.environ), "%g mm seed %d" % (h * 1e3, seed), "DSMC", fr.mean(0).round(5), "+-", (fr.std(0, ddof=1) / 10**.5).round(5), "n %.5g T %.1f" % (np.average(nn, weights=w), np.average(TT, weights=w * nn)), "out/in %.4f, %.0f per cell, %.0f s" % (x.sum() / (sum(s[1] for s in src) * dt / Wt * (steps - skip)), info[0] / mesh.K, time.time() - t), "steps in crossing times %.0f" % (steps * cross), "window %.1f, energy made: relaxation %+.2f %%, products %+.2f %% of the inflow" % (WINDOW * cross, 100 * info[3], 100 * info[4]), flush=True)
+print("modes", sys.argv[7], "ratio %.3g dt x %g, cut %.4f |" % (ratio, DT, info[2]), case, "COLD" * ("WCOLD" in os.environ), "%g mm seed %d" % (h * 1e3, seed), "DSMC", fr.mean(0).round(5), "+-", (fr.std(0, ddof=1) / 10**.5).round(5), "n %.5g T %.1f" % (np.average(nn, weights=w), np.average(TT, weights=w * nn)), "out/in %.4f, %.0f per cell, %.0f s" % (x.sum() / (sum(s[1] for s in src) * dt / Wt * (steps - skip)), info[0] / mesh.K, time.time() - t), "steps in crossing times %.0f" % (steps * cross), "window %.1f, energy made: relaxation %+.2f %%, products %+.2f %% of the inflow; %.1f %% of the colliding energy in real collisions (fallback)" % (WINDOW * cross, 100 * info[3], 100 * info[4], 100 * info[5]), flush=True)
 np.savez(out, n=nn, T=TT, f=fr.mean(0), e=fr.std(0, ddof=1) / 10**.5, every=every, cross=steps * cross, window=WINDOW * cross, w=w, groups=gn * Wt / w[:, None] / (steps - skip), xy=mesh.xy, tri=mesh.tri)

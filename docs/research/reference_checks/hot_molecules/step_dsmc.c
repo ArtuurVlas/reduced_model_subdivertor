@@ -1,7 +1,8 @@
 /* Particle simulation in which the approximations of collisions/groups.py can be switched on one by one (step_dsmc.py). Changed copy of audit_dsmc.c.
    Every molecule carries the number of its temperature group: 0 after a wall, after a collision by the rule of groups.exchange. In reality (all modes 0) the number does nothing.
    rates = 1: collision rate per pair of groups instead of K(g).  inside = 1: collisions in a group as in the solver (ES-BGK in group 0, BGK with a third of the heat flux in the others);
-   inside = 2: all collisions of the group, products from the moments of the group.  products = 1: products of two groups from the moments of the groups instead of the two molecules.
+   inside = 2: all collisions of the group, products from the moments of the group.  products = 1: products of two groups from the moments of the groups instead of the two molecules;
+   products = 2: and all products that reach a group (with the relaxation inside a hot group) melted into one Gaussian. 112 is the model of collisions/groups.py itself.
    Standard DSMC (Bird): molecules on the solver's triangles, binary collisions between molecules of one cell, isotropic scattering.
    Collision rate of a pair K(g) = K0 (g/g0)^p: p = 0 Maxwell molecules (viscosity ~ T), p = 2 - 2 omega for the VHS model. See audit_dsmc.py.
    tabn > 0: K(g) from tab instead, linear in log g (hot_molecules/hot_dsmc.py). */
@@ -31,6 +32,15 @@ static void draw(P *z, double ux, double uy, const double *S, double hx, double 
         double f = 1 + (hx * x + hy * y) / (5 * th * th) * (C2 / (2 * th) - 2.5); drawn++; if (f < 0 || f > 4) clipq++;
         if (4 * U() < f) { z->vx = ux + x; z->vy = uy + y; z->vz = w; return; } }
 }
+/* moments counted in r (number, v, v v, v v^2) to n, u, covariance, heat, T: the layout of D */
+static void moments(const double *r, double *d)
+{
+    double n = r[0], u = r[1] / n, v = r[2] / n, xx = r[3] / n - u * u, xy = r[4] / n - u * v, yy = r[5] / n - v * v, zz = r[6] / n, u2 = u * u + v * v, th = (xx + yy + zz) / 3;
+    d[1] = u; d[2] = v; d[3] = xx; d[4] = xy; d[5] = yy; d[6] = zz; d[9] = th; d[7] = r[7] / n - u * (u2 + 3 * th) - 2 * (xx * u + xy * v); d[8] = r[8] / n - v * (u2 + 3 * th) - 2 * (xy * u + yy * v);
+}
+static inline void count(const P *z, double *r) { double v2 = sq(z); r[0] += 1; r[1] += z->vx; r[2] += z->vy; r[3] += z->vx * z->vx; r[4] += z->vx * z->vy; r[5] += z->vy * z->vy; r[6] += z->vz * z->vz; r[7] += z->vx * v2; r[8] += z->vy * v2; }
+/* products = 2: count what is made for this cell and group, then draw from one Gaussian with the moments of all of it */
+static void melt(P *z, double *r, const double *d) { count(z, r); if (d[0] >= 30) draw(z, d[1], d[2], d + 3, d[7], d[8]); }
 long run(long seed, long steps, long skip, double dt, double Wt, long K, const double *xy, const int *tri, const int *nb, const double *area,
          long B, const double *p0, const double *p1, const double *nor, const int *pcell, const double *zeta, const double *vwall,
          long Q, const int *qpanel, const double *qrate, const double *qvb, const double *qdrift, double K0, double g0, double p, double gmax,
@@ -43,7 +53,7 @@ long run(long seed, long steps, long skip, double dt, double Wt, long K, const d
     double *R = calloc(K * NG * 9, sizeof(double)), *D = calloc(K * NG * 11, sizeof(double)), *KK = calloc(K * NG * NG, sizeof(double)), *KM = calloc(K, sizeof(double)), wsum = 0;
     /* D per cell and group: n, u (2), covariance (4), heat (2), T in (m/s)^2 = k T / m, own rate */
     for (long c = 0; c < K; c++) for (long g = 0; g < NG; g++) { double *d = D + 11 * (c * NG + g); d[9] = start_T[g]; d[3] = d[5] = d[6] = d[9]; }
-    double *O = calloc(5 * K, sizeof(double)), pairs = 0, clipped = 0, Nsum = 0, Ein = 0, Erel = 0, Epro = 0;   /* energy that comes in; that the relaxation and the drawn products add (should be 0) */
+    double *M = calloc(K * NG * 9, sizeof(double)), *MD = calloc(K * NG * 11, sizeof(double)), *O = calloc(5 * K, sizeof(double)), pairs = 0, clipped = 0, Nsum = 0, Ein = 0, Erel = 0, Epro = 0, Eall = 0, Ereal = 0;   /* energy that comes in; that the relaxation and the drawn products add (should be 0) */
     for (long st = 0; st < steps; st++) {
         long bt = st < skip ? -1 : 0, bh = st * batches / steps, old = N;                  /* bh: part of the whole run, start-up included */
         for (long q = 0; q < Q; q++) {
@@ -65,12 +75,12 @@ long run(long seed, long steps, long skip, double dt, double Wt, long K, const d
         memset(start, 0, (K + 1) * sizeof(int)); for (long i = 0; i < N; i++) start[a[i].c + 1]++; for (long c = 0; c < K; c++) start[c + 1] += start[c];
         memcpy(at, start, K * sizeof(int)); for (long i = 0; i < N; i++) idx[at[a[i].c]++] = (int)i;
         if (NG > 1 || rates) {
-            double keep = 1 - 1 / fmin(window, .3 * st + 1); wsum = keep * wsum + 1; for (long i = 0; i < K * NG * 9; i++) R[i] *= keep;
-            for (long i = 0; i < N; i++) { const P *z = a + i; double *r = R + 9 * (z->c * NG + z->k), v2 = z->vx * z->vx + z->vy * z->vy + z->vz * z->vz; r[0] += 1; r[1] += z->vx; r[2] += z->vy; r[3] += z->vx * z->vx; r[4] += z->vx * z->vy; r[5] += z->vy * z->vy; r[6] += z->vz * z->vz; r[7] += z->vx * v2; r[8] += z->vy * v2; }
+            double keep = 1 - 1 / fmin(window, .3 * st + 1); wsum = keep * wsum + 1; for (long i = 0; i < K * NG * 9; i++) { R[i] *= keep; M[i] *= keep; }
+            for (long i = 0; i < N; i++) { const P *z = a + i; count(z, R + 9 * (z->c * NG + z->k)); }
             if (st % 20 == 0) for (long c = 0; c < K; c++) {
                 for (long g = 0; g < NG; g++) { const double *r = R + 9 * (c * NG + g); double *d = D + 11 * (c * NG + g), n = r[0]; d[0] = n / wsum * Wt / area[c]; if (n < 30) continue;
-                    double u = r[1] / n, v = r[2] / n, xx = r[3] / n - u * u, xy_ = r[4] / n - u * v, yy = r[5] / n - v * v, zz = r[6] / n, u2 = u * u + v * v, th = (xx + yy + zz) / 3;
-                    d[1] = u; d[2] = v; d[3] = xx; d[4] = xy_; d[5] = yy; d[6] = zz; d[9] = th; d[7] = r[7] / n - u * (u2 + 3 * th) - 2 * (xx * u + xy_ * v); d[8] = r[8] / n - v * (u2 + 3 * th) - 2 * (xy_ * u + yy * v); }
+                    moments(r, d); }
+                if (products == 2) for (long g = 0; g < NG; g++) { const double *r = M + 9 * (c * NG + g); double *d = MD + 11 * (c * NG + g); d[0] = r[0]; if (r[0] >= 30) moments(r, d); }
                 if (!rates) continue; KM[c] = 0;
                 for (long g = 0; g < NG; g++) { double *d = D + 11 * (c * NG + g), x = (log(d[9]) - ls0) / dls; x = x < 0 ? 0 : x > ns - 1.001 ? ns - 1.001 : x; long i = (long)x; d[10] = self[i] + (x - i) * (self[i + 1] - self[i]);
                     for (long h = 0; h <= g; h++) { double *e = D + 11 * (c * NG + h), k = 2 * d[10]; if (h < g) { double sl = (d[1] - e[1]) * (d[1] - e[1]) + (d[2] - e[2]) * (d[2] - e[2]), sq = 3 * (d[9] + e[9]) + sl, p = (.5 * log(sq) - lp0) / dlp, q = sl / sq * (nq - 1.001);
@@ -82,7 +92,7 @@ long run(long seed, long steps, long skip, double dt, double Wt, long K, const d
            from before, and energy would vanish: a small error per step (order dt), but it adds up over the hundreds of steps that a molecule stays. */
         if (inside == 1) for (long i = 0; i < N; i++) { P *z = a + i; const double *d = D + 11 * (z->c * NG + z->k); double S[4];
             if (U() > -expm1(-d[10] * d[0] * dt * (z->k ? 1 : 2. / 3))) continue; double was = sq(z), wx = z->vx, wy = z->vy;
-            if (z->k) { S[0] = S[2] = S[3] = d[9]; S[1] = 0; draw(z, d[1], d[2], S, d[7] / 3, d[8] / 3); }
+            if (z->k) { S[0] = S[2] = S[3] = d[9]; S[1] = 0; draw(z, d[1], d[2], S, d[7] / 3, d[8] / 3); if (products == 2) melt(z, M + 9 * (z->c * NG + z->k), MD + 11 * (z->c * NG + z->k)); }
             else { for (int m = 0; m < 4; m++) S[m] = (m == 1 ? 0 : 1.5 * d[9]) - .5 * d[3 + m]; draw(z, d[1], d[2], S, 0, 0); } settle(z, d[1], d[2], O + 5 * z->c, wx, wy, was); if (bt >= 0) Erel += sq(z) - was; }
         for (long i = 0; i < N; i++) a[i].hit = 0;
         double Km = K0 * pow(gmax / g0, p); if (tabn) { Km = 0; for (long i = 0; i < tabn; i++) if (tab[i] > Km) Km = tab[i]; }
@@ -100,15 +110,16 @@ long run(long seed, long steps, long skip, double dt, double Wt, long K, const d
                 if (A->k != C->k) { double sA = g > 0 ? .5 + (hx * dx + hy * dy + hz * dz) / (g * g) : .5, Ti = di[9], Tj = dj[9], T0 = D[11 * c * NG + 9], mid = .5 * (Ti + Tj), gap = Ti - Tj; long b = 0; while (b < NG - 1 && mid / T0 > lim[b]) b++;
                     double q = wid[b], wide = (sqrt(q) - 1 / sqrt(q)) * mid; wide = fabs(gap) > wide ? gap : gap > 0 ? wide : -wide;
                     for (int m = 0; m < 2; m++) { double s = m ? 1 - sA : sA, t = (mid + wide * (s - .5)) / T0; int k = 0; while (k < NG - 1 && t >= lim[k]) k++; if (m) C->k = k; else A->k = k; }
+                    if (products && bt >= 0) { double e = sq(A) + sq(C); Eall += e; if (!fresh) Ereal += e; }
                     if (products && fresh) { double was = sq(A) + sq(C); double Dx = di[1] - dj[1], Dy = di[2] - dj[2], D2 = Dx * Dx + Dy * Dy;
                         for (int m = 0; m < 2; m++) { double s = m ? 1 - sA : sA, r = 1 - s, p1 = s * (3 * s - 1) / 2, p2 = r * (2 - 3 * s) / 2, th = s * Ti + r * Tj, dv1[4], dv2[4], S[4];
                             for (int l = 0; l < 4; l++) { double e = l == 1 ? 0 : 1; dv1[l] = di[3 + l] - e * Ti; dv2[l] = dj[3 + l] - e * Tj; S[l] = e * th + p1 * dv1[l] + p2 * dv2[l]; }
                             S[0] += s * r / 2 * (D2 - Dx * Dx); S[1] -= s * r / 2 * Dx * Dy; S[2] += s * r / 2 * (D2 - Dy * Dy); S[3] += s * r / 2 * D2;
                             double e0 = s * dv1[0] - r * dv2[0], e1 = s * dv1[1] - r * dv2[1], e2 = s * dv1[2] - r * dv2[2];
-                            P *z = m ? C : A; double old_ = sq(z), wx = z->vx, wy = z->vy, ux = s * di[1] + r * dj[1], uy = s * di[2] + r * dj[2]; draw(z, ux, uy, S, s * s * di[7] + r * r * dj[7] + 3 * s * r * (e0 * Dx + e1 * Dy), s * s * di[8] + r * r * dj[8] + 3 * s * r * (e1 * Dx + e2 * Dy)); settle(z, ux, uy, O + 5 * c, wx, wy, old_); }
+                            P *z = m ? C : A; double old_ = sq(z), wx = z->vx, wy = z->vy, ux = s * di[1] + r * dj[1], uy = s * di[2] + r * dj[2]; draw(z, ux, uy, S, s * s * di[7] + r * r * dj[7] + 3 * s * r * (e0 * Dx + e1 * Dy), s * s * di[8] + r * r * dj[8] + 3 * s * r * (e1 * Dx + e2 * Dy)); if (products == 2) melt(z, M + 9 * (c * NG + z->k), MD + 11 * (c * NG + z->k)); settle(z, ux, uy, O + 5 * c, wx, wy, old_); }
                         if (bt >= 0) Epro += sq(A) + sq(C) - was; continue; } }
                 A->vx = mx + hx; A->vy = my + hy; A->vz = mz + hz; C->vx = mx - hx; C->vy = my - hy; C->vz = mz - hz; } }
         if (bt >= 0) Nsum += N;
     }
-    info[0] = Nsum / (steps - skip); info[1] = pairs; info[2] = drawn ? clipq / drawn : 0; info[3] = Erel / Ein; info[4] = Epro / Ein; free(a); free(start); free(at); free(idx); free(carry); free(cc); free(O); return N;
+    info[0] = Nsum / (steps - skip); info[1] = pairs; info[2] = drawn ? clipq / drawn : 0; info[3] = Erel / Ein; info[4] = Epro / Ein; info[5] = Eall > 0 ? Ereal / Eall : 0; free(a); free(start); free(at); free(idx); free(carry); free(cc); free(O); free(M); free(MD); return N;
 }
