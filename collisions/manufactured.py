@@ -1,0 +1,180 @@
+"""Cases with a known exact answer for dvm.solve: the method of manufactured solutions (Salari & Knupp 2000; Pautz 2001 for transport codes).
+
+Choose a distribution f(x, v), put it into  v . grad f = C(f) + S  and compute the source S. Solved with that S and with f as incoming gas, the solver must
+return f. Here f is a sum of Maxwellians whose density, flow and temperature vary in space, as in Rossmanith & Sar (arXiv 2509.21832, eq. 215) for ES-BGK.
+Units as in the solver: velocity / v0, density / n0, temperature / T0; g and h are f and c_z^2 f integrated over c_z. Derivatives along a direction by a complex step: exact to rounding.
+As Pautz warns, the source is integrated with the hat functions of the elements, not just evaluated at the corners. Directions and speeds are points in the solver, not
+averages over an interval, so there the source is evaluated at the same points.
+"""
+import numpy as np
+
+from collisions import dvm
+from radiosity.constants import K_B, M_D2
+from radiosity.mesh import panels_from_segments
+from scipy.special import erf
+
+# seven points, exact for polynomials up to degree 5: barycentric coordinates and weights
+_r, _a, _b = 15**0.5, (6 - 15**0.5) / 21, (6 + 15**0.5) / 21
+POINTS = np.array([[1 / 3] * 3] + [p for a in (_a, _b) for p in ([1 - 2 * a, a, a], [a, 1 - 2 * a, a], [a, a, 1 - 2 * a])])
+WEIGHTS = np.array([0.225] + [(155 - _r) / 1200] * 3 + [(155 + _r) / 1200] * 3)
+_GX, _GW = np.polynomial.legendre.leggauss(3)
+_GX, _GW = (_GX + 1) / 2, _GW / 2
+
+
+class Mixture:
+    """Sum of Maxwellians; parts: functions of (x, y) [m] that give density, flow x, flow y and temperature. They must accept complex x and y."""
+
+    def __init__(self, *parts):
+        self.parts = parts
+
+    def f(self, x, y, ex, ey, c, ref):
+        """g and h times exp(ref c^2), arrays (points, speeds)"""
+        g = h = 0
+        for part in self.parts:
+            a, U, V, T = (np.asarray(v)[..., None] for v in np.broadcast_arrays(*part(x, y)))
+            new = a / T * np.exp(ref * c**2 - ((c * ex - U)**2 + (c * ey - V)**2) / T)
+            g, h = g + new, h + T / 2 * new
+        return g, h
+
+    def moments(self, x, y):
+        """n, u (.., 2), T, second (.., 3): mean of C_x^2, C_x C_y, C_y^2 times n, Q (.., 2): int C C^2 f, with C relative to the flow"""
+        a, U, V, T = (np.stack(v) for v in zip(*(np.broadcast_arrays(*p(x, y)) for p in self.parts)))
+        n = a.sum(0)
+        ux, uy = (a * U).sum(0) / n, (a * V).sum(0) / n
+        X, Y = U - ux, V - uy
+        w2 = X**2 + Y**2
+        second = np.stack([(a * (T / 2 + X**2)).sum(0), (a * X * Y).sum(0), (a * (T / 2 + Y**2)).sum(0)], -1)
+        Q = np.stack([(a * X * (w2 + 2.5 * T)).sum(0), (a * Y * (w2 + 2.5 * T)).sum(0)], -1)
+        return n, np.stack([ux, uy], -1), (a * (T + 2 / 3 * w2)).sum(0) / n, second, Q
+
+    def arriving(self, x, y, nx, ny):
+        """Molecules per area and time through a surface with normal (nx, ny), in the direction of the normal"""
+        J = 0
+        for part in self.parts:
+            a, U, V, T = part(x, y)
+            s = (U * nx + V * ny) / np.sqrt(T)
+            J = J + a * np.sqrt(T) / (2 * np.sqrt(np.pi)) * (np.exp(-s**2) + np.sqrt(np.pi) * s * (1 + erf(s)))
+        return J
+
+
+def target(moments, ex, ey, c, ref, prandtl=1.0, es=False):
+    """The distribution to which BGK, Shakhov or ES-BGK relaxes, as g and h times exp(ref c^2); written down apart from dgsweep.c, from the published formulas."""
+    n, u, T, second, Q = moments
+    X, Y = c * ex - u[..., :1], c * ey - u[..., 1:]
+    n, T = n[..., None], T[..., None]
+    if es:
+        b = 1 - 1 / prandtl
+        xx, xy, yy = (T / prandtl * d + b * 2 * second[..., i, None] / n for i, d in enumerate((1, 0, 1)))       # 2 <C C> = T for a Maxwellian
+        zz = T / prandtl + b * (3 * T - 2 * (second[..., 0, None] + second[..., 2, None]) / n)
+        det = xx * yy - xy**2
+        g = n / np.sqrt(det) * np.exp(ref * c**2 - (yy * X**2 - 2 * xy * X * Y + xx * Y**2) / det)
+        return g, zz / 2 * g
+    C2 = (X**2 + Y**2) / T
+    g = n / T * np.exp(ref * c**2 - C2)
+    s = 0.8 * (1 - prandtl) / (n * T**2) * (X * Q[..., :1] + Y * Q[..., 1:])
+    return g * (1 + s * (C2 - 2)), T / 2 * g * (1 + s * (C2 - 1))
+
+
+def relaxation(chosen, prandtl=1.0, es=False):
+    """Collision term of the solver for the chosen solution, as function of (x, y, n0, T0, rate); rate: number or function of T, as in dvm.solve.
+    That returns a function (ex, ey, c, ref) -> change of g and h by collisions, in units of n0 v0 per length."""
+    def at(x, y, n0, T0, rate):
+        mom = chosen.moments(x, y)
+        sig = ((rate(T0 * mom[2]) if callable(rate) else rate) * n0 * mom[0] / np.sqrt(2 * K_B * T0 / M_D2) * (prandtl if es else 1))[..., None]
+
+        def collide(ex, ey, c, ref):
+            (G, H), (g, h) = target(mom, ex, ey, c, ref, prandtl, es), chosen.f(x, y, ex, ey, c, ref)
+            return sig * (G - g), sig * (H - h)
+        return collide
+    return at
+
+
+def imposed(chosen, collisions, walls=()):
+    """The argument imposed of dvm.solve. collisions: relaxation(...) or another collision term with the same form. walls: segments that send gas back as in the solver
+    (diffuse, all of it), at the temperature T0; there only the difference with the chosen solution is imposed. All other panels get the chosen solution itself."""
+    def make(mesh, c, ref, n0, T0, rate):
+        X = np.einsum("qi,kix->kqx", POINTS, mesh.xy[mesh.tri])
+        x, y = X.reshape(-1, 2).T
+        weight, collide, step = mesh.area[:, None, None] * WEIGHTS[:, None] * POINTS, collisions(x, y, n0, T0, rate), 1e-30
+        load = np.empty((mesh.ND, mesh.K, 3, 2, len(c)))
+        for d, (ex, ey) in enumerate(zip(mesh.ex, mesh.ey)):
+            far = chosen.f(x + 1j * step * ex, y + 1j * step * ey, ex, ey, c, ref)
+            for j, (F, C) in enumerate(zip(far, collide(ex, ey, c, ref))):
+                load[d, :, :, j] = np.einsum("kqi,kqs->kis", weight, (F.imag / step - C / c).reshape(mesh.K, -1, len(c)))
+        P = mesh.panels
+        X = P["p0"][:, None] + _GX[:, None] * (P["p1"] - P["p0"])[:, None]
+        given = ~np.isin(P["segment"], walls)
+        out = np.repeat(-P["normal"], 3, 0)                     # the panel normal points into the gas
+        x, y = X.reshape(-1, 2).T
+        back = np.where(np.repeat(given, 3), 0, 2 * np.sqrt(np.pi) * chosen.arriving(x, y, *out.T))[:, None] * np.exp((ref - 1) * c**2)
+        # best linear profile along the panel, values at its two ends
+        fit = np.stack([_GW * (4 - 6 * _GX), _GW * (6 * _GX - 2)])
+        ends = np.empty((mesh.B, mesh.ND, 2, 2, len(c)))
+        for d, (ex, ey) in enumerate(zip(mesh.ex, mesh.ey)):
+            g, h = chosen.f(x, y, ex, ey, c, ref)
+            for j, F in enumerate((g - back, h - back / 2)):
+                ends[:, d, :, j] = np.einsum("eq,bqs->bes", fit, F.reshape(mesh.B, 3, -1))
+        return load, ends, given
+    return make
+
+
+def refine(nodes, triangles, panels, times=1):
+    """Every triangle in four, every panel in two."""
+    for _ in range(times):
+        tri = np.asarray(triangles)
+        edges = np.sort(tri[:, [[0, 1], [1, 2], [2, 0]]], -1).reshape(-1, 2)
+        pairs, where = np.unique(edges, axis=0, return_inverse=True)
+        m = len(nodes) + where.reshape(-1, 3)
+        nodes = np.concatenate([nodes, nodes[pairs].mean(1)])
+        a, b, c = tri.T
+        triangles = np.concatenate([np.stack(t, 1) for t in ((a, m[:, 0], m[:, 2]), (m[:, 0], b, m[:, 1]), (m[:, 2], m[:, 1], c), (m[:, 0], m[:, 1], m[:, 2]))])
+        half = (panels["p0"] + panels["p1"]) / 2
+        double = lambda p, q: np.stack([p, q], 1).reshape(-1, 2)
+        panels = panels_from_segments(double(panels["p0"], half), double(half, panels["p1"]), np.repeat(panels["label"], 2), np.repeat(panels["segment"], 2))
+    return nodes, triangles, panels
+
+
+def errors(s, chosen, n0, T0, scale=None):
+    """Computed minus chosen fields of a result s of dvm.solve, in the units of the solver, as {field: (rms, largest)}. n, ux, uy, T with their linear profile inside the triangles, at
+    seven points in each; "mean n" ... "mean T", stress and heat flux (Q: int C C^2 f) as averages per triangle, as dvm.solve returns them.
+    Density, temperature and flow relative to their mean (flow: to sqrt(mean T)); stress and Q relative to n T and n T^1.5."""
+    mesh, v0 = s["mesh"], np.sqrt(2 * K_B * T0 / M_D2)
+    w = mesh.area[:, None] * WEIGHTS / mesh.area.sum()
+    x, y = np.moveaxis(np.einsum("qi,kix->kqx", POINTS, mesh.xy[mesh.tri]), -1, 0)
+    n, u, T, second, Q = chosen.moments(x, y)
+    N, Tm = (w * n).sum(), (w * n * T).sum() / (w * n).sum()
+    size = lambda e, W: (float(np.sqrt((W * e**2).sum())), float(np.abs(e).max()))
+    m = np.einsum("qi,kij->kqj", POINTS, s["x"][:18 * mesh.K].reshape(mesh.K, 3, 6))
+    uh = m[..., 1:3] / m[..., :1]
+    Th = 1 + m[..., 3] / m[..., 0] - 2 / 3 * (uh**2).sum(-1)
+    out = {"n": size((m[..., 0] - n) / N, w), "ux": size((uh - u)[..., 0] / Tm**0.5, w), "uy": size((uh - u)[..., 1] / Tm**0.5, w), "T": size((Th - T) / Tm, w)}
+    A, mean = mesh.area / mesh.area.sum(), lambda f: np.einsum("q,kq...->k...", WEIGHTS, f)
+    na, ua = mean(n), mean(n[..., None] * u) / mean(n)[:, None]
+    Ta = mean(n * (T + 2 / 3 * (u**2).sum(-1))) / na - 2 / 3 * (ua**2).sum(-1)
+    raw = second + n[..., None] * np.stack([u[..., 0]**2, u[..., 0] * u[..., 1], u[..., 1]**2], -1)
+    e = {"mean n": (s["n"] / n0 - na) / N, "mean ux": (s["u"][:, 0] / v0 - ua[:, 0]) / Tm**0.5, "mean uy": (s["u"][:, 1] / v0 - ua[:, 1]) / Tm**0.5, "mean T": (s["T"] / T0 - Ta) / Tm}
+    for i, k in enumerate(("Pxx", "Pxy", "Pyy")):
+        e[k] = (s["stress"][:, i] / (n0 * v0**2) - mean(raw[..., i])) / (N * Tm)
+    for i, k in enumerate(("Qx", "Qy")):
+        e[k] = (2 * s["q"][:, i] / (n0 * M_D2 * v0**3) - mean(Q[..., i])) / (N * Tm**1.5)
+    return {**out, **{k: size(v, A) for k, v in e.items()}}
+
+
+def two_streams(L):
+    """The first chosen solution, fixed on 2026-12-26 before any error was seen: two gases that stream through each other, everything varies with order one over the size L [m]."""
+    p = np.pi / L
+    return Mixture(lambda x, y: (1 + 0.5 * np.sin(p * x) * np.cos(p * y), 0.6 + 0.2 * y / L, 0.3 * x / L, 1 + 0.3 * x / L),
+                   lambda x, y: (0.6 + 0.4 * np.cos(p * (x - y)), -0.3 + 0 * x, 0.2 - 0.5 * x / L, 2 - 0.8 * y / L))
+
+
+def square(L=1.0):
+    """Geometry of a square with four walls, in the form of radiosity.geometry"""
+    return {"corners": np.array([[0, 0], [L, 0], [L, L], [0, L]], float), "edge_segment": ["bottom", "right", "top", "left"], "roles": {k: "wall" for k in ("bottom", "right", "top", "left")}}
+
+
+def solve(chosen, mesh, Kn, L, *, prandtl=1.0, es=False, walls=(), collisions=None, T0=300.0, n0=1e19, S=16, T_max=2.5, **kw):
+    """dvm.solve for a chosen solution. Kn = v0 / (collision rate at density n0) / L, v0 = sqrt(2 k T0 / m). T_max: in units of T0; sets the speed points."""
+    rate = np.sqrt(2 * K_B * T0 / M_D2) / (Kn * L * n0)
+    collisions = collisions or relaxation(chosen, prandtl, es)
+    return dvm.solve(None, None, {"scale": {"n": n0, "T": T0}}, mesh=mesh, D=mesh.ND // 2, rate=rate, prandtl=prandtl, es=es, S=S, T_max=T_max * T0, T_wall=T0,
+                     imposed=imposed(chosen, collisions, walls), **kw)
