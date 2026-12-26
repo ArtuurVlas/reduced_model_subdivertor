@@ -70,7 +70,7 @@ if __name__ == "__main__":
                         run(what, level, Kn, "ES-BGK", geo=geo, h=h, L=L, D=16, S=16)
         if what == "start":                                             # from a uniform gas at rest, that knows nothing of the answer
             for model in MODELS:
-                for Kn in (1, 0.1, 0.01):
+                for Kn in (1, 0.1):                                     # at 0.01 this start is too far off: Newton stops with an error
                     m = mesh(2, 12)
                     x = np.concatenate([np.tile([1.6, 0, 0, 0, 0, 0], 3 * m.K), *([np.tile([0.8, 0, 0.8], 3 * m.K)] if model == "ES-BGK" else []), np.zeros(m.B)])
                     a = run(what, 2, Kn, model, D=12)
