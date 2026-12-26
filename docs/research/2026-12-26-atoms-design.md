@@ -29,15 +29,15 @@ walls of very different temperature together with hot gas; EIRENE below Kn 0.5; 
 wipes out all memory. Bobylev's rate is free ("to be fit according to the Boltzmann interaction rates"); choosing it by the viscosity repairs the stress but gives too few collisions
 (pumped share 2-3 % low). So "real" keeps the rate and puts D back with the part of the shear stress and heat flux that the Boltzmann equation leaves it: the coefficients nu(3)-nu(6) of
 McCormack 1973, as printed in Ho et al. 2016, equation A.2 [read]. This is the ellipsoidal idea of Holway (stress) and of Shakhov (heat) per pair of gases. For a rate that does not depend on
-speed it is exact [own derivation, tested against drawn collisions]. The parts are published, this combination is ours; nothing is fitted. "eirene" keeps the Maxwellian.
+speed it is exact [own derivation, tested against drawn collisions]. The parts are published, this combination is ours; nothing is fitted. Unlike Bobylev's form it has no proof of positivity or of the H-theorem [added after review]. "eirene" keeps the Maxwellian.
 D with D: ES-BGK with the right viscosity ("real"), BGK ("eirene"). D2 with D2: as now, one gas.
 
 ## 3. Rates
 **"eirene"** (AMMONX, `xstel.f`, `modbgk.f`): k = exp(b0) T^0.25 cm3/s, b0 = -21.322 (D-D), -20.669 (D-D2), -20.945 (D2-D2), T never below 0.1 eV.
 - D-D2 takes the temperature (m_D2 T_D + m_D T_D2) / (m_D + m_D2).
-- **EIRENE does not use the same rate both ways.** The isotope factor is 1 for D on D2 and 1/4 for D2 on D, because of the masses on the reaction cards. In run10 [file, `atoms_eirene_rates.py`, 17787 cells] D on D2 collides
-  1.414 times as often per pair as D2 on D wherever the temperature is above 0.4 eV. Below 0.1 eV the two are equal. So D loses more momentum and energy than D2 receives: up to 29 % of it disappears.
-- The switch gets both: "eirene" as EIRENE does it, and `symmetric=True` with the rate of D on D2 both ways, which conserves.
+- **With the reaction cards that SOLPS writes by default (`uinprprc.F:99-104`) the rate is not the same both ways** [corrected after review: a matter of the cards, not of the BGK scheme]. The isotope factor is 1 for D on D2 and
+  1/4 for D2 on D. In run10 [file, `atoms_eirene_rates.py`; counts per file in the results note] D on D2 collides 1.414 times as often per pair as D2 on D above 0.4 eV; below 0.1 eV equal. Up to 29 % of the energy D loses disappears.
+- "eirene" does it as EIRENE; `symmetric=0.5`: factor 1/2 both ways, as cards with swapped masses would give; `symmetric=True`: factor 1 both ways, the upper end. Both conserve.
 
 **"real"**: mean of g Q(g) over two Maxwellians, Q the momentum transfer cross section, scattering taken as even in all directions.
 | Pair | Source | Range | Check and uncertainty |

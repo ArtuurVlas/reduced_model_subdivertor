@@ -1,5 +1,6 @@
 """D and D2 below the gates: collisions/atoms.py against a particle simulation of the Boltzmann equation with the same cross sections and walls (atoms_dsmc.c).
-Run from the root: python3 docs/research/reference_checks/atoms_dsmc.py <geometry> <mesh size [m]> <case> <particles> <steps> [seed], case: a name from CASES."""
+Run from the root: python3 docs/research/reference_checks/atoms_dsmc.py <geometry> <mesh size [m]> <case> <particles> <steps> [seed] [flat] [first], case: a name from CASES.
+flat: g Q(g) of D with D2 the same at every speed, in model and simulation; first: a plain Maxwellian after a D-D2 collision."""
 import ctypes, hashlib, os, pickle, subprocess, sys, tempfile, time
 from math import sqrt
 from pathlib import Path
@@ -69,22 +70,31 @@ def simulate(mesh, gates, D, *, n_mean, particles, steps, dt, reflection=None, z
 REST = {"V": np.zeros(3)}
 def case(n2, T2, n1, T1):
     return {g: [{"n": n2, "T": T2, **REST}] for g in ("gate1", "gate2")}, {g: [{"n": n1, "T": T1, **REST}] for g in ("gate1", "gate2")}
+def uneven(D2, D):
+    """[(gate, n, T), ...] for each gas: another gas at each gate"""
+    return tuple({f"gate{i}": [{"n": n, "T": T, **REST} for k, n, T in x if k == i] for i in (1, 2) if any(k == i for k, _, _ in x)} for x in (D2, D))
 W = lambda: Reflection(table=TRIM + "D_on_W", lowest=1.0)
 # D2 in, D in, walls. Free path of 300 K D2 at 1e19: about 0.1 m
 CASES = {"none": (*case(1e19, 300., 5e18, 11600.), W, ()), "none_fixed": (*case(1e19, 300., 5e18, 11600.), lambda: Reflection(fixed=(.1, .1)), ()), "thin": (*case(3e18, 300., 1e18, 11600.), W, atoms.PAIRS), "medium": (*case(1e19, 300., 5e18, 11600.), W, atoms.PAIRS),
-         "hot": (*case(1e19, 300., 2e18, 58000.), W, atoms.PAIRS), "dense": (*case(4e19, 300., 2e19, 11600.), W, atoms.PAIRS), "cool": (*case(1e19, 300., 1e19, 1000.), W, atoms.PAIRS), "sticky": (*case(1e19, 300., 5e18, 11600.), lambda: None, atoms.PAIRS), "medium_no_d2d2": (*case(1e19, 300., 5e18, 11600.), W, ("D-D2", "D-D"))}
+         "hot": (*case(1e19, 300., 2e18, 58000.), W, atoms.PAIRS), "dense": (*case(4e19, 300., 2e19, 11600.), W, atoms.PAIRS), "cool": (*case(1e19, 300., 1e19, 1000.), W, atoms.PAIRS), "sticky": (*case(1e19, 300., 5e18, 11600.), lambda: None, atoms.PAIRS), "medium_no_d2d2": (*case(1e19, 300., 5e18, 11600.), W, ("D-D2", "D-D")),
+         # chosen by the reviewer after the model was finished
+         "mine1": (*uneven([(1, 2e19, 900.), (2, 5e18, 300.)], [(1, 8e18, 34800.), (2, 1e18, 3000.)]), lambda: Reflection(fixed=(.5, .6)), atoms.PAIRS, .1),
+         "mine2": (*uneven([(1, 3e19, 300.), (2, 3e19, 300.)], [(1, 3e18, 58000.)]), W, atoms.PAIRS, .5),
+         "mine3": (*uneven([(1, 2e18, 500.), (2, 2e19, 500.)], [(1, 3e19, 5000.), (2, 3e18, 5000.)]), lambda: Reflection(fixed=(.8, .9)), atoms.PAIRS, .2)}
+CASES["mine1_only_dd2"] = (*CASES["mine1"][:3], ("D-D2",), .1)
+atoms.CROSS_PAIR["flat"] = (np.array([.01, 1.]), 5.5e-20 / np.sqrt([.01, 1.]))                                    # the size of Phelps at 1 eV; for such a rate the exchange in Pair holds for any distribution
 
 
-def compare(name, h, which, particles, steps, seed=1, **kw):
+def compare(name, h, which, particles, steps, seed=1, cross="phelps", **kw):
     geo = box_geometry() if name == "box" else load_geometry(f"geometries/{name}.toml"); P, nodes, tri, _ = build_mesh(geo, h); mesh = dvm.Mesh(nodes, tri, P, 24); w = mesh.area
-    gates, D, wall, pairs = CASES[which]; wall = wall(); t = time.time()
-    s = atoms.solve(geo, h, gates, atoms=D, collisions="real" if pairs else "none", reflection=wall, mesh=mesh, pairs=pairs or atoms.PAIRS, rate=gas.self_rate, **kw); t1 = time.time() - t; t = time.time()
+    gates, D, wall, pairs, *z = CASES[which]; z = z[0] if z else 0.3; wall = wall(); t = time.time()
+    s = atoms.solve(geo, h, gates, atoms=D, collisions="real" if pairs else "none", reflection=wall, mesh=mesh, pairs=pairs or atoms.PAIRS, rate=gas.self_rate, zeta_pump=z, cross=cross, **kw); t1 = time.time() - t; t = time.time()
     n_mean = np.average(s["n"] + s["atoms"]["n"], weights=w); path = 1 / (np.average(s["n"], weights=w) * 25e-20)
-    kept = STORE / f"{name}_{h * 1e3:g}mm_{which}_{particles}_{steps}_{seed}_{hashlib.sha1(SRC.read_bytes()).hexdigest()[:8]}.pkl"             # the simulation does not depend on the model
+    kept = STORE / f"{name}_{h * 1e3:g}mm_{which}{'' if cross == 'phelps' else '_' + cross}_{particles}_{steps}_{seed}_{hashlib.sha1(SRC.read_bytes()).hexdigest()[:8]}.pkl"             # the simulation does not depend on the model
     if kept.exists():
         sim = pickle.loads(kept.read_bytes())
     else:
-        sim = simulate(mesh, gates, D, n_mean=n_mean, particles=particles, steps=steps, dt=0.3 * min(h, path) / 1100., reflection=wall, pairs=pairs, seed=seed)
+        sim = simulate(mesh, gates, D, n_mean=n_mean, particles=particles, steps=steps, dt=0.3 * min(h, path) / 1100., reflection=wall, pairs=pairs, seed=seed, zeta_pump=z, cross=cross)
         STORE.mkdir(parents=True, exist_ok=True); kept.write_bytes(pickle.dumps(sim))
     e = ["pumped", *sim["exits"][1:]]
     print(f"{name} {h * 1e3:g} mm, {which}: D2 {n_mean:.3g} /m3, {sim['particles'].round(-3)} particles, balance {sim['balance']:.4f}, model {t1:.1f} s in {s['rounds']} rounds, simulation {time.time() - t:.0f} s")
@@ -101,4 +111,7 @@ def compare(name, h, which, particles, steps, seed=1, **kw):
 
 if __name__ == "__main__":
     v = sys.argv[1:]
-    compare(v[0], float(v[1]), v[2], int(float(v[3])), int(v[4]), *(int(x) for x in v[5:6]))
+    if "first" in v:
+        meet = atoms.Pair.__call__
+        atoms.Pair.__call__ = lambda s, a, b: [(*x[:3], None, None) for x in meet(s, a, b)]
+    compare(v[0], float(v[1]), v[2], int(float(v[3])), int(v[4]), *(int(x) for x in v[5:6] if x.isdigit()), cross="flat" if "flat" in v else "phelps")

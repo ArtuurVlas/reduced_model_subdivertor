@@ -4,7 +4,7 @@ import sys, time
 import numpy as np
 which, grids = sys.argv[1], "grids" in sys.argv; sys.argv = sys.argv[:1]; sys.path[:0] = [".", "docs/research/reference_checks"]
 from atoms_dsmc import CASES, atoms, dvm, build_mesh, load_geometry
-geo = load_geometry("geometries/jt60sa_subdivertor.toml"); gates, D, wall, _ = CASES[which]; wall = wall(); first = None
+geo = load_geometry("geometries/jt60sa_subdivertor.toml"); gates, D, wall, *_ = CASES[which]; wall = wall(); first = None
 
 
 def run(name, h=.02, dirs=24, **kw):
@@ -19,5 +19,5 @@ run("real")
 if grids:
     run("cells 14 mm", h=.014); run("cells 28 mm", h=.028); run("48 directions", dirs=48); run("8 angles to the plane", P=8); run("tol 1e-6", tol=1e-6)
 else:
-    run("real, D-D2 cross section of the IAEA volume", cross="iaea"); run("EIRENE's rates", collisions="eirene"); run("EIRENE, D2 on D as often as D on D2", collisions="eirene", symmetric=True)
+    run("real, D-D2 cross section of the IAEA volume", cross="iaea"); run("EIRENE's rates", collisions="eirene"); run("EIRENE, isotope factor 1 both ways", collisions="eirene", symmetric=True); run("EIRENE, isotope factor 1/2 both ways", collisions="eirene", symmetric=0.5)
     run("real, without D-D", pairs=("D2-D2", "D-D2")); run("real, without D-D2", pairs=("D2-D2", "D-D")); run("no collisions", collisions="none")

@@ -1,5 +1,6 @@
 """A uniform mixture of D and D2 at different temperatures and speeds comes to rest: exchange of momentum and energy of collisions/atoms.py (Pair and after) against a particle simulation
-with the same cross sections (pairs drawn at random, even scattering). The first change is exact in theory: both start as Maxwellians. Later the simulated gases are no longer Maxwellians.
+with the same cross sections (pairs drawn at random, even scattering). The first change is exact in theory when neither gas drifts: both start as Maxwellians. With a drift
+of 3 km/s the model exchanges 1.8 % too much momentum (6 % for hard spheres; found by the reviewer). Later the simulated gases are no longer Maxwellians.
 Run from the root: python3 docs/research/reference_checks/atoms_relax.py"""
 import sys
 import numpy as np

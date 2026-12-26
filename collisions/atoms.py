@@ -474,7 +474,8 @@ class Rates:
     def __init__(self, collisions, symmetric=False, cross="phelps"):
         if collisions == "eirene":
             self.own, self.prandtl = eirene_rate(-21.322, 0.5), 1.0
-            one, other = eirene_rate(-20.669, 1.0), eirene_rate(-20.669, 1.0 if symmetric else 0.25)       # not the same in EIRENE: masses on the reaction cards
+            # isotope factors 1 and 1/4: not the same, because of the masses on the reaction cards that SOLPS writes by default
+            one, other = (eirene_rate(-20.669, float(x)) for x in ((symmetric,) * 2 if symmetric else (1.0, 0.25)))
 
             def meet(a, m):
                 T = (M_D2 * a[2] + M_D * m[2]) / (M_D + M_D2)
@@ -492,7 +493,7 @@ PAIRS = ("D2-D2", "D-D2", "D-D")
 def solve(geometry, mesh_size, gates, *, atoms=None, collisions="eirene", reflection=None, symmetric=False, cross="phelps", pairs=PAIRS, zeta_pump=0.3, zeta_pump_atoms=None, absorbance=None,
           T_wall=300.0, T_reflect=None, released=None, D=24, P=4, mesh=None, rate=None, tol=1e-5, outer=40, start=None):
     """gates: D2 as in dvm.solve. atoms: the same for D, gate -> {"n", "T", "V"} or a list; without atoms this is model.solve. reflection: Reflection; None: every D sticks.
-    collisions: "eirene" (its rates; symmetric=True: D2 on D as often as D on D2, which keeps momentum and energy), "real" or "none", as in model.py; here the D2 is one gas, without
+    collisions: "eirene" (its rates with the default reaction cards; symmetric=x: isotope factor x both ways, True: 1, which keeps momentum and energy; 0.5: cards with swapped masses), "real" or "none", as in model.py; here the D2 is one gas, without
     temperature groups. rate: T -> another BGK rate for D2 with D2. pairs: which collisions take place. zeta_pump_atoms: chance that the pump catches a D (default: as D2). tol: change of what leaves, of densities and of temperatures.
     Result: "fractions" of the D nuclei that come in, by exit; "D", "D2": the same as D and as D2; "atoms": fields of D and what it does at every panel; "molecules": dvm.solve;
     "exchange": momentum [N/m, two directions] and energy [W/m] that the D lose to the D2 and that the D2 receive; "balance": nuclei out / nuclei in."""
