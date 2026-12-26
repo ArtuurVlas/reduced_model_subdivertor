@@ -99,11 +99,12 @@ A is explained within its errors. In B the hand-over gives about 60 % of the shi
 |---|---|---|---|
 | straight slice, no plate (series B) | 0.0506 +- 0.0002 | 0.5032 +- 0.0007 | 0.4462 +- 0.0008 |
 | straight slice with plate 74 (2 repeats) | 0.0505 +- 0.0003 | 0.5016 +- 0.0007 | 0.4476 +- 0.0009 |
-| torus with plate 74 | 0.0487 +- 0.0001 | 0.5302 +- 0.0018 | 0.4209 +- 0.0020 |
+| torus, no plate (1 run) | 0.0493 +- 0.0002 | 0.5348 +- 0.0014 | 0.4162 +- 0.0012 |
+| torus with plate 74 (1 run) | 0.0487 +- 0.0001 | 0.5302 +- 0.0018 | 0.4209 +- 0.0020 |
 | copy of the real run10 | 0.0480 +- 0.0005 | 0.5374 +- 0.0023 | 0.4152 +- 0.0025 |
 
-- **Plate 74 changes the shares by 0.3 % at most** (it matters for the balance, because D becomes D2 there).
-- **The torus shape matters as much as the hand-over:** pumped -4 %, gate 1 +6 %, gate 2 -6 % against a straight slice. Our solver is straight, so it misses this. With it the test setup comes within 2.5 standard errors
+- **Plate 74 changes the shares little:** 0.3 % at most in the slice, about 1 % in the torus (1-3 standard errors, one run each). It matters for the balance, because D becomes D2 there.
+- **The torus shape matters as much as the hand-over:** pumped -3 to -4 %, gate 1 +6 %, gate 2 -6 to -7 % against a straight slice. Our solver is straight, so it misses this. With it the test setup comes within 2.5 standard errors
   of the copy of run10.
 
 **Like run10:** plasma, puff, walls at 812 K with 10 % reflection, pump with 5 %, density and temperature of the gas, share of D2 through the gates.
@@ -111,3 +112,27 @@ A is explained within its errors. In B the hand-over gives about 60 % of the shi
 
 **Trap:** REPEAT (ERMIN 0.3 % higher) does nothing for the plasma of run10, because its fixed 10 % reflection does not use ERMIN: two runs without collisions were the same to 4 digits. With collisions the runs
 drift apart after the first iteration (scatter between runs = scatter between iterations), so those repeats count.
+The run without D2-D2 collisions was made longer (15 iterations), but without collisions nearly all iterations use the same random numbers: still two independent values, 0.0436 and 0.0446 pumped.
+
+**Open:** the 2 % in B that the hand-over does not explain; the hand-over itself (dvm.incoming would need the place and direction of the D2 that comes down; not built); the torus shape in our solver.
+
+## 3. run10 with the masses on the two D-D2 cards swapped (EIRENE only)
+SOLPS writes "R-H-H2 EL 2 1" and "R-H2-H EL 1 2". EIRENE then takes the rate at T for D on D2 and at T/4 for D2 on D **[S]**, so D hits D2 up to 4^0.25 = 1.41 times as often as D2 hits D. With the masses swapped both are at T/2.
+Copies of real10_all in scratch coupling_test/cards, only these masses changed (run10_cards.py; what counts is MASSP in eirene_physics_model.input.json, the card texts are only copied). Same particles and iterations.
+**Rates, read from fort.13 [M]:** as written, median ratio 1.4142; swapped, 1.0000 in every cell.
+
+Six runs of each, first 4 of 13 iterations left out, +- from the scatter between the runs **[M]**; energy **[E]**: from EIRENE's rates and means per cell, not from an energy tally:
+| | as written | swapped | change |
+|---|---|---|---|
+| D2 hits on the pump [1e21/s] | 90.4 +- 0.5 | 94.1 +- 0.7 | +4.2 +- 1.0 % |
+| D2 pumped [1e21/s] | 4.52 +- 0.03 | 4.71 +- 0.04 | +4.2 +- 1.0 % |
+| pumped share | 0.0537 +- 0.0003 | 0.0554 +- 0.0004 | +3.3 +- 1.0 % |
+| up gate 1 / gate 2 | 0.522 / 0.424 | 0.522 / 0.423 | 0.0 +- 0.4 / -0.4 +- 0.6 % |
+| D2 density below the gates [1e19 /m3] | 3.54 +- 0.02 | 3.61 +- 0.02 | +1.9 +- 0.9 % |
+| whole run: D loses / D2 gets [kW] | 125.6 / 89.2 (29 % gone) | 106.0 / 106.0 | -16 / +19 % (+- 0.2) |
+| below the gates: D loses / D2 gets [kW] | 8.04 / 5.69 (29 % gone) | 6.96 / 6.96 | -13 / +22 % (+- 1.2) |
+
+- **The cards matter by 4 % for the pumping of run10**, and the energy that disappears is gone with the swapped ones. One iteration scatters by about 3 % in the pumped share, so one short run does not show it.
+- **Random numbers:** the plasma strata have fixed seeds that the input cannot change. The runs do run apart, but part of the noise may be common to all; that would make the +- of each column too small, less so that of the change.
+  One more swapped run with all seeds of real10_all as they were gives a pumped share of 0.0563 +- 0.0004.
+- **Not tested:** what it does to the plasma (frozen here), other runs, and whether T/2 is the right temperature for the rate. It only makes the two rates equal.
