@@ -64,7 +64,7 @@ if __name__ == "__main__":
                 for D in (6, 12, 24, 48):
                     run(what, 4, Kn, "ES-BGK", D=D, S=16, walls=("bottom", "right", "left"))
         if what == "shapes":
-            for geo, h, L in (("step", 0.1, 0.4), ("jt60sa_sub_div", 0.06, 0.6)):
+            for geo, h, L in (("step", 0.1, 0.4), ("jt60sa_subdivertor", 0.06, 0.6)):
                 for Kn in (1, 0.1):
                     for level in range(4):
                         run(what, level, Kn, "ES-BGK", geo=geo, h=h, L=L, D=16, S=16)

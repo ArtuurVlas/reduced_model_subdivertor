@@ -278,3 +278,97 @@ class BKW:
             g, h = self.value(n, U, V, T, K + 1e-30j, ex, ey, c, ref)
             return speed * g.imag / 1e-30, speed * h.imag / 1e-30
         return collide
+
+
+# Temperature groups (collisions/groups.py): one chosen distribution per group.
+
+def group_terms(chosen, limits, prandtl=2 / 3, es=True):
+    """The collision terms of groups.py itself at points instead of averages per triangle: list of functions, one per group, to use as collisions in imposed(...).
+    The numbers that go from group to group come from groups.exchange, so this tests how they are used and transported, not exchange itself."""
+    from collisions import groups
+
+    def of(k):
+        def at(x, y, n0, T0, rate):
+            v0 = np.sqrt(2 * K_B * T0 / M_D2)
+            N, U, T, second, Q = (np.stack(z) for z in zip(*(f.moments(x, y) for f in chosen)))
+            dev = second / N[..., None] - T[..., None] / 2 * np.array([1.0, 0, 1])
+            loss, num, mom, sec, third = (z[k] for z in groups.exchange(N * n0, U * v0, T * T0, limits, dev * v0**2, Q / N[..., None] * v0**3))
+            u = mom / num[:, None]
+            cov = sec[:, :3] / num[:, None] - np.stack([u[:, 0]**2, u[:, 0] * u[:, 1], u[:, 1]**2], 1)
+            zz = sec[:, 3] / num
+            t = 2 / 3 * (cov[:, 0] + cov[:, 2] + zz)                                        # k T / m x 2
+            heat = third / num[:, None] - u * ((u**2).sum(1) + 1.5 * t)[:, None] - 2 * groups.times(cov, u)
+            made, lost = (num / (n0 * v0))[:, None], (loss / v0)[:, None]
+            u, cov, zz, t, heat = u / v0, 2 * cov / v0**2, 2 * zz / v0**2, t / v0**2, heat / v0**3
+            det = cov[:, 0] * cov[:, 2] - cov[:, 1]**2
+            own = relaxation(chosen[0], prandtl, es)(x, y, n0, T0, rate) if k == 0 else None
+
+            def collide(ex, ey, c, ref):
+                X, Y, T1 = c * ex - u[:, :1], c * ey - u[:, 1:], t[:, None]
+                G = made / np.sqrt(det)[:, None] * np.exp(ref * c**2 - (cov[:, 2:] * X**2 - 2 * cov[:, 1:2] * X * Y + cov[:, :1] * Y**2) / det[:, None])
+                C2 = (X**2 + Y**2) / T1
+                S = made * 0.8 / T1**3 * (X * heat[:, :1] + Y * heat[:, 1:]) * np.exp(ref * c**2 - C2)
+                g, h = chosen[k].f(x, y, ex, ey, c, ref)
+                out = G + S * (C2 - 2) - lost * g, zz[:, None] / 2 * G + S * T1 / 2 * (C2 - 1) - lost * h
+                return tuple(a + b for a, b in zip(out, own(ex, ey, c, ref))) if own else out
+            return collide
+        return at
+    return [of(k) for k in range(len(chosen))]
+
+
+def group_boltzmann(chosen, limits):
+    """The same from the Boltzmann equation, Maxwell molecules: chosen: per group a Fixed with one part. Products of two groups go where groups.exchange sends them (by s), but with
+    their exact distribution; products of a group with itself stay in it. The sum over the groups is the exact collision term."""
+    parts = [f.same[0] for f in chosen]
+    T = np.array([p[2] for p in parts])
+    low, top = np.concatenate([[-np.inf], T[0] * limits]), np.concatenate([T[0] * limits, [np.inf]])
+
+    def ranges(i, j, k):
+        """products of i and j < i that reach group k: range of s, the share of the motion of i that is kept; the rule of groups.exchange"""
+        from collisions import groups
+        middle, gap = (T[i] + T[j]) / 2, T[j] - T[i]                                          # there: i the lower number
+        q = groups.width(limits)[np.searchsorted(limits, middle / T[0])]
+        wide = (1 if gap > 0 else -1) * max(abs(gap), (q**0.5 - q**-0.5) * middle)
+        return sorted(float(np.clip((e - middle) / wide + 0.5, 0, 1)) for e in (low[k], top[k]))
+
+    def of(k):
+        def at(x, y, n0, T0, rate):
+            dens, K = [np.broadcast_to(f.densities(x, y)[0], x.shape)[:, None] for f in chosen], 2 * rate * n0 / np.sqrt(2 * K_B * T0 / M_D2)
+
+            def collide(ex, ey, c, ref):
+                out = [-sum(dens) * F for F in chosen[k].f(x, y, ex, ey, c, ref)]
+                for i in range(len(parts)):
+                    for j in range(i + 1):
+                        a, b = ((0.0, 1.0) if i == k else (0.0, 0.0)) if i == j else ranges(j, i, k)
+                        if b > a:                                                               # first Maxwellian: the one that keeps s
+                            G = gain(parts[j], parts[i], c * ex, c * ey, a, b) * np.exp(ref * c**2)
+                            out = [F + (1 if i == j else 2) * dens[i] * dens[j] * Gk for F, Gk in zip(out, G)]
+                return K * out[0], K * out[1]
+            return collide
+        return at
+    return [of(k) for k in range(len(chosen))]
+
+
+def solve_groups(chosen, terms, mesh, limits, n0, T0=300.0, **kw):
+    """groups.solve for one chosen distribution per group"""
+    from collisions import groups
+    gas = [{"n": n0, "T": T0}] + [{"n": 1e-9 * n0, "T": 1.01 * T0 * low} for low in limits]          # only sets the units and the number of groups
+    return groups.solve(None, None, {"scale": gas}, mesh=mesh, D=mesh.ND // 2, limits=np.asarray(limits, float), T_wall=T0, imposed=lambda k: imposed(chosen[k], terms[k]), **kw)
+
+
+class Sum:
+    """Several chosen distributions together, for errors(...)"""
+
+    def __init__(self, chosen):
+        self.chosen = chosen
+
+    def moments(self, x, y):
+        N, U, T, second, Q = (np.stack(z) for z in zip(*(f.moments(x, y) for f in self.chosen)))
+        n = N.sum(0)
+        u = (N[..., None] * U).sum(0) / n[..., None]
+        D = U - u
+        t = (N * (T + 2 / 3 * (D**2).sum(-1))).sum(0) / n
+        stress = (second + N[..., None] * np.stack([D[..., 0]**2, D[..., 0] * D[..., 1], D[..., 1]**2], -1)).sum(0)
+        Dsec = 2 * np.stack([second[..., 0] * D[..., 0] + second[..., 1] * D[..., 1], second[..., 1] * D[..., 0] + second[..., 2] * D[..., 1]], -1)
+        heat = (Q + D * (N * ((D**2).sum(-1) + 1.5 * T))[..., None] + Dsec).sum(0)
+        return n, u, t, stress, heat
