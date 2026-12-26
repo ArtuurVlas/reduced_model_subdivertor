@@ -6,6 +6,8 @@ Units as in the solver: velocity / v0, density / n0, temperature / T0; g and h a
 As Pautz warns, the source is integrated with the hat functions of the elements, not just evaluated at the corners. Directions and speeds are points in the solver, not
 averages over an interval, so there the source is evaluated at the same points.
 """
+from functools import lru_cache
+
 import numpy as np
 
 from collisions import dvm
@@ -178,3 +180,101 @@ def solve(chosen, mesh, Kn, L, *, prandtl=1.0, es=False, walls=(), collisions=No
     collisions = collisions or relaxation(chosen, prandtl, es)
     return dvm.solve(None, None, {"scale": {"n": n0, "T": T0}}, mesh=mesh, D=mesh.ND // 2, rate=rate, prandtl=prandtl, es=es, S=S, T_max=T_max * T0, T_wall=T0,
                      imposed=imposed(chosen, collisions, walls), **kw)
+
+
+# Second part: the collision integral of the Boltzmann equation instead of our models, for Maxwell molecules that scatter evenly in all directions.
+# Q(f,f) = K (G - n f), K = 2 x the BGK rate: then stress decays at the rate of BGK, Shakhov and ES-BGK (same viscosity), and heat flux at 2/3 of it.
+
+@lru_cache(64)
+def _transform(one, two, V, above, below):
+    """Fourier transform of what gain returns, on directions alpha and lengths rho of k in the plane, times the quadrature weight; V: largest speed asked for."""
+    (Ux, Uy, Ti), (Wx, Wy, Tj) = one, two
+    low, V = min(Ti, Tj), V + np.hypot(max(abs(Ux), abs(Wx)), max(abs(Uy), abs(Wy)))
+    top = np.sqrt(4 * 38 / low)
+    x, w = np.polynomial.legendre.leggauss(int(24 + 0.75 * top * V))
+    rho, weight = top * (x + 1) / 2, top * w / 2
+    A = 2 * int(12 + 0.6 * top * V)
+    alpha = 2 * np.pi * np.arange(A) / A
+    slip = np.hypot(Ux - Wx, Uy - Wy)
+    x, w = np.polynomial.legendre.leggauss(int(24 + 0.5 * top * slip + 6 * abs(Ti - Tj) / low))
+    s, share = above + (below - above) * (x + 1) / 2, (below - above) * w / 2
+    B = 2 * int(12 + 0.5 * top * slip)                                                      # directions w around k
+    beta = 2 * np.pi * np.arange(B) / B
+    mu, side = (2 * s - 1)[:, None], (2 * np.sqrt(s * (1 - s)))[:, None]
+    wz = side * np.sin(beta)
+    back = np.empty((2, A, len(rho)), complex)
+    for i, a in enumerate(alpha):
+        kx, ky = np.cos(a), np.sin(a)
+        wD = (mu * kx - side * np.cos(beta) * ky) * (Ux - Wx) + (mu * ky + side * np.cos(beta) * kx) * (Uy - Wy)       # w . (U1 - U2)
+        for r, k in enumerate(rho):
+            E = np.exp(-0.5j * k * wD - k**2 / 8 * (Ti + Tj + mu * (Ti - Tj))) * share[:, None] / B
+            back[0, i, r] = E.sum()
+            # minus the second derivative with respect to k_z at k_z = 0
+            back[1, i, r] = -(E * ((k * wz * (Ti - Tj) / 8)**2 - 0.5j * wD / k - (Ti + Tj) / 4 - mu * (Ti - Tj) / 8)).sum()
+        back[:, i] *= np.exp(-0.5j * rho * (kx * (Ux + Wx) + ky * (Uy + Wy))) * weight * rho * 2 * np.pi / A
+    return alpha, rho, back
+
+
+def gain(one, two, vx, vy, above=0.0, below=1.0):
+    """What collisions between molecules of two Maxwellians (density 1; flow x, y and temperature) make: G integrated over v_z with weight 1 and v_z^2, times pi, at velocities
+    vx, vy. From the Fourier form (Bobylev): F[G](k) = mean over directions w of F1(k+) F2(k-), k+- = (k +- |k| w) / 2, here of two Gaussians; back by quadrature.
+    above, below: only the products with this range of s = (1 + cosine between k and w) / 2 (all: 0 to 1): the same share as in collisions/groups.py."""
+    alpha, rho, back = _transform(tuple(one), tuple(two), float(np.ceil(np.hypot(vx, vy).max())), above, below)
+    out = np.zeros((2,) + np.shape(vx))
+    for i, a in enumerate(alpha):
+        phase = np.exp(1j * np.multiply.outer(np.cos(a) * vx + np.sin(a) * vy, rho))
+        out += np.moveaxis((phase[..., None, :] * back[:, i]).sum(-1).real, -1, 0)
+    return out / (4 * np.pi)                                                                # pi / (2 pi)^2
+
+
+class Fixed(Mixture):
+    """Mixture in which only the densities vary: densities, function of (x, y) that gives one per part; parts: (flow x, flow y, temperature) of each. Its collision integral is known."""
+
+    def __init__(self, densities, *parts):
+        self.densities, self.same = densities, parts
+        self.parts = [lambda x, y, i=i, p=p: (densities(x, y)[i], *p) for i, p in enumerate(parts)]
+
+    def boltzmann(self, x, y, n0, T0, rate):
+        """Exact collision term, to use as collisions in solve; same form as relaxation(...)."""
+        dens, K = [np.broadcast_to(d, x.shape)[:, None] for d in self.densities(x, y)], 2 * rate * n0 / np.sqrt(2 * K_B * T0 / M_D2)
+
+        def collide(ex, ey, c, ref):
+            out = [-sum(dens) * F for F in self.f(x, y, ex, ey, c, ref)]
+            for i, p in enumerate(self.same):
+                for j, r in enumerate(self.same[:i + 1]):
+                    G = gain(p, r, c * ex, c * ey) * np.exp(ref * c**2)
+                    out = [F + (1 if i == j else 2) * dens[i] * dens[j] * Gk for F, Gk in zip(out, G)]
+            return K * out[0], K * out[1]
+        return collide
+
+
+class BKW:
+    """The exact solution of Bobylev and of Krook & Wu, with density, flow, temperature and K that vary in space; form of Gamba, Haack, Hauck & Hu (arXiv 1610.00397), eq. 4.4.
+    fields: function of (x, y) that gives n, flow x, flow y, T, K; 3/5 <= K <= 1 (1: Maxwellian). The same in all directions: no stress and no heat flux, only the speeds are off."""
+
+    def __init__(self, fields):
+        self.fields = fields
+
+    @staticmethod
+    def value(n, U, V, T, K, ex, ey, c, ref):
+        C2, t = (c * ex - U)**2 + (c * ey - V)**2, T * K
+        a, b = (5 * K - 3) / (2 * K), (1 - K) / (K**2 * T)
+        M = n / t * np.exp(ref * c**2 - C2 / t)
+        return M * (a + b * (C2 + t / 2)), M * t / 2 * (a + b * (C2 + 1.5 * t))
+
+    def f(self, x, y, ex, ey, c, ref):
+        return self.value(*(np.asarray(v)[..., None] for v in np.broadcast_arrays(*self.fields(x, y))), ex, ey, c, ref)
+
+    def moments(self, x, y):
+        n, U, V, T, K = np.broadcast_arrays(*self.fields(x, y))
+        return n, np.stack([U, V], -1), T, np.stack([n * T / 2, 0 * n, n * T / 2], -1), np.zeros(n.shape + (2,))
+
+    def boltzmann(self, x, y, n0, T0, rate):
+        """Exact collision term, as Fixed.boltzmann: eq. 4.5 there, dK/dt = (1 - K) / 6 per collision."""
+        n, U, V, T, K = (np.asarray(v)[:, None] for v in np.broadcast_arrays(*self.fields(x, y)))
+        speed = 2 * rate * n0 / np.sqrt(2 * K_B * T0 / M_D2) * n * (1 - K) / 6
+
+        def collide(ex, ey, c, ref):
+            g, h = self.value(n, U, V, T, K + 1e-30j, ex, ey, c, ref)
+            return speed * g.imag / 1e-30, speed * h.imag / 1e-30
+        return collide
