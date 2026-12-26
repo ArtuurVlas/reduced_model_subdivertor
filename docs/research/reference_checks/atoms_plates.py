@@ -41,13 +41,13 @@ def strip(ny, D):
 
 
 def plates(delta, share=0.5, dU=0.0, dT=0.0, *, masses=None, cross=None, ny=16, D=24, P=4, tol=1e-7, most=20000, first=False):
-    """dU in units of v0 of the mixture, dT of T0. masses, cross (own 1, own 2, pair) [m^2]: other molecules than Ne and Ar, delta then with the viscosity of gas 1. first: as many collisions as momentum exchanges, as EIRENE does."""
+    """dU in units of v0 of the mixture, dT of T0. masses, cross (own 1, own 2, pair) [m^2]: other molecules than Ne and Ar, delta then with the viscosity of gas 1. first: Maxwellians instead of distributions that keep stress and heat, and BGK inside the gases, as EIRENE does."""
     m1, m2 = masses or (M1, M2); q1, q2, q12 = cross or (np.pi * S1**2, np.pi * S2**2, np.pi * (S1 + S2)**2 / 4)
     m = share * m1 + (1 - share) * m2; v0 = np.sqrt(2 * K_B * T0 / m)
     mu = mixture_viscosity(share, 1 - share) if masses is None else K_B * T0 / atoms.own_rate(lambda g: g * q1, m1)(T0)
     n0 = delta * mu * v0 / (H * K_B * T0)             # hard spheres: mu does not depend on the density
     mesh, sides, low, top = strip(ny, D); hard = lambda q: (lambda g: g * q)
-    own = [atoms.own_rate(hard(q1), m1), atoms.own_rate(hard(q2), m2)]; meet = atoms.Pair(m1, m2, *own, hard(q12))
+    own = [atoms.own_rate(hard(q1), m1), atoms.own_rate(hard(q2), m2)]; meet = atoms.Pair(m1, m2, hard(q12))
     gas = [atoms.Gas(mesh, {}, mass=k, zeta=np.zeros(mesh.B), T_low=T0 * (1 - dT / 2), T_top=T0 * (1 + dT / 2) * 1.1, P=P) for k in (m1, m2)]
     want = np.array([share, 1 - share]) * n0; at = []
     for g, k in zip(gas, (m1, m2)):                       # half Maxwellians of the plates, carrying one unit of flux with these directions and speeds
@@ -59,16 +59,14 @@ def plates(delta, share=0.5, dU=0.0, dT=0.0, *, masses=None, cross=None, ny=16, 
         at.append(walls)
     mom = []; gin = []
     for g, k in zip(gas, want / n0):
-        y = np.zeros((mesh.K, 3, 9)); y[..., 0], y[..., 3] = k, 1.5 * k * T0 / g.T0; mom.append(y); gin.append(np.tile(k * (np.pi * T0 / g.T0)**-1.5 * np.exp(-g.v2 * g.T0 / T0), (mesh.B, mesh.ND, 1)))
+        y = np.zeros((mesh.K, 3, 9)); y[..., 0], y[..., 3] = k, 1.5 * k * T0 / g.T0; y[..., 4] = y[..., 6] = k * T0 / g.T0 / 2; mom.append(y); gin.append(np.tile(k * (np.pi * T0 / g.T0)**-1.5 * np.exp(-g.v2 * g.T0 / T0), (mesh.B, mesh.ND, 1)))
     old = None
     for it in range(most):
         F = [g.fields(y) for g, y in zip(gas, mom)]
-        rates = meet(F[0][0], F[0][2], F[1][0], F[1][2], ((F[0][1] - F[1][1])**2).sum(1))
-        if first: rates = meet.momentum(K_B * (F[0][2] / m1 + F[1][2] / m2), ((F[0][1] - F[1][1])**2).sum(1)); rates = (rates * F[1][0], m2 / (m1 + m2), rates * F[0][0], m1 / (m1 + m2))
+        after = meet(*F)
         for a, g in enumerate(gas):
-            (n, u, T), (nb, ub, Tb) = F[a], F[1 - a]; M, Mb = (m1, m2) if a == 0 else (m2, m1)
-            other = lambda *_: (rates[2 * a], *atoms.after(M, u, T, Mb, ub, Tb, rates[2 * a + 1]))
-            g.gate = gin[a]; y, out = g.sweep(np.zeros((mesh.B, g.S)), *g.collisions(mom[a][..., :4], own[a], other))
+            other = lambda *_: after[a][:3] + ((None, None) if first else after[a][3:])
+            g.gate = gin[a]; y, out = g.sweep(np.zeros((mesh.B, g.S)), *g.collisions(mom[a], own[a], other, 1.0 if first else 2 / 3))
             flux = np.einsum("bd,bdj->b", g.leaving, out * g.q * g.c); G = np.empty_like(out)
             for w, f, unit in at[a].values(): G[w] = (flux[w] / unit)[:, None, None] * f
             G[sides[:, 0]], G[sides[:, 1]] = out[sides[:, 1]], out[sides[:, 0]]

@@ -1,6 +1,6 @@
 """D and D2 below the gates: collisions/atoms.py against a particle simulation of the Boltzmann equation with the same cross sections and walls (atoms_dsmc.c).
 Run from the root: python3 docs/research/reference_checks/atoms_dsmc.py <geometry> <mesh size [m]> <case> <particles> <steps> [seed], case: a name from CASES."""
-import ctypes, hashlib, os, subprocess, sys, tempfile, time
+import ctypes, hashlib, os, pickle, subprocess, sys, tempfile, time
 from math import sqrt
 from pathlib import Path
 import numpy as np
@@ -12,6 +12,7 @@ from radiosity.gatesource import complete_absorbance, inflow_per_length
 from radiosity.geometry import box_geometry, load_geometry
 from radiosity.mesh import build_mesh
 from radiosity.solver import panel_zeta
+STORE = Path("/scratch/leuven/380/vsc38070/claude_keep/atoms/dsmc")
 SRC = Path(__file__).with_name("atoms_dsmc.c")
 TRIM = "/data/leuven/380/vsc38070/solps-iter/modules/Eirene/Database/Surfacedata/TRIM/"
 q = lambda x: x.ctypes.data_as(ctypes.c_void_p)
@@ -79,7 +80,12 @@ def compare(name, h, which, particles, steps, seed=1, **kw):
     gates, D, wall, pairs = CASES[which]; wall = wall(); t = time.time()
     s = atoms.solve(geo, h, gates, atoms=D, collisions="real" if pairs else "none", reflection=wall, mesh=mesh, pairs=pairs or atoms.PAIRS, rate=gas.self_rate, **kw); t1 = time.time() - t; t = time.time()
     n_mean = np.average(s["n"] + s["atoms"]["n"], weights=w); path = 1 / (np.average(s["n"], weights=w) * 25e-20)
-    sim = simulate(mesh, gates, D, n_mean=n_mean, particles=particles, steps=steps, dt=0.3 * min(h, path) / 1100., reflection=wall, pairs=pairs, seed=seed)
+    kept = STORE / f"{name}_{h * 1e3:g}mm_{which}_{particles}_{steps}_{seed}_{hashlib.sha1(SRC.read_bytes()).hexdigest()[:8]}.pkl"             # the simulation does not depend on the model
+    if kept.exists():
+        sim = pickle.loads(kept.read_bytes())
+    else:
+        sim = simulate(mesh, gates, D, n_mean=n_mean, particles=particles, steps=steps, dt=0.3 * min(h, path) / 1100., reflection=wall, pairs=pairs, seed=seed)
+        STORE.mkdir(parents=True, exist_ok=True); kept.write_bytes(pickle.dumps(sim))
     e = ["pumped", *sim["exits"][1:]]
     print(f"{name} {h * 1e3:g} mm, {which}: D2 {n_mean:.3g} /m3, {sim['particles'].round(-3)} particles, balance {sim['balance']:.4f}, model {t1:.1f} s in {s['rounds']} rounds, simulation {time.time() - t:.0f} s")
     for k, z in ((None, "all"), (0, "D"), (1, "D2")):

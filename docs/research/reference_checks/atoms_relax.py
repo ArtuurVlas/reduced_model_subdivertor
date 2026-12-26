@@ -13,12 +13,10 @@ RATE = [atoms.speed_rate(CROSS_OWN, M_D / 2), atoms.speed_rate(CROSS_PAIR["phelp
 
 def model(n, T, U, times):
     """Temperatures (2, times) and speeds along x of D and D2, from the pair collisions alone."""
-    R = atoms.Rates("real", molecules=gas.self_rate); m = np.array([M_D, M_D2]); T, u, out, t, dt = np.array(T, float), np.array([[U, 0.0], [0.0, 0.0]]), [], 0.0, times[-1] / 4000
+    R = atoms.Rates("real"); n = np.array(n); m = np.array([M_D, M_D2]); T, u, out, t, dt = np.array(T, float), np.array([[U, 0.0], [0.0, 0.0]]), [], 0.0, times[-1] / 4000
     def change(T, u):
-        r1, a1, r2, a2 = (np.atleast_1d(x) for x in R.meet(*(np.full(1, x) for x in (n[0], T[0], n[1], T[1])), np.full(1, ((u[0] - u[1])**2).sum())))
-        du, dT = [], []
-        for k, r, a in ((0, r1, a1), (1, r2, a2)):
-            w, t = atoms.after(m[k], u[k:k + 1], T[k:k + 1], m[1 - k], u[1 - k:2 - k], T[1 - k:2 - k], a)
+        z = np.zeros((1, 3)); du, dT = [], []
+        for k, (r, w, t, *_) in enumerate(R.meet(*((n[k:k + 1], u[k:k + 1], T[k:k + 1], z, z[:, :2]) for k in (0, 1)))):
             du.append(r[0] * (w[0] - u[k])); dT.append(r[0] * (t[0] - T[k] + m[k] / (3 * K_B) * ((w[0] - u[k])**2).sum()))
         return np.array(dT), np.array(du)
     for x in times:
@@ -48,7 +46,7 @@ def particles(n, T, U, times, N=400_000, seed=1, own=True):
 
 if __name__ == "__main__":
     for name, n, T, U in (("D 1 eV, D2 300 K", (1e19, 1e19), (11600., 300.), 0.0), ("D 5 eV, few, D2 300 K", (2e18, 1e19), (58000., 300.), 0.0), ("D 600 K, D2 300 K, D flows 3 km/s", (1e19, 1e19), (600., 300.), 3000.0)):
-        R = atoms.Rates("real", molecules=gas.self_rate); x = R.meet.momentum(K_B * (T[0] / M_D + T[1] / M_D2), U**2); tau = 1 / (x * sum(n)); times = tau * np.array([0.1, 0.3, 1, 3])
+        R = atoms.Rates("real"); x = R.meet.momentum(K_B * (T[0] / M_D + T[1] / M_D2), U**2); tau = 1 / (x * sum(n)); times = tau * np.array([0.1, 0.3, 1, 3])
         a, b = model(n, T, U, times), particles(n, T, U, times)
         print(name + ": time in free flights | T of D, T of D2 [K], model / particles" + (" | speed of D" if U else ""))
         for i, t in enumerate(times / tau): print(f"   {t:.1f}  D {a[0][0, i]:8.0f} / {b[0][0, i]:8.0f}   D2 {a[0][1, i]:7.0f} / {b[0][1, i]:7.0f}" + (f"   {a[1][0, i]:6.0f} / {b[1][0, i]:6.0f}" if U else ""), flush=True)

@@ -5,8 +5,9 @@
 #include <string.h>
 
 /* J velocities per direction: c (J) speed in the plane, v2 (J) square of the whole speed, q (J) weight in int d3v (both signs of v_z, one direction).
-   sig (K): collisions per length at unit speed; src (K,3,5): density, velocity, temperature of the gas's own Maxwellian per corner, and its share of sig;
-   other (K,4): velocity, temperature, share of the Maxwellian of the pair with the other gas (density as src). sig NULL: no collisions.
+   sig (K): collisions per length at unit speed. Where they end, two Gaussians: src (K,3,8), per corner, density, then of the gas's own collisions velocity (2), temperature tensor
+   (xx, xy, yy, zz) and share of sig; other (K,9), per triangle, the last seven of the collisions with the other gas (density as src),
+   and the mean of C C^2 after them, C relative to their velocity (2). sig NULL: no collisions.
    gin (B,ND,J): coming in through or from a panel; gout (same): mean of what arrives there. mom (K,3,9): int (1, vx, vy, v2, vx vx, vx vy, vy vy, v2 vx, v2 vy) f. */
 void atom_sweep(long K, long B, long ND, long J, const double *xy, const int *tri, const int *nb, const int *ord, const double *ex, const double *ey,
                 const double *c, const double *v2, const double *q, const double *sig, const double *src, const double *other, const double *gin, double *gout, double *mom)
@@ -34,16 +35,24 @@ void atom_sweep(long K, long B, long ND, long J, const double *xy, const int *tr
             }
             double *f0 = f + 3 * t * J;
             if (sig && sig[t] > 0) {
-                const double *z = other + 4 * t; double ib = 1 / z[2], y = 2 * ib * (ex[d] * z[0] + ey[d] * z[1]), k0 = z[3] * pi32 * ib * sqrt(ib) * exp(-ib * (z[0] * z[0] + z[1] * z[1]));
-                if (z[3] > 0) {
+                /* Gaussian k exp(-(e2 c^2 - 2 e1 c + e0) - bz (v2 - c^2)) from (ux, uy, xx, xy, yy, zz, share); the tensor is that of a gas at T: T on the diagonal */
+#define GAUSS(z) double det = z[2] * z[4] - z[3] * z[3], ax = z[4] / det, ay = -z[3] / det, az = z[2] / det, bz = 1 / z[5], X_ = ax * z[0] + ay * z[1], Y_ = ay * z[0] + az * z[1], \
+                    e2 = ax * ex[d] * ex[d] + 2 * ay * ex[d] * ey[d] + az * ey[d] * ey[d] - bz, e1 = 2 * (X_ * ex[d] + Y_ * ey[d]), e0 = X_ * z[0] + Y_ * z[1], k0 = z[6] * pi32 / sqrt(det * z[5]);
+                { const double *z = other + 9 * t; GAUSS(z)
+                if (z[6] > 0) {
 #pragma omp simd
-                    for (long s = 0; s < J; s++) X[s] = k0 * exp(y * c[s] - ib * v2[s]);
+                    for (long s = 0; s < J; s++) X[s] = k0 * exp(c[s] * (e1 - e2 * c[s]) - bz * v2[s] - e0);
                 } else memset(X, 0, J * sizeof(double));
-                for (int i = 0; i < 3; i++) {
-                    const double *x = src + 5 * (3 * t + i); double bb = 1 / x[3], w = 2 * bb * (ex[d] * x[1] + ey[d] * x[2]), k1 = x[4] * pi32 * bb * sqrt(bb), uu = bb * (x[1] * x[1] + x[2] * x[2]), n = x[0]; double *Mi = M + i * J;
-                    if (k1 > 0) {
+                if (z[6] > 0 && (z[7] != 0 || z[8] != 0)) {      /* heat flux, as in the Shakhov model: 1 + 4/5 Q C / T^2 (C^2 / T - 5/2), times the Maxwellian */
+                    double ib = 3 / (z[2] + z[4] + z[5]), y = ex[d] * z[0] + ey[d] * z[1], u2 = z[0] * z[0] + z[1] * z[1], qe = ex[d] * z[7] + ey[d] * z[8], qu = z[0] * z[7] + z[1] * z[8], k2 = .8 * ib * ib * z[6] * pi32 * ib * sqrt(ib);
 #pragma omp simd
-                        for (long s = 0; s < J; s++) Mi[s] = n * (X[s] + k1 * exp(w * c[s] - bb * v2[s] - uu));
+                    for (long s = 0; s < J; s++) { double C2 = ib * (v2[s] - 2 * y * c[s] + u2); X[s] += k2 * (c[s] * qe - qu) * (C2 - 2.5) * exp(-C2); }
+                } }
+                for (int i = 0; i < 3; i++) {
+                    const double *z = src + 8 * (3 * t + i) + 1; double n = z[-1], *Mi = M + i * J;
+                    if (z[6] > 0) { GAUSS(z)
+#pragma omp simd
+                        for (long s = 0; s < J; s++) Mi[s] = n * (X[s] + k0 * exp(c[s] * (e1 - e2 * c[s]) - bz * v2[s] - e0));
                     } else for (long s = 0; s < J; s++) Mi[s] = n * X[s];
                 }
 #pragma omp simd

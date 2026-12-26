@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from collisions import atoms, dvm, model
-from collisions.atoms import M_D, M_D2, Reflection
+from collisions.atoms import EV, M_D, M_D2, Reflection
 from radiosity.geometry import box_geometry
 from radiosity.mesh import build_mesh
 from radiosity.solver import panel_zeta, run_model, solve_radiosity
@@ -97,3 +97,103 @@ def test_reflection_table():
     assert len(r.E) == 12 and len(r.angle) == 7
     assert r.rows(1.0, 1.0) == pytest.approx(0.64) and r.rows(1.0, np.cos(np.pi / 6)) == pytest.approx(0.66)
     assert r.energy(1.0, 1.0, np.array([0.1, 0.5, 0.9])) == pytest.approx([0.35459, 0.70723, 0.85381])
+
+
+# ---------------------------------------------------------------- collisions of D with D2
+def dense(f):
+    return {g: [{**x, "n": f * x["n"]} for x in v] for g, v in D2_IN.items()}
+
+
+@pytest.mark.parametrize("how", [dict(collisions="eirene", symmetric=True), dict(collisions="real"), dict(collisions="real", cross="iaea")])
+def test_collisions_keep_nuclei_momentum_and_energy(mesh, how):
+    s = atoms.solve(GEO, 0.05, dense(5), atoms=D_IN, reflection=Reflection(fixed=(0.5, 0.8)), mesh=mesh, **how)
+    assert s["balance"] == pytest.approx(1, abs=1e-5)
+    lost, got = s["exchange"]["energy"]
+    assert lost > 0 and got == pytest.approx(lost, rel=1e-4)
+    np.testing.assert_allclose(*s["exchange"]["momentum"], atol=1e-4 * np.abs(s["exchange"]["momentum"][0]).max())
+    # what the walls and gates see: the D bring in more energy than they carry off, by what they give to the D2
+    a = s["atoms"]
+    assert (a["energy_in"] + a["energy_emitted"] - a["energy_arrive"]).sum() == pytest.approx(lost, rel=5e-3)
+
+
+def test_eirene_does_not_keep_energy(mesh):
+    """EIRENE's rate for D2 on D is smaller than for D on D2 above 0.1 eV: up to 1 - 4^-0.25 = 29 % of what D loses is gone."""
+    s = atoms.solve(GEO, 0.05, D2_IN, atoms=D_IN, collisions="eirene", mesh=mesh)
+    lost, got = s["exchange"]["energy"]
+    assert 0.70 < got / lost < 0.95
+
+
+def test_rates_of_eirene():
+    """k = exp(-20.669) T^0.25 cm^3/s for D on D2 at 1 eV; D2 on D 4^0.25 smaller; the same below 0.1 eV."""
+    T, z = np.array([EV / K_B, 300.0]), np.zeros((2, 2))
+    gas = (np.ones(2), z, T)
+    (d, *_), (m, *_) = atoms.Rates("eirene").meet(gas, gas)
+    assert d[0] == pytest.approx(1e-6 * np.exp(-20.669)) and d[0] / m[0] == pytest.approx(2**0.5) and d[1] == m[1]
+
+
+def test_real_rates_give_the_published_properties():
+    """Diffusion of H in H2 at 293 K and 1 atm (first order): 2.2 cm^2/s from this cross section (measured 1.8 +- 0.13, see the design note); viscosity of H at 4990 K: 5.5e-5 Pa s measured
+    (Vargaftik, as quoted in arXiv 1304.4010, Table 2), the cross section is known to give it 5-15 % low. Isotopes: the same cross section at the same energy."""
+    m = M_D / 2
+    rate = atoms.pair_rate(atoms.speed_rate(atoms.CROSS_PAIR["phelps"], m * 2 / 3))
+    x = rate(np.array([K_B * 293 * (1 / m + 1 / (2 * m))]), np.zeros(1))[0]
+    diffusion = K_B * 293 / (m * 2 / 3 * x * 101325 / (K_B * 293))
+    assert diffusion == pytest.approx(2.2e-4, rel=0.03)
+    viscosity = K_B * 4990 / atoms.own_rate(atoms.speed_rate(atoms.CROSS_OWN, m / 2), m)(4990)
+    assert viscosity == pytest.approx(5.5e-5, rel=0.15)
+
+
+def test_after_a_collision_as_drawn():
+    """Mean velocity, temperature, stress and heat of what comes out of a collision with a rate that does not depend on speed, against pairs drawn at random."""
+    rng, N, m, k = np.random.default_rng(1), 1_000_000, 1.0, 2.0
+    # skewed, not isotropic
+    a = np.stack([rng.exponential(1.0, N), 0.5 * rng.normal(size=N), rng.normal(size=N)], 1)
+    b = np.stack([2 - 0.7 * rng.exponential(1.0, N), rng.normal(size=N) + 1, 0.3 * rng.normal(size=N)], 1)
+
+    def fields(v, m):
+        u = v.mean(0)
+        c = v - u
+        var, T = c.T @ c / N, (c**2).sum() / N * m / (3 * K_B)
+        h = (c * (c**2).sum(1)[:, None]).mean(0)
+        return np.ones(1), u[None, :2], np.array([T]), np.array([[var[0, 0] - K_B * T / m, var[0, 1], var[1, 1] - K_B * T / m]]), h[None, :2]
+
+    e = rng.normal(size=(N, 3))
+    e *= (np.sqrt(((a - b)**2).sum(1)) / np.sqrt((e**2).sum(1)))[:, None]
+    centre = (m * a + k * b) / (m + k)
+    out = atoms.Pair(m, k, lambda g: 0 * g + 1.0)(fields(a, m), fields(b, k))
+    for (r, u, T, dev, heat), v, mass in ((out[0], centre + k / (m + k) * e, m), (out[1], centre - m / (m + k) * e, k)):
+        _, u_, T_, dev_, heat_ = fields(v, mass)
+        assert r[0] == pytest.approx(1, rel=1e-6)
+        np.testing.assert_allclose(u, u_, atol=0.005)
+        np.testing.assert_allclose(T, T_, rtol=0.005)
+        np.testing.assert_allclose(dev, dev_, atol=0.01)
+        np.testing.assert_allclose(heat, heat_, atol=0.05)
+
+
+CHECKS = Path(__file__).parents[1] / "docs/research/reference_checks"
+
+
+@pytest.fixture(scope="module")
+def plates():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("atoms_plates", CHECKS / "atoms_plates.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("delta", [0.1, 1, 10])
+def test_neon_and_argon_between_plates(plates, delta):
+    """Shear stress and heat flux of the linearised Boltzmann equation, Ho et al. 2016, Tables 2 and 5, half Ne and half Ar."""
+    a = plates.plates(delta, 0.5, dU=0.05, dT=0.05, tol=1e-6)
+    assert a["P"] == pytest.approx(plates.P_LBE[delta][1], rel=0.035)
+    assert a["q"] == pytest.approx(plates.Q_LBE[delta][1], rel=0.035)
+
+
+@pytest.mark.parametrize("delta", [0.1, 1, 10])
+def test_two_halves_of_a_gas_are_the_gas(plates, delta):
+    """Two gases with the same mass and cross section: the same shear stress and heat flux as one gas with only its own collisions."""
+    q = np.pi * plates.S1**2
+    whole, halves = (plates.plates(delta, share, dU=0.05, dT=0.05, masses=(plates.M1,) * 2, cross=(q,) * 3, tol=1e-6) for share in (1 - 1e-9, 0.5))
+    assert halves["P"] == pytest.approx(whole["P"], rel=0.015)
+    assert halves["q"] == pytest.approx(whole["q"], rel=0.03)
