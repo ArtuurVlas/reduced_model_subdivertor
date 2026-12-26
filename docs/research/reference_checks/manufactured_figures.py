@@ -35,8 +35,8 @@ def convergence():
     for field, i, label, colour, mark in names:
         a.loglog([x["h"] for x in r], [100 * x["error"][field][i] for x in r], marker=mark, color=colour, label=label)
     a.loglog(h, 100 * 1.0 * h**2 / 3, "--", color=SOFT, lw=1); a.loglog(h, 100 * 0.35 * h, "--", color=SOFT, lw=1)
-    a.text(0.09, 100 / 3 * 0.09**2 * 0.55, "slope 2", color=SOFT); a.text(0.013, 100 * 0.35 * 0.013 * 1.4, "slope 1", color=SOFT)
-    a.set(title="Mesh, three diffuse walls, Kn 1: density", xlabel="size of a triangle / size of the room", ylabel="error [%]"); a.legend(fontsize=7, frameon=False)
+    a.text(0.09, 100 / 3 * 0.09**2 * 0.55, "slope 2", color=SOFT); a.text(0.011, 100 * 0.35 * 0.011 * 2.2, "slope 1", color=SOFT)
+    a.set(title="Mesh, diffuse walls, Kn 1: density", xlabel="size of a triangle / size of the room", ylabel="error [%]"); a.legend(fontsize=7, frameon=False)
     a = ax[1, 1]
     r = [x for x in rows("rest.jsonl") if x["what"] == "angle" and x["model"] == "ES-BGK" and "error" in x]
     a.semilogy([2 * x["D"] for x in r], [100 * x["error"]["mean n"][0] for x in r], marker="o", color=BLUE, label="no walls (smooth in direction)")
@@ -55,12 +55,12 @@ def convergence():
         r = [x for x in g if x["Kn"] == 1]
         a.loglog([x["h"] for x in r], [100 * x["error"][field] for x in r], marker=mark, color=colour, label=label)
     a.loglog(h, 100 * 0.1 * h**2 / 3, "--", color=SOFT, lw=1); a.text(0.05, 100 / 30 * 0.05**2 * 0.5, "slope 2", color=SOFT)
-    a.set(title="Mesh, two temperature groups, Kn 1", xlabel="size of a triangle / size of the room"); a.legend(fontsize=7, frameon=False)
+    a.set(title="Mesh, two groups, Kn 1", xlabel="size of a triangle / size of the room"); a.legend(fontsize=7, frameon=False)
     fig.savefig(OUT / "2026-12-26-constructed-convergence.png", dpi=150)
 
 
 def fields(level=2, Kn=1):
-    """JT-60SA sub-divertor, diffuse walls included? no: all boundaries imposed; ES-BGK"""
+    """JT-60SA sub-divertor, all boundaries imposed, ES-BGK"""
     m, f = mesh(level, 16, "jt60sa_subdivertor", 0.06), mm.two_streams(0.6)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
