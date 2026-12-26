@@ -1,5 +1,5 @@
 """Gas between two plates at very different temperatures, 273.15 K and 4 or 10 times that: density, temperature, normal stress and heat flux over the gap. Argon, viscosity ~ T^0.722 (force ~ r^-10).
-References (read_hot.py, hot.npz): Hu, Cai & Wang, arXiv 1910.09355: their Burnett spectral solution of the Boltzmann equation with the inverse power law (M0 = 5, 10, 15: how much of the collision term is exact) and their DSMC. Kn 0.1, 0.5, 2.5 with the free path of variable hard spheres
+References (read_hot.py, hot.npz): Hu & Cai, arXiv 1910.09355: their Burnett spectral solution of the Boltzmann equation with the inverse power law (M0 = 5, 10, 15: how much of the collision term is exact) and their DSMC. Kn 0.1, 0.5, 2.5 with the free path of variable hard spheres
 of the same viscosity: delta = L p / (viscosity v0) at 273.15 K and the mean density = (5 - 2 w)(7 - 2 w) / (15 sqrt(pi)) / Kn = 0.7430 / Kn. (The force constant printed in the paper does not give that viscosity; the shock wave at Mach 9, the same in both papers, confirms this one within 1 %.)
 The solver is two-dimensional: a channel of length L (in heights) with open ends that send in gas of the middle temperature, values from its middle; cells long in the direction in which nothing changes. L is varied.
 Arguments: case (4_01 4_05 4_25 10_05 10_25) model [cells over the gap] [D] [S] [L] [eirene]. Run from the root: python3 docs/research/reference_checks/published2/plates.py 10_05 Shakhov 32 48 - 32"""
@@ -12,7 +12,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "published"))
-from common import K_B, M_D2, MODELS, T1, V1, Grid, density, dvm, join, law, line, reference_temperature  # noqa: E402
+from common import K_B, M_D2, MODELS, T1, V1, Grid, density, dvm, join, law, line, reference_temperature, steady  # noqa: E402
 
 OMEGA = .5 + 2 / 9
 VHS = (5 - 2 * OMEGA) * (7 - 2 * OMEGA) / (15 * np.sqrt(np.pi))
@@ -27,9 +27,8 @@ def run(case, model, m=32, D=48, S=None, L=32.0, omega=OMEGA, factor=1.0, tol=1e
     target = density(delta * factor)
     n, s = target / ratio**.5, None
     for it in range(12):
-        gas = {k: {"n": n, "T": T1 * ratio**.5} for k in ("gate1", "gate2")}
-        s = dvm.solve(None, None, gas, rate=law(omega), absorbance={"gate1": 1.0, "gate2": 1.0}, D=D, S=S, mesh=g.mesh, start=s, tol=tol, T_wall={"cold": T1, "hot": T1 * ratio}, T_max=2 * T1 * ratio, accelerate=delta > 3,
-                      prandtl=MODELS[model]["prandtl"], es=MODELS[model].get("es", False))
+        s = steady(lambda part, start: dvm.solve(None, None, {k: {"n": n * part, "T": T1 * ratio**.5} for k in ("gate1", "gate2")}, rate=law(omega), absorbance={"gate1": 1.0, "gate2": 1.0}, D=D, S=S, mesh=g.mesh, start=start,
+                                                 tol=tol if part == 1 else 1e-3, T_wall={"cold": T1, "hot": T1 * ratio}, T_max=2 * T1 * ratio, prandtl=MODELS[model]["prandtl"], es=MODELS[model].get("es", False)), s, (1,) if delta < 1 else (.1, .3, 1))
         f = strips(g, s)
         mean = (f["n"] * np.diff(ys)).sum() / target
         if abs(mean - 1) < 1e-4:

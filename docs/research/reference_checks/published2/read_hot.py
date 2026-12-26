@@ -1,5 +1,5 @@
 """Profiles between plates at a temperature ratio of 4 and 10, and through shock waves, out of the figures of two papers -> hot.npz.
-Hu, Cai & Wang (arXiv 1910.09355, images/*.eps through eps_paths.py) and Su et al. (arXiv 1901.01865, SW_U_T_rho.pdf through pdf_paths.py).
+Hu & Cai (arXiv 1910.09355, images/*.eps through eps_paths.py) and Su et al. (arXiv 1901.01865, SW_U_T_rho.pdf through pdf_paths.py).
 Plates: x / L in -0.5..0.5, density [kg/m^3], temperature [K], normal stress [Pa], heat flux [W/m^2]. Shocks of Hu: x [m]; of Su: x in free paths, quantities from 0 (one side) to 1. Argument: folder with the json files (hu_*.json, su_SW_U_T_rho.json)."""
 import json
 import re

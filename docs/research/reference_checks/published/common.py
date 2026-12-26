@@ -35,6 +35,19 @@ def line(a, b, n, left=1.0, right=1.0):
     return a + (b - a) * np.interp(s, grown / grown[-1], fine)
 
 
+def steady(solve, start=None, steps=(.1, .2, .35, .6, .8, 1)):
+    """solve(part, start) -> solution with the inflow density times part. From start; when Newton's method does not get there in one go, from thin gas in steps."""
+    if start is not None or steps[0] == 1:
+        try:
+            return solve(1, start)
+        except RuntimeError:
+            pass
+    s = None
+    for part in steps:
+        s = solve(part, s)
+    return s
+
+
 def join(*parts):
     return np.concatenate([parts[0], *[p[1:] for p in parts[1:]]])
 

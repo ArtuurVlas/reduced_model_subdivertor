@@ -12,7 +12,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "published"))
-from common import K_B, MODELS, T1, V1, Grid, density, dvm, law, line  # noqa: E402
+from common import K_B, MODELS, T1, V1, Grid, density, dvm, law, line, steady  # noqa: E402
 
 COLD, HOT = T1 * 300 / 273, T1 * 600 / 273
 
@@ -25,12 +25,8 @@ def run(case, model, m=40, D=48, S=None, omega=1.0, factor=1.0, tol=1e-6):
     target = density(delta * factor)
     n, s = target * 1.2, None
     for it in range(8):
-        solve = lambda start: dvm.solve(None, None, {"gate": {"n": n, "T": COLD}}, rate=law(omega), absorbance={"gate": 1.0}, D=D, S=S, mesh=g.mesh, start=start, tol=tol, T_wall={"cold": COLD, "hot": HOT}, T_max=HOT, prandtl=MODELS[model]["prandtl"],
-                                        es=MODELS[model].get("es", False), accelerate=delta > 3)
-        try:
-            s = solve(s)
-        except RuntimeError:
-            s = solve(None)
+        s = steady(lambda part, start: dvm.solve(None, None, {"gate": {"n": n * part, "T": COLD}}, rate=law(omega), absorbance={"gate": 1.0}, D=D, S=S, mesh=g.mesh, start=start, tol=tol if part == 1 else 1e-3, T_wall={"cold": COLD, "hot": HOT},
+                                                 T_max=HOT, prandtl=MODELS[model]["prandtl"], es=MODELS[model].get("es", False)), s)          # without the solver's accelerator: with it Newton's method fails in this closed box from delta 3 on
         mean = np.average(s["n"], weights=g.mesh.area) / target
         if abs(mean - 1) < 2e-5:
             break
