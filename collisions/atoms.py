@@ -4,7 +4,7 @@ D comes in through the gates. At a wall it is reflected as D or sticks and comes
   D    full velocities (direction in the plane, speed, angle to the plane), same mesh and same linear upwind sweep as dvm.py (atomsweep.c), Newton-GMRES;
   D2   dvm.solve with released= (D2 made at the walls) and partner= (collisions with D).
 The two are solved in turn. Collisions between them: one Maxwellian per pair of gases, Bobylev, Bisi, Groppi, Spiga, Potapenko, Kinet. Relat. Models 11 (2018) 1377
-(equations 9-16 of arXiv 2505.19735), rate = rate of momentum exchange. EIRENE's collisions have the same form (modbgk.f), with rates of their own.
+(equations 9-16 of arXiv 2505.19735), with as many collisions as give the viscosity of the mixture (Pair). EIRENE's collisions have the same form (modbgk.f), with rates of their own.
 Nothing is fitted. Densities [1/m^3], temperatures [K], velocities [m/s]; per metre depth where the plane is meant.
 """
 import ctypes
@@ -232,6 +232,26 @@ class Gas:
         u = a[:, 1:3] / n[:, None]
         return a[:, 0] * self.n0, u * self.v0, self.T0 * np.maximum(2 / 3 * (a[:, 3] / n - (u**2).sum(1)), 1e-3)
 
+    def collisions(self, m, own=None, pair=None):
+        """What sweep wants to know about collisions, from moments per corner (K, 3, 4); own and pair as in solve."""
+        K = self.mesh.K
+        n, u, T = self.fields(m)
+        y = np.zeros((K, 3, 6))
+        y[..., :3], y[..., 3] = m[..., :3], m[..., 3] / 1.5 - m[..., 0]
+        y = dvm.limited(y)
+        src, other = np.empty((K, 3, 5)), np.zeros((K, 4))
+        src[..., 0], src[..., 1:3] = y[..., 0], y[..., 1:3] / y[..., :1]
+        src[..., 3] = 1 + y[..., 3] / y[..., 0] - 2 / 3 * (src[..., 1:3]**2).sum(-1)
+        a = np.zeros(K) if own is None else own(T) * np.maximum(n, 0)
+        b, other[:, 2] = np.zeros(K), 1.0
+        if pair is not None:
+            b, w, t = pair(n, u, T)
+            other[:, :2], other[:, 2] = w / self.v0, t / self.T0
+        both = a + b
+        share = np.divide(b, both, out=np.zeros(K), where=both > 0)
+        src[..., 4], other[:, 3] = (1 - share)[:, None], share
+        return np.ascontiguousarray(both / self.v0), np.ascontiguousarray(src), np.ascontiguousarray(other)
+
     def solve(self, *, own=None, pair=None, start=None, tol=1e-6, outer=25):
         """own: T [K] -> rate per density [m^3/s] of collisions in the gas itself. pair: (n, u, T) of this gas -> rate per molecule [1/s], velocity (K, 2), temperature
         of the Maxwellian after a collision with the other gas; per triangle. start: an earlier result. Returns fields per triangle, what arrives, sticks and is caught per panel [1/(m s)]."""
@@ -245,23 +265,7 @@ class Gas:
             sweeps[0] += 1
             args = ()
             if collide:
-                m = x[:M].reshape(K, 3, 4)
-                n, u, T = self.fields(m)
-                y = np.zeros((K, 3, 6))
-                y[..., :3], y[..., 3] = m[..., :3], m[..., 3] / 1.5 - m[..., 0]
-                y = dvm.limited(y)
-                src, other = np.empty((K, 3, 5)), np.zeros((K, 4))
-                src[..., 0], src[..., 1:3] = y[..., 0], y[..., 1:3] / y[..., :1]
-                src[..., 3] = 1 + y[..., 3] / y[..., 0] - 2 / 3 * (src[..., 1:3]**2).sum(-1)
-                a = np.zeros(K) if own is None else own(T) * np.maximum(n, 0)
-                b, other[:, 2] = np.zeros(K), 1.0
-                if pair is not None:
-                    b, w, t = pair(n, u, T)
-                    other[:, :2], other[:, 2] = w / self.v0, t / self.T0
-                both = a + b
-                share = np.divide(b, both, out=np.zeros(K), where=both > 0)
-                src[..., 4], other[:, 3] = (1 - share)[:, None], share
-                args = (np.ascontiguousarray(both / self.v0), np.ascontiguousarray(src), np.ascontiguousarray(other))
+                args = self.collisions(x[:M].reshape(K, 3, 4), own, pair)
             if gate:
                 mom, gout = self.sweep(em, *args)
             else:
@@ -391,12 +395,45 @@ def pair_rate(rate):
     return mean
 
 
-def after(m1, u1, T1, m2, u2, T2):
-    """Velocity and temperature of the Maxwellian for molecules 1 after a collision with 2: the mean velocity of the pair, and the temperature with which the pair keeps its
-    momentum and energy (Bobylev et al. 2018 with the rate of momentum exchange; the same in EIRENE's modbgk.f)."""
-    a = m2 / (m1 + m2)
-    slip = ((u1 - u2)**2).sum(1)
-    return u1 + a * (u2 - u1), T1 + 2 * m1 * a / (m1 + m2) * (T2 - T1) + m1 * a**2 / (3 * K_B) * slip
+def stress_rate(rate):
+    """s = k (T1/m1 + T2/m2) -> mean of g Q(g) [m^3/s] with weight y^6 exp(-y^2), y^2 = g^2 / (2 s): how pairs of two Maxwellians wear down each other's shear stress."""
+    y = np.linspace(0.01, 6, 600)
+    w, x = y**6 * np.exp(-y * y), np.geomspace(1e4, 1e13, 240)
+    r = [w @ rate(y * np.sqrt(2 * v)) / w.sum() for v in x]
+    return lambda s: np.interp(np.log(s), np.log(x), r)
+
+
+def after(m1, u1, T1, m2, u2, T2, a=None):
+    """Velocity and temperature of the Maxwellian for molecules 1 after a collision with 2 (Bobylev et al. 2018, equations 14 and 15). a: how far the velocity goes towards that of 2,
+    (rate of momentum exchange / rate of the collisions) m2 / (m1 + m2); default: both rates equal, as in EIRENE's modbgk.f, then u is the mean velocity of the pair."""
+    a = np.broadcast_to(m2 / (m1 + m2) if a is None else a, np.shape(T1))
+    return u1 + a[:, None] * (u2 - u1), T1 + 2 * m1 * a / (m1 + m2) * (T2 - T1) + m1 * a / (3 * K_B) * (2 * m2 / (m1 + m2) - a) * ((u1 - u2)**2).sum(1)
+
+
+class Pair:
+    """Collisions between gases 1 and 2, scattering even in all directions with g Q(g) = rate(g); own1, own2: T -> BGK rates [m^3/s] inside the gases.
+    The model of Bobylev et al. gives the exchange of momentum and energy of the Boltzmann equation with any number of collisions; that number is "to be fit to the Boltzmann rates".
+    Here it gives the viscosity of the mixture: rate of all collisions of gas 1 = its pressure / its partial viscosity, McCormack 1973, as written out by Ho et al., Int. J. Heat
+    Mass Transfer 96 (2016) 29, equations A.2, A.5 and A.6 (at equal temperatures; here at the mean relative speed of the pairs). For two halves of one gas that is the BGK model of
+    the whole. Never below half the rate of momentum exchange, where the model stops being positive (their Proposition 2)."""
+
+    def __init__(self, m1, m2, own1, own2, rate):
+        self.m, self.own, self.momentum, self.stress = (m1, m2), (own1, own2), pair_rate(rate), stress_rate(rate)
+
+    def __call__(self, n1, T1, n2, T2, slip):
+        """collisions with the other gas per molecule 1 [1/s], a for after(), the same for 2"""
+        (m1, m2), n, T = self.m, (np.maximum(n1, 1e-300), np.maximum(n2, 1e-300)), (T1, T2)
+        s = K_B * (T1 / m1 + T2 / m2)
+        x, y, f = self.momentum(s, slip), self.stress(s + slip / 3), m1 * m2 / (m1 + m2)**2
+        own = [n[k] * self.own[k](T[k]) if self.own[k] is not None else 0.0 for k in (0, 1)]
+        total = [own[k] + f * n[1 - k] * (2 * x + self.m[1 - k] / self.m[k] * y) for k in (0, 1)]
+        across = [f * n[1 - k] * (2 * x - y) for k in (0, 1)]
+        out = []
+        for k in (0, 1):
+            r = (total[0] * total[1] - across[0] * across[1]) / (total[1 - k] + across[k]) - own[k]
+            r = np.maximum(r, x * n[1 - k] / 2)
+            out += [r, x * n[1 - k] / r * self.m[1 - k] / (m1 + m2)]
+        return out
 
 
 def eirene_rate(b0, scale):
@@ -405,19 +442,21 @@ def eirene_rate(b0, scale):
 
 
 class Rates:
-    """own(T): D with D; atom and molecule(T_D, T_D2, slip): D on D2 per D2 and D2 on D per D, all [m^3/s]."""
+    """own(T): D with D [m^3/s]. meet(n_D, T_D, n_D2, T_D2, slip): as Pair, 1 = D, 2 = D2. molecules: T -> BGK rate of D2 with D2, None: no such collisions."""
 
-    def __init__(self, collisions, symmetric=False, cross="phelps"):
+    def __init__(self, collisions, symmetric=False, cross="phelps", molecules=None, atoms=True):
         if collisions == "eirene":
             self.own = eirene_rate(-21.322, 0.5)
-            mix = lambda Ta, Tm: (M_D2 * Ta + M_D * Tm) / (M_D + M_D2)
             one, other = eirene_rate(-20.669, 1.0), eirene_rate(-20.669, 1.0 if symmetric else 0.25)       # not the same in EIRENE: masses on the reaction cards
-            self.atom = lambda Ta, Tm, slip: one(mix(Ta, Tm))
-            self.molecule = lambda Ta, Tm, slip: other(mix(Ta, Tm))
+            M = M_D + M_D2
+
+            def meet(na, Ta, nm, Tm, slip):
+                T = (M_D2 * Ta + M_D * Tm) / M
+                return one(T) * nm, M_D2 / M, other(T) * na, M_D / M
+            self.meet = meet
         else:
             self.own = own_rate(speed_rate(CROSS_OWN, M_D / 2), M_D)
-            mean = pair_rate(speed_rate(CROSS_PAIR[cross], M_D * M_D2 / (M_D + M_D2)))
-            self.atom = self.molecule = lambda Ta, Tm, slip: mean(K_B * (Ta / M_D + Tm / M_D2), slip)
+            self.meet = Pair(M_D, M_D2, self.own if atoms else None, molecules, speed_rate(CROSS_PAIR[cross], M_D * M_D2 / (M_D + M_D2)))
 
 
 # ---------------------------------------------------------------- D and D2 together
@@ -457,15 +496,15 @@ def solve(geometry, mesh_size, gates, *, atoms=None, collisions="eirene", reflec
     hot = max([warm(M_D, x) for v in atoms.values() for x in v] + [hot_m])
     low = min([np.nanmin(T_panel)] + [x["T"] for v in (*atoms.values(), *gates.values()) for x in v])
     gas = Gas(mesh, atoms, mass=M_D, zeta=zeta_a, T_low=low, T_top=hot, reflection=reflection, P=P)
-    rates = Rates(collisions, symmetric, cross) if collisions != "none" else None
-    meet = rates is not None and "D-D2" in pairs
-    own = rates.own if rates is not None and "D-D" in pairs else None
+    meet = collisions != "none" and "D-D2" in pairs
     if collisions == "none" or "D2-D2" not in pairs:
         kind = dict(rate=1e-40 if meet else 0)                              # with exactly 0 dvm.solve leaves out the collisions with the partner as well
     else:
         kind = dict(rate=model.rate_eirene, accelerate=True) if collisions == "eirene" else dict(rate=model.rate_d2, prandtl=2 / 3, es=True, accelerate=True)
     if rate is not None and callable(kind["rate"]):
         kind["rate"] = rate
+    rates = Rates(collisions, symmetric, cross, kind["rate"] if callable(kind["rate"]) else None, "D-D" in pairs) if collisions != "none" else None
+    own = rates.own if rates is not None and "D-D" in pairs else None
     mine = np.zeros(mesh.B) if released is None else np.asarray(released(p) if callable(released) else released, float)
     total = None
     a = start["atoms"] if start else None
@@ -476,14 +515,16 @@ def solve(geometry, mesh_size, gates, *, atoms=None, collisions="eirene", reflec
 
     def with_molecules(n, u, T):
         slip = ((s["u"] - u)**2).sum(1)
-        return (rates.atom(T, s["T"], slip) * np.maximum(s["n"], 0), *after(M_D, u, T, M_D2, s["u"], s["T"]))
+        r, share = rates.meet(np.maximum(n, 0), T, np.maximum(s["n"], 0), s["T"], slip)[:2]
+        return (r, *after(M_D, u, T, M_D2, s["u"], s["T"], share))
 
     for rounds in range(1, outer + 1):
         old = (a, s)
         partner = None
         if meet and s is not None:
             slip = ((s["u"] - a["u"])**2).sum(1)
-            partner = (rates.molecule(a["T"], s["T"], slip) * np.maximum(a["n"], 0), *after(M_D2, s["u"], s["T"], M_D, a["u"], a["T"]))
+            r, share = rates.meet(np.maximum(a["n"], 0), a["T"], np.maximum(s["n"], 0), s["T"], slip)[2:]
+            partner = (r, *after(M_D2, s["u"], s["T"], M_D, a["u"], a["T"], share))
             if partner[2].max() > T_max:
                 T_max = 1.3 * partner[2].max()
         s = dvm.solve(geometry, mesh_size, gates, **{**kw, **kind, "released": mine + a["stuck"] / 2 / p["length"]}, mesh=mesh, partner=partner, T_max=T_max, start=s, tol=0.1 * tol if rounds > 2 or not meet else 1e-4)
