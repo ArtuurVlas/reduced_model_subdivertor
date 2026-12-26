@@ -23,10 +23,14 @@ walls of very different temperature together with hot gas; EIRENE below Kn 0.5; 
 | McCormack 1973 | only for small deviations; a table to compare with (section 6) |
 | Temperature groups for D and D2 | probably best for dense gas with hot D, but the combination is not published: ask the user first |
 
-    D is taken out n_D2 k times per second and comes back from the Maxwellian with  u = (m_D u_D + m_D2 u_D2) / (m_D + m_D2),
+    D is taken out n_D2 k times per second and comes back with  u = (m_D u_D + m_D2 u_D2) / (m_D + m_D2),
     T = T_D + b (T_D2 - T_D) + c |u_D - u_D2|^2,   b = 2 m_D m_D2 / (m_D + m_D2)^2 = 4/9,   c k_B = m_D m_D2^2 / (3 (m_D + m_D2)^2);   D2 the same with the roles swapped.
-Its known weak point: if D and D2 were identical molecules, the mixture is exactly the one-gas model only if both have the same velocity and temperature. Tested both ways (section 6).
-D with D: BGK with the right viscosity. D2 with D2: as now (BGK in "eirene", ES-BGK in "real").
+**Changed after the first tests.** With a Maxwellian there (as EIRENE does) shear stress and heat flux came out up to 25 % and 39 % too low in the test of section 6.3, because each collision
+wipes out all memory. Bobylev's rate is free ("to be fit according to the Boltzmann interaction rates"); choosing it by the viscosity repairs the stress but gives too few collisions
+(pumped share 2-3 % low). So "real" keeps the rate and puts D back with the part of the shear stress and heat flux that the Boltzmann equation leaves it: the coefficients nu(3)-nu(6) of
+McCormack 1973, as printed in Ho et al. 2016, equation A.2 [read]. This is the ellipsoidal idea of Holway (stress) and of Shakhov (heat) per pair of gases. For a rate that does not depend on
+speed it is exact [own derivation, tested against drawn collisions]. The parts are published, this combination is ours; nothing is fitted. "eirene" keeps the Maxwellian.
+D with D: ES-BGK with the right viscosity ("real"), BGK ("eirene"). D2 with D2: as now, one gas.
 
 ## 3. Rates
 **"eirene"** (AMMONX, `xstel.f`, `modbgk.f`): k = exp(b0) T^0.25 cm3/s, b0 = -21.322 (D-D), -20.669 (D-D2), -20.945 (D2-D2), T never below 0.1 eV.
@@ -63,7 +67,7 @@ Rules of EIRENE (`eirmod_reflec.F` [read]), for every surface with capture z (pu
 
 ## 6. Checks, in this order
 1. No collisions: D nuclei in = out. With cosine walls and equal capture the pumped nuclei do not depend on reflection at all and must equal the view factor model (earlier note, section 3). Fields and D/D2 split against particles.
-2. Collisions: conservation; relaxation of a uniform mixture against theory and particles; two halves of one gas = one gas.
+2. Collisions: conservation; relaxation of a uniform mixture against theory and particles; two halves of one gas = one gas (stress and heat between plates).
 3. **Published:** Ho et al., Int. J. Heat Mass Transfer 96 (2016) 29, open access [read]: Ne-Ar between plates, hard spheres, Boltzmann equation, shear stress, heat flux, speed, density and temperature per species. Mass ratio 1.98, so nearly D-D2.
 4. A room with gates against our particle simulation, extended to two gases.
 
