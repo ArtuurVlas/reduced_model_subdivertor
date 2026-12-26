@@ -8,7 +8,9 @@ temperature of the walls, group k the gas around RATIO^k times the local tempera
   Inside group 0: BGK, Shakhov or ES-BGK with the measured viscosity. Inside the others: BGK.
   Whatever a wall sends back is in group 0. Without hot gas this is exactly dvm.solve.
 Published parts: multigroup slowing down of fast particles (Stamnes et al. 1991), pairwise collision terms (Bobylev et al. 2018); the combination is ours (user agreed 2026-12-25).
-RATIO is a resolution, not a physical number: the uniform gas converges to particle simulation as it goes to 1 (docs/research/reference_checks/hot_molecules/groups_uniform.py).
+RATIO is a resolution, not a physical number. As it goes to 1 the model converges to particle simulation of real pair collisions only for a uniform gas with one collision rate for all
+speeds (Maxwell molecules) that starts from Maxwellians at rest (docs/research/reference_checks/hot_molecules/groups_uniform.py). A room with walls and gates, or real D2, whose
+collision rate depends on speed, goes to a limit near the Boltzmann equation, not to it: docs/research/2026-12-25-why-not-exact.md.
 """
 import warnings
 
