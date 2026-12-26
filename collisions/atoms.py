@@ -119,12 +119,12 @@ def angles_to_plane(P):
     return v, 2 * b[0] * vec[0]**2
 
 
-def speeds(low, top, beams=(), goal=3e-5):
+def speeds(low, top, beams=(), goal=3e-5, widest=0.36):
     """Speeds V and weights for int V^2 F dV: even steps in log V, as wide as density, momentum, energy and energy flux of gases at rest from low to top and of beams
     (temperature, drift) allow within goal. Units of the reference temperature and its speed."""
     what = [(t, 0.0) for t in np.geomspace(low, top, 8)] + list(beams)
     first, last = np.log(0.1 * low**0.5), np.log(max(U + 5.2 * t**0.5 for t, U in what))
-    for step in (0.36, 0.32, 0.28, 0.24, 0.2, 0.17, 0.14, 0.12, 0.1):
+    for step in (x for x in (0.36, 0.32, 0.28, 0.24, 0.2, 0.17, 0.14, 0.12, 0.1) if x <= widest):
         x = np.linspace(first, last, int(np.ceil((last - first) / step)) + 1)
         h = x[1] - x[0]
         V, w = np.exp(x), h * np.exp(3 * x)
@@ -151,7 +151,8 @@ class Gas:
         self.v0 = v0 = np.sqrt(2 * K_B * T0 / mass)
         size = lambda V: float(np.sqrt((V**2).sum()))
         beams = tuple((x["T"] / T0, size(x["V"]) / v0) for v in gates.values() for x in v if size(x["V"]) > 0.05 * np.sqrt(2 * K_B * x["T"] / mass))
-        self.V, wV = speeds(1.0, max(T_top / T0, 1.0), beams)
+        # a table: reflected atoms are put on the two nearest speeds, and there may be a lowest energy. Steps of 0.1 keep what that does to the share of D below 0.3 % (0.36: 2 %)
+        self.V, wV = speeds(1.0, max(T_top / T0, 1.0), beams, widest=0.1 if reflection is not None and reflection.fixed is None else 0.36)
         x, wx = angles_to_plane(P)
         self.S, self.P, self.J = len(self.V), P, len(self.V) * P
         self.c, self.v2 = np.outer(self.V, x).ravel(), np.repeat(self.V**2, P)
@@ -424,10 +425,10 @@ PAIRS = ("D2-D2", "D-D2", "D-D")
 
 
 def solve(geometry, mesh_size, gates, *, atoms=None, collisions="eirene", reflection=None, symmetric=False, cross="phelps", pairs=PAIRS, zeta_pump=0.3, zeta_pump_atoms=None, absorbance=None,
-          T_wall=300.0, T_reflect=None, released=None, D=24, P=4, mesh=None, tol=1e-5, outer=40, start=None):
+          T_wall=300.0, T_reflect=None, released=None, D=24, P=4, mesh=None, rate=None, tol=1e-5, outer=40, start=None):
     """gates: D2 as in dvm.solve. atoms: the same for D, gate -> {"n", "T", "V"} or a list; without atoms this is model.solve. reflection: Reflection; None: every D sticks.
     collisions: "eirene" (its rates; symmetric=True: D2 on D as often as D on D2, which keeps momentum and energy), "real" or "none", as in model.py; here the D2 is one gas, without
-    temperature groups. pairs: which collisions take place. zeta_pump_atoms: chance that the pump catches a D (default: as D2). tol: change of what leaves, of densities and of temperatures.
+    temperature groups. rate: T -> another BGK rate for D2 with D2. pairs: which collisions take place. zeta_pump_atoms: chance that the pump catches a D (default: as D2). tol: change of what leaves, of densities and of temperatures.
     Result: "fractions" of the D nuclei that come in, by exit; "D", "D2": the same as D and as D2; "atoms": fields of D and what it does at every panel; "molecules": dvm.solve;
     "exchange": momentum [N/m, two directions] and energy [W/m] that the D lose to the D2 and that the D2 receive; "balance": nuclei out / nuclei in."""
     kw = dict(zeta_pump=zeta_pump, absorbance=absorbance, T_wall=T_wall, T_reflect=T_reflect, released=released, D=D)
@@ -460,9 +461,11 @@ def solve(geometry, mesh_size, gates, *, atoms=None, collisions="eirene", reflec
     meet = rates is not None and "D-D2" in pairs
     own = rates.own if rates is not None and "D-D" in pairs else None
     if collisions == "none" or "D2-D2" not in pairs:
-        kind = dict(rate=0)
+        kind = dict(rate=1e-40 if meet else 0)                              # with exactly 0 dvm.solve leaves out the collisions with the partner as well
     else:
         kind = dict(rate=model.rate_eirene, accelerate=True) if collisions == "eirene" else dict(rate=model.rate_d2, prandtl=2 / 3, es=True, accelerate=True)
+    if rate is not None and callable(kind["rate"]):
+        kind["rate"] = rate
     mine = np.zeros(mesh.B) if released is None else np.asarray(released(p) if callable(released) else released, float)
     total = None
     a = start["atoms"] if start else None
