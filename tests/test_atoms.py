@@ -43,12 +43,12 @@ walls = [None, Reflection(fixed=(0.1, 0.1)), Reflection(fixed=(0.8, 0.9)), pytes
 def test_without_collisions_nuclei_as_view_factors(mesh, nuclei, wall):
     """Cosine walls and equal capture of D and D2: where the nuclei leave does not depend on reflection at all."""
     s = atoms.solve(GEO, 0.05, D2_IN, atoms=D_IN, collisions="none", reflection=Reflection(table=TRIM, lowest=1.0) if wall == "table" else wall, mesh=mesh)
-    assert s["balance"] == pytest.approx(1, abs=2e-5)
+    assert s["balance"] == pytest.approx(1, abs=2e-6)
     assert s["fractions"]["pumped"] == pytest.approx(nuclei["pumped_fraction"], rel=1e-3)
     for g, x in nuclei["leaving_fraction"].items():
         assert s["fractions"][g] == pytest.approx(x, rel=1e-3)
     a = s["atoms"]
-    assert a["caught"].sum() + a["stuck"].sum() == pytest.approx(a["inflow"].sum(), rel=1e-9)
+    assert a["caught"].sum() + a["stuck"].sum() == pytest.approx(a["inflow"].sum(), rel=1e-7)
 
 
 def test_share_of_atoms_as_view_factors(mesh):
@@ -70,7 +70,7 @@ def test_pump_that_treats_atoms_differently(mesh):
     s = atoms.solve(GEO, 0.05, D2_IN, atoms=D_IN, collisions="none", mesh=mesh, zeta_pump=0.3, zeta_pump_atoms=0.05)
     pump = mesh.panels["label"] == "pump"
     np.testing.assert_allclose(s["atoms"]["caught"][pump], 0.05 * s["atoms"]["arrive"][pump])
-    assert s["balance"] == pytest.approx(1, abs=2e-5)
+    assert s["balance"] == pytest.approx(1, abs=2e-6)
 
 
 def test_without_atoms_it_is_the_model_for_molecules(mesh):

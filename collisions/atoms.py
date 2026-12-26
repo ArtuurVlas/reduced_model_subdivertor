@@ -483,7 +483,7 @@ def solve(geometry, mesh_size, gates, *, atoms=None, collisions="eirene", reflec
             partner = (rates.molecule(a["T"], s["T"], slip) * np.maximum(a["n"], 0), *after(M_D2, s["u"], s["T"], M_D, a["u"], a["T"]))
             if partner[2].max() > T_max:
                 T_max = 1.3 * partner[2].max()
-        s = dvm.solve(geometry, mesh_size, gates, **{**kw, **kind, "released": mine + a["stuck"] / 2 / p["length"]}, mesh=mesh, partner=partner, T_max=T_max, start=s, tol=0.1 * tol if rounds > 2 else 1e-4)
+        s = dvm.solve(geometry, mesh_size, gates, **{**kw, **kind, "released": mine + a["stuck"] / 2 / p["length"]}, mesh=mesh, partner=partner, T_max=T_max, start=s, tol=0.1 * tol if rounds > 2 or not meet else 1e-4)
         a = gas.solve(own=own, pair=with_molecules if meet else None, start=a if meet or own else None, tol=0.1 * tol)
         out_a = {g: a["caught"][label == ("pump" if g == "pumped" else g)].sum() for g in ("pumped", *exits)}
         out_m = {g: 2 * s["fractions"][g] * s["inflow"] for g in ("pumped", *exits)}
