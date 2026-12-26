@@ -7,6 +7,7 @@ that goes up; the difference goes back as strata 8, 9 with its strength and temp
 Environment COLLISIONS: eirene (default: the collisions of EIRENE itself), real (real D2) or none, for the gas below the gates (collisions/model.py).
 Whole loop: coupling_iterate.sh"""
 import glob, json, os, sys
+from functools import partial
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); step, case = sys.argv[1], os.path.abspath(sys.argv[2])
 run10 = os.path.exists(case + "/run10.txt")        # walls 812 K, pump = surface 103 with 5 % (RUN10, coupling_test_inputs.py)
@@ -26,24 +27,26 @@ if step == "eirene":
     sys.exit()
 W = os.path.abspath(HERE + "/../../.."); sys.path[:0] = [W, HERE]
 from collisions import model
+import run10_plate
 from coupling_spectrum import inflow, own_temperature, read
-from collisions.coupling import match, read_surfaces
+from collisions.coupling import SUBDIVERTOR, match, read_surfaces
 from radiosity.geometry import load_geometry
 d = json.load(open(case + "/exchange.json"))
 x = float(open(case + "/rate.txt").read()) if os.path.exists(case + "/rate.txt") else 1.      # collision rate of this EIRENE run times x (RATE, coupling_test_inputs.py) = all flows times x here
-S = read_surfaces("/data/leuven/380/vsc38070/solps-iter/runs/JT60SA_narrow_Donly/shielded_kn2p5_nocoll/eirene_add_surfaces.input.json"); geo = load_geometry(W + "/geometries/jt60sa_subdivertor%s.toml" % ("_run10" * run10))
-behind = [*range(55, 68)] if run10 else []            # walls beside and behind the pump plate: what they release comes out through it (real_case_model.py)
+S = read_surfaces("/data/leuven/380/vsc38070/solps-iter/runs/JT60SA_narrow_Donly/shielded_kn2p5_nocoll/eirene_add_surfaces.input.json", [*SUBDIVERTOR, *([103] if run10 else [])]); geo = load_geometry(W + "/geometries/jt60sa_subdivertor%s.toml" % ("_run10_gaps" * run10))
+behind = [*range(55, 69)] if run10 else []            # walls behind the pump plate (run10_plate.py)
 def released(p):
     q = match(p, {k: v for k, v in S.items() if k not in behind}, far=.03 if run10 else .003); out = np.zeros(len(q))
-    if run10: q[p["label"] == "pump"] = 103; lost = sum(max(r, 0) for i, r in zip(walls, d["made"]) if not (q == i).any()); out[q == 103] = x * lost / p["length"][q == 103].sum()
+    if run10: q[np.isin(p["label"], ("pump", "gate_gap1", "gate_gap2"))] = 0; q[p["label"] == "pump"] = 103; assert all((q == i).any() for i in walls if i not in behind)
     for i, r in zip(walls, d["made"]):
-        if not run10 or (q == i).any(): out[q == i] += x * max(r, 0) / p["length"][q == i].sum()
+        if i not in behind: out[q == i] = x * max(r, 0) / p["length"][q == i].sum()
     return out
 edge = [S[i][1] - S[i][0] for i in gates]; down = [np.array([v[1], -v[0]]) / np.hypot(*v) for v in edge]; down = [n if n[1] < 0 else -n for n in down]        # normal towards the sub-divertor
 parts, info = inflow(case + "/run.log", d["skip"], d["down"], d["energy"], [np.hypot(*v) for v in edge], down, own=d["own"]); gas = {g: [{**m, "n": x * m["n"]} for m in p] for g, p in zip(("gate1", "gate2"), parts)}
 print("D2 coming down: hot share %s, energy share of it %s, T of the cold part %s K" % (*info.T[:2].round(3), info[:, 2].round()))
 choice = os.environ.get("COLLISIONS", "eirene")
-s = model.solve(geo, .015, gas, collisions=choice, D=48, S=int(os.environ.get("S", 28)), released=released, tol=1e-6, **(dict(T_wall=812., zeta_pump=.05) if run10 else {}), T_max=float(os.environ.get("T_MAX", 150000)))
+solve = partial(run10_plate.solve, surfaces=S, behind={i: x * max(r, 0) for i, r in zip(walls, d["made"]) if i in behind}, T_wall=812., zeta_pump=.05) if run10 else model.solve
+s = solve(geo, .015, gas, collisions=choice, D=48, S=int(os.environ.get("S", 28)), released=released, tol=1e-6, T_max=float(os.environ.get("T_MAX", 150000)))
 f = np.array(list(s["fractions"].values())); total = sum(d["made"]) + sum(d["down"]); up = f[1:] * total; own = np.array(d["own"])
 E = np.array([float((g["flux"] * g["energy"]).sum() / g["flux"].sum() / 1.602177e-19) for g in s["gates"].values()])
 spectra = read(case + "/run.log", d["skip"])[0]; Town = np.array([own_temperature(spectra, g, *x) for g, x in zip(gates, zip(d["down"], d["energy"], d["own"]))])
