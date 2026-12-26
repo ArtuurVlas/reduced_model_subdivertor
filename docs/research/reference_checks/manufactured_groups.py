@@ -1,7 +1,7 @@
 """Temperature groups (collisions/groups.py) against chosen exact solutions, one JSON line per run.
 own         their own collision terms as source, real D2 rates, cold and hot gas that both vary in space: does the code solve its equations?
 boltzmann   case hot of manufactured_boltzmann.py with the exact collision integral, Maxwell molecules, hot gas in group 1
-Arguments: output file, then own | boltzmann."""
+Arguments: output file, then own | boltzmann, then for boltzmann the mesh levels (default 2 3)."""
 import json, sys, time, warnings
 from pathlib import Path
 import numpy as np
@@ -78,7 +78,7 @@ if __name__ == "__main__":
             K = 2 * V0 / (Kn * n0)                                  # the density stays, the rate changes. Maxwell molecules: one rate for all
             groups.pair_rate, groups.self_rate = (lambda T, slip: np.full(np.shape(T), K)), (lambda T: np.full(np.shape(T), K / 2))
             chosen = [mm.Fixed(lambda x, y, i=i: (both.densities(x, y)[i],), p) for i, p in enumerate(both.same)]
-            for level in (2, 3):
+            for level in [int(a) for a in sys.argv if a in "123"] or (2, 3):
                 m = mesh(level, 16)
                 for source, terms in (("Boltzmann", mm.group_boltzmann(chosen, limits)), ("own", mm.group_terms(chosen, limits))):
                     head, t = dict(what="boltzmann", case="hot", Kn=Kn, level=level, source_from=source), time.time()

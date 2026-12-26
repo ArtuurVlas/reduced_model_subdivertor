@@ -7,9 +7,10 @@
    size at Kn 10, 1 and 0.1, on a square, an L-shaped room and the JT-60SA sub-divertor shape. The temperature groups do the same. No error in the solver was found.
 2. **At Kn 0.01 the order is about 1.65**, not 2. The cause is known (one collision rate per triangle) and the errors are small: 0.01 % on 10752 triangles.
 3. **At diffuse walls the largest error is only first order** (one value per wall panel). Averages per triangle stay close to second order.
-4. **Against the exact Boltzmann collision integral** (Maxwell molecules only) the three models are good to 0.6 % or better when the gas has one temperature or a cold beam.
-   With 10 % hot gas in cold gas they are off by 0.3 to 5 % (rms) and up to 20 % locally. Temperature groups: (runs busy)
-5. This says nothing yet about real D2, and part 4 depends on the chosen distributions. See "What this does not show".
+4. **Against the exact Boltzmann collision integral** (Maxwell molecules only), without hot gas: Shakhov and ES-BGK are within about 1 % (rms), BGK within 3 %.
+   With 10 % hot gas in cold gas they are off by 0.3 to 5 % (rms) and up to 20 % locally. Two temperature groups bring that down to 0.1 % or less at Kn 10, 1 and 0.4, but
+   **the groups do not converge for this case at Kn 0.2 and 0.1**, and at Kn 0.4 only on the coarser mesh.
+5. This says nothing yet about real D2, and point 4 depends on the chosen distributions. See "What this does not show".
 
 ## The idea
 As with a manufactured solution in CFD: choose the answer, put it into the equation, and add what is left over as a source. Here the unknown is the full velocity
@@ -87,15 +88,36 @@ Rms error of averages per triangle in %, density / temperature. "Mesh" = error w
 | hot 10 | 0.46 / 0.65 | 0.43 / 0.58 | 0.25 / 0.37 | 0.0001 / 0.001 | 0.15 / 0.28 |
 | hot 1 | 2.3 / 3.4 | 2.4 / 3.2 | 1.3 / 1.9 | 0.0002 / 0.001 | 0.94 / 1.9 |
 | hot 0.1 | 2.8 / 3.5 | 3.4 / 4.7 | 1.1 / 1.7 | 0.001 / 0.003 | 1.4 / 3.5 |
-(BKW at lower Kn and the shock: runs busy)
+| BKW 10 | 0.03 / 0.04 | 0.03 / 0.04 | 0.03 / 0.04 | 0.0002 / 0.0001 | 0.14 / 0.20 |
+| BKW 1 | 0.19 / 0.26 | 0.20 / 0.26 | 0.18 / 0.23 | 0.0003 / 0.0001 | 1.4 / 2.0 |
+| BKW 0.1 | 0.62 / 0.77 | 0.70 / 0.83 | 0.45 / 0.54 | 0.0004 / 0.0004 | 14 / 25 |
+| shock 0.3 | 2.0 / 1.1 | 0.25 / 0.32 | 0.63 / 0.36 | 0.0002 / 0.0002 | 6.2 / 6.8 |
+| shock 0.1 | 2.9 / 2.4 | 0.44 / 0.39 | 1.0 / 1.0 | 0.004 / 0.004 | 16 / 20 |
 
-- **Near equilibrium ES-BGK is best, for a cold beam Shakhov.** BGK is worst, as expected: its heat flux is wrong.
+("None" was run on the mesh with 2688 triangles, the rest on 10752. Between those two meshes the model errors
+change by less than 5 % of their value, for the opening by up to 25 %. ES-BGK near equilibrium at Kn 10 is too small to separate from the mesh error.)
+
+- **ES-BGK is best near equilibrium and for BKW, Shakhov for the cold beam and the shock.** BGK is clearly worst where heat flux matters. No model wins everywhere.
+- The shock is the most natural case (source 0.3 of the streaming term, about 1 in the others).
 - **Hot gas in cold gas is the weak point.** Locally the temperature is off by up to 20 % (BGK, Shakhov) and 11 % (ES-BGK) at Kn 0.1. At Kn 10 and 1 all three give a worse density
   than leaving collisions out. My reading: most collisions are cold with cold and leave cold gas
   cold, but a model with one temperature warms those molecules too.
 - Opening at Kn 0.1: the local errors (up to 3 % for BGK) are less certain, because the mesh error is up to 0.2 % there.
 
-**Temperature groups with the exact integral:** runs busy.
+**Temperature groups**, case hot, cold gas and hot gas each in their own group. Rms error in %, density / temperature of the whole gas:
+
+| Kn | triangles | groups | ES-BGK without groups | groups, mesh error |
+|---|---|---|---|---|
+| 10 | 2688 | 0.010 / 0.016 | 0.25 / 0.37 | 0.0005 / 0.005 |
+| 1 | 2688 | 0.054 / 0.084 | 1.3 / 1.9 | 0.0005 / 0.006 |
+| 0.4 | 672 | 0.064 / 0.090 | not run | 0.003 / 0.031 |
+| 0.4 | 2688 | did not settle | not run | did not settle |
+| 0.2 and 0.1 | 672 | did not settle | 1.1 / 1.7 (Kn 0.1) | 0.016 / 0.050 (Kn 0.2), did not settle at 0.1 |
+
+- About 20 times better than the best model without groups. The hot gas on its own is less accurate: density 2 % (Kn 10) to 9 % (Kn 1) rms per triangle, relative to the
+  local hot density, which is nearly zero in much of the room.
+- "Did not settle": the rounds between hot and cold group do not converge. The solver reports this itself, it does not return a wrong answer. It also happens with the model's own
+  source, so the Boltzmann source is not the cause. Each Kn was started from the one before. **This is the main thing to improve that came out of this work.**
 
 ## What this does not show
 - Real D2 molecules do not collide as Maxwell molecules. The size of the model error for D2 can differ.
