@@ -1,18 +1,17 @@
 # Our collision models against published solutions, not against EIRENE (2026-12-26)
 
-Not reviewed yet. Data, scripts and all results: `docs/research/reference_checks/published/` (`references.toml` = every source, table or figure, definitions and stated accuracy; `summary.py` prints every number below).
+Reviewed 2026-12-26: the comparisons were confirmed, the conclusion about EIRENE's rate was too wide and is corrected below ("Corrections after the review"). Second round, with other groups: `2026-12-26-published-references-2.md`. Data, scripts and all results: `docs/research/reference_checks/published/` (`references.toml` = every source, table or figure, definitions and stated accuracy; `summary.py` prints every number below).
 
 ## Answer
 1. **The kind of reference you asked for exists: density, velocity and temperature everywhere, as numbers, in the transitional regime.** Three cases: a cavity with a moving lid (Kn 9 to 0.09), a channel between two reservoirs with gas flowing in and
    out (Kn 10), and a backward-facing step (Kn 0.01). All three are from one group (E. Roohi, 2026) and none is peer reviewed yet: treat them as good, not as certain. A fourth, peer-reviewed case (two boxes joined by a channel, Kn 0.2) has the profiles on the centre line.
 2. **"Exact" is rare.** These are very accurate numerical solutions of the Boltzmann equation (0.05-0.3 %) or particle simulations (DSMC), like the tabulated cavity of your CFD course. Truly exact is only the case without collisions.
-3. **Our solver is right.** It converges to the exact value without collisions (0.02 %), and with the same collision model as the authors it gives their numbers within 0.6 % in 11 of 12 conditions (the other: 1.3 %).
-   So the differences below come from the collision model, not from mesh, directions or speeds.
+3. **Our solver is right.** It converges to the exact value without collisions (0.02 %), and with the same collision model as the authors it gives their numbers within 0.6 % in 11 of 12 conditions of the channel between reservoirs (the other: 1.3 %). Two more same-model checks are less sharp: the step (Shakhov, +1.6 % in flow) and their BGK cavity (0.2-0.4 % of the lid speed).
+   So the differences in the fields, and in flow driven by temperature, come from the collision model. For some flow numbers the reference is not sharp enough to say so: see the step and the cavity at delta 10.
 4. **With the right viscosity all three models do well in the cavity:** velocities within 0.03-0.2 % of the lid speed. Pressure-driven flow: BGK and Shakhov 1-4 % too high, ES-BGK up to 9 %. Flow driven by temperature differences separates them most:
    Shakhov is best, ES-BGK second, plain BGK clearly worst.
-5. **EIRENE's collisions are a poor reference in denser gas, mainly because of their rate, not because of the BGK form.** EIRENE's rate gives D2 a viscosity 1.37 times too low (9.2 against 12.6 uPa s at 300 K).
-   With that rate the flow is 3 % too high at delta 1, 16 % at delta 5, 23 % at delta 10 (long channel) and 18 % too high over the step at Kn 0.01. With the right rate BGK is within 1-3 % in the same cases.
-   In thin gas (delta below 0.5) the rate hardly matters and EIRENE is fine for flow at one wall temperature.
+5. **EIRENE's collision rate is wrong for gas near 300 K, and right near 800 K.** Near 300 K it gives D2 a viscosity 1.38 times too low (9.2 against 12.6 uPa s). In a long channel at 300 K that makes the flow 16 % too high at delta 5 and 23 % at delta 10; below delta 2 the BGK form is the larger part of a 3 % error.
+   **For the production runs (walls 812 K, gas 900-1060 K) the rate is within 1-7 %, and what is left is the BGK form.** In the sub-divertor itself the rate changes the pumping by at most 2.6 % (300 K, Kn 0.3).
 
 delta = size x pressure / (viscosity x sqrt(2kT/m)), about 0.89 / Kn: below 0.1 nearly no collisions, above 50 nearly a fluid.
 
@@ -41,7 +40,7 @@ The figures of Sazhin and Jaiswal were read from the drawing commands inside the
 |---|---|---|---|---|---|
 | delta 0.1 | BGK / Shakhov / ES-BGK | 0.03 / 0.02, all three | 0.2 / 0.2 / 0.2 | 0.5 / 0.3 / 0.2 | +0.2 / +0.2 / +0.3 |
 | delta 1 | BGK / Shakhov / ES-BGK | 0.11 / 0.12 / 0.14 along | 0.5 / 0.7 / 0.8 | 2.5 / 1.2 / 1.7 | +1.3 / +1.3 / +1.8 |
-| delta 10 | BGK / Shakhov / ES-BGK | 0.13 / 0.15 / 0.21 along | 1.4 / 1.8 / 2.1 | 1.5 / 1.8 / 2.0 | +1.4 / +1.6 / +2.3 |
+| delta 10 | BGK / Shakhov / ES-BGK | 0.13 / 0.15 / 0.21 along | 1.4 / 1.8 / 2.1 | 1.5 / 1.8 / 2.0 | +1.1 to +1.5 / +1.3 to +1.7 / +2.0 to +2.4 |
 | delta 1, lid Mach 0.55 | BGK / Shakhov / ES-BGK | 0.12 / 0.12 / 0.15 along | 0.5 / 0.6 / 0.6 | 1.7 / 0.8 / 1.2 | +1.3 / +1.4 / +1.9 |
 | delta 1, lid Mach 1.1 | BGK / Shakhov / ES-BGK | 0.15 / 0.14 / 0.17 along | 0.7 / 0.5 / 0.5 | 1.4 / 0.6 / 0.9 | +1.6 / +1.6 / +2.3 |
 | delta 10 | **EIRENE's rate** | 0.77 | 5.8 | 4.2 | +7.3 |
@@ -59,7 +58,7 @@ speed 1.6 (Shakhov), 1.8 (ES-BGK), 2.2 % (BGK) of its mean; the speed includes t
 | 1.96, 1.12, 1 (small net flow: creep against pressure) | 0.00899 / 0.00901 | -37 / -37 % | -8 / -8 % | -16 / -16 % |
 | 0.16, 0.32, 1 | 0.0582 / 0.0576 | +14 / +15 % | +4 / +6 % | +12 / +13 % |
 
-Class B check: Shakhov against their Shakhov, 12 conditions (Kn 1-20): 11 within 0.6 %, one +1.3 % (there their own value is a 2.4 % extrapolation). That is against their solver on a grid; their particle solution scatters more (up to 1.6 % from ours). They do not state the viscosity law of those runs.
+Class B check: Shakhov against their Shakhov, 12 conditions with diffuse walls (18 more on the page have mirror-like channel walls, which our solver does not have: not run) (Kn 1-20): 11 within 0.6 %, one +1.3 % (there their own value is a 2.4 % extrapolation). That is against their solver on a grid; their particle solution scatters more (up to 1.6 % from ours). They do not state the viscosity law of those runs.
 
 **Step, Kn 0.01, pressure ratio 2.** Differences in % (fields: rms over the rms of the field, temperature as T minus wall). Mesh 40 cells over the height.
 
@@ -70,6 +69,7 @@ Class B check: Shakhov against their Shakhov, 12 conditions (Kn 1-20): 11 within
 | ES-BGK | +0.3 / +2.2 | 1.0 | 0.5 | 5.1 |
 | BGK with EIRENE's rate (20 cells) | +18 / +21 | 24 | 3.9 | 102 |
 
+**The flow cannot rank the models:** DSMC and Boltzmann differ by 1.9 %, the three models by 1 %. The temperature can: BGK's 43 % is about 1.1 % of the wall temperature (3 K at 300 K), ten times the error of the other two. As a same-model check: our Shakhov flow is 1.6 % above theirs.
 Our Shakhov solution is nearer to the DSMC (+0.2 %) than theirs (-1.4 %). Not explained: they say their inlet and outlet conditions differ from those of the DSMC; we used the ones of the DSMC. We had to assume that Kn uses the VHS free path.
 
 **Box-channel-box, 600 to 300 K at equal pressure, Kn 0.2** (thermal creep). Centre line against the Boltzmann equation, rms (mean) in %, finest mesh; speed relative to its peak of 10.7 m/s:
@@ -99,7 +99,7 @@ delta 0.1: BGK +0.2 %. delta 1: BGK +1.4 to +1.6 % at every distance (5, 10, 20,
 **Channel as long as high:** exact 0.6844 without collisions, ours 0.6845. delta 1: BGK +1.9, ES-BGK +3.4 %. delta 10: BGK +4.4, ES-BGK +4.6 % (EIRENE's rate +9 %).
 
 **Not used: channel ten times as long as high.** All our models are 4-10 % above Sazhin (BGK +3.6 % at delta 1, +8 % at delta 10), although without collisions we have the exact value (0.2405, exact 0.2406).
-The flow of Wu's long channel, without any solver of ours, also points to higher values than Sazhin (`long_into_vacuum.py`). Either that curve is low or its definition differs in a way we did not find. This also puts a question mark behind the +4.4 % just above.
+The flow of Wu's long channel, without any solver of ours, also points to higher values than Sazhin (`long_into_vacuum.py`). Either that curve is low or its definition differs in a way we did not find. The mismatch grows with length at delta 10 (slit +0.4, l/h 1 +4.4, l/h 10 +8 %) but not at delta 1: the +4.4 % just above is doubtful too, and nothing here rests on it.
 
 ## Is our own error small enough?
 ![Convergence](2026-12-26-published-references-convergence.png)
@@ -116,17 +116,36 @@ Mesh, directions and speeds were refined separately. Black line: distance from t
 | Slit, delta 1 / 10 | 2, 4, 8 | - / 2.7 | 0.01 / 0.03 % | 0.01 % | 0.01 % |
 | Long channel, BGK | 4, 8, 16 | 1.8 | 0.1 % | 0.15 % (delta 0.5), 0.07 % (delta 1) | not tested |
 
+The table is for flows averaged over the volume, which settle unusually fast. The gas that really passes the openings, which is what pumping means, needs a finer mesh. Same runs (reviewer, repeated here):
+
+| Flow through the openings | coarse | middle | fine | limit |
+|---|---|---|---|---|
+| Long channel, delta 1, BGK, 4 / 8 / 16 cells | +12 % | +3.3 % | +0.8 % | 1.537 (published 1.539) |
+| Between reservoirs, T ratio 1.96 | +2.7 % | +0.7 % | +0.2 % | 0.0083 |
+| the same, volume average | -1.1 % | -0.2 % | 0.0 % | 0.0083 |
+
+Both ways go to the same limit, so no conclusion changes.
+
 So the mesh limits in most cases; directions matter as much in the long channel and between the reservoirs, speeds never. Not refined: Shakhov and ES-BGK in the long channel, slit cases at delta 0.1, most channels into vacuum, EIRENE's rate (one mesh or two). Their mesh error is that of the refined neighbours, about 0.1-0.5 %.
 The published BGK cavity is not a sharp test: its hard-sphere sister with the same code and mesh has 4 % too little return flow, and that is what we see against its BGK (velocity 0.2-0.4 % rms, twice the difference from the good Boltzmann solution).
 
 ## What this means for EIRENE as a reference
-- Agreement with EIRENE shows that we solve the same equation, no more. For D2 in gas denser than delta 1 a model that agrees with EIRENE has the pressure-driven flow wrong by 3 %, rising to 30 % at delta 50.
-- The rate is the larger error and the easy one: BGK with the measured viscosity already repairs most of the flow. What stays with BGK is heat: temperature 43 % off in the step, and a flow driven by temperature alone 16 % too slow (box-channel-box).
+- Agreement with EIRENE shows that we solve the same equation, no more. How far that equation is from real D2 depends on the temperature of the gas. EIRENE's rate over that of real D2 (from the measured viscosity; above 2200 K extrapolated):
+
+| T [K] | 200 | 300 | 400 | 600 | 812 | 1000 | 1500 | 2000 | 3000 |
+|---|---|---|---|---|---|---|---|---|---|
+| ratio | 1.56 | **1.38** | 1.26 | 1.11 | **1.01** | 0.95 | 0.84 | 0.77 | 0.73 |
+
+- The "factor 1.37" runs in this report therefore stand for gas near 300 K only, not for the production runs with walls at 812 K.
+- In a long channel at 300 K: at delta 1 +3.0 %, of which BGK +2.5 and the rate 0.5; at delta 2 +7.6 (rate 5); at delta 5 +16 (rate 14); at delta 10 +23 (rate 22).
+- **In the sub-divertor itself the effect is much smaller** (audit of 2026-12-24, same solver): EIRENE's rate gives +2.6 % pumping at Kn 0.3 and +1.2 % at Kn 0.05 with walls of 300 K, and -0.6 % at 812 K (Kn 1), where Shakhov instead of BGK changes +2.8 %.
+- What BGK gets wrong at any rate is heat: temperature in the step, and a flow driven by temperature alone 16 % too slow (box-channel-box). These references are for atoms; D2 also carries heat in its rotation, so the size of this error does not carry over to D2.
 - "EIRENE's rate" here is BGK with a constant rate, 1.37 times the collisions that the gas should have. It was run in our solver, not in EIRENE. The published gases are hard spheres or VHS, not D2.
 - In the case with T2/T1 0.16 this variant is 40 % off, but its cold side is 48 K, where neither the constant rate nor a hard sphere describes D2. Do not use that number.
 - No model wins everywhere. Pressure-driven flow: BGK is nearest, ES-BGK worst. Flow and heat driven by temperature: Shakhov is nearest, BGK worst. Shakhov has the smallest worst case but finds no solution next to a vacuum.
 
 ## Weak points found in our solver (nothing was changed)
+0. **For you to know: Shakhov, the best model for cold gas, has no solution next to a vacuum, and `dvm.solve` does not say in its result whether it converged** (only a warning). A "converged" entry would be a small change; not made.
 1. **Next to a vacuum many cases find no solution:** Shakhov in a slit or short channel (delta 1 and 10); ES-BGK in the slit with a large outer room (30 widths, delta 0.1, 1 and 10); BGK at delta 100. For the others the vacuum side was stepped down in density and extrapolated (checked: 0.05 %).
 2. One ES-BGK run (slit, delta 1, room 30) came back with a flow of 1.85 instead of about 1.19. It did warn ("not converged", balance 0.5 % off), so it is no silent error, but a script that ignores warnings would use it.
 3. The solver knows no moving walls. The lid was made of absorbing gates that send back what they receive, with the lid's velocity (`lid_cavity.py`): exact, and no change to `collisions/`.
@@ -148,6 +167,14 @@ The published BGK cavity is not a sharp test: its hard-sphere sister with the sa
 | Vargas, Tatsios, Valougeorgis, Stefanov, Phys. Fluids 26 (2014) 057101, doi 10.1063/1.4875235 | closed box with walls of different temperature, DSMC and Shakhov |
 | Varoutis, Day, Sharipov, Vacuum 86 (2012) 1952 (number not checked) | finite channels, pressure ratios |
 | Berman & Maegley, Phys. Fluids 15 (1972) 772 (number not checked) | printed values of the exact case |
+
+## Corrections after the review (2026-12-26)
+1. **Wrong: "EIRENE's collisions are a poor reference in denser gas ... 3 %, rising to 30 %".** It had no temperature with it. True near 300 K and in a long channel; not at 812 K and not for the sub-divertor. Rewritten in answer 5 and "What this means for EIRENE".
+2. Cavity, delta 10: vortex flow +1.1 to +1.5 % for BGK, not +1.4 %. The reference has 0.4 % net flow through the middle, where there must be none.
+3. "The differences come from the collision model" now limited to fields and temperature-driven flow; the step's flow is uncertain by 2 %.
+4. Same-model checks: the step and the BGK cavity are now named, and the 18 conditions with mirror-like walls that were not run.
+5. Mesh error of the flow through openings added. The result files and the convergence figure were missing from git; added.
+6. Left out without a word in the first version: the peer-reviewed cavity of Ghiroldi & Gibelli (J. Comput. Phys. 2014). It is in the second report.
 
 ## What was run
 Everything above on cores 15 and 16, 0.5 s to 4 minutes per run. Four fast cases are now tests in `tests/test_benchmarks.py`: exact channel, fields between two reservoirs, cavity fields, thermal creep between boxes.

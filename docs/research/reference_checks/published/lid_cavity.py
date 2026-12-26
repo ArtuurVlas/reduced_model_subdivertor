@@ -13,15 +13,16 @@ from common import HERE, MODELS, T1, V1, Grid, density, dvm, law, line
 CASES = {"d01": (.1, .05), "d1": (1.0, .05), "d10": (10.0, .05), "f1": (1.0, .5), "f2": (1.0, 1.0)}          # delta, U / sqrt(2 k T / m)
 
 
-def run(case, model, m=24, D=48, S=None, omega=.5, factor=1.0, tol=1e-7, goal=1e-6):
-    delta, U = CASES[case]
+def run(case, model, m=24, D=48, S=None, omega=.5, factor=1.0, tol=1e-7, goal=1e-6, shape=lambda x: np.sin(np.pi * x)**2):
+    """case: a name in CASES or (delta, U); shape: lid speed over x, relative to U."""
+    delta, U = CASES[case] if isinstance(case, str) else case
     x = line(0, 1, m, .3, .3)
     g = Grid(x, x, lambda x, y: True, lambda x, y, nx, ny: (f"gate{x:.9f}",) * 2 if ny > 0 else ("wall", "wall"), D)
     P = g.mesh.panels
     lid = np.flatnonzero(P["label"] != "wall")
     names, xl, length = P["label"][lid], (P["p0"][lid, 0] + P["p1"][lid, 0]) / 2, P["length"][lid]
     target = density(delta * factor)
-    speed = U * V1 * np.sin(np.pi * xl)**2
+    speed = U * V1 * shape(xl)
     z, s, Z, G, inner = np.ones(m), None, [], [], 0
     for it in range(60):
         s = dvm.solve(None, None, {k: {"n": target * a, "T": T1, "V": np.array([v, 0, 0])} for k, a, v in zip(names, z, speed)}, rate=law(omega), zeta_pump=1.0, D=D, S=S, mesh=g.mesh, start=s, tol=tol,
