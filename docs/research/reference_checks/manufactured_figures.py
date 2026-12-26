@@ -26,8 +26,8 @@ def convergence():
         h = np.array([0.012, 0.12])
         a.loglog(h, 100 * 0.9 * h**2, "--", color=SOFT, lw=1)
         a.text(0.035, 100 * 0.9 * 0.035**2 * 1.7, "slope 2", color=SOFT, ha="right")
-        a.set(title=f"Mesh, Kn {Kn}", xlabel="size of a triangle / size of the room", ylim=(5e-4, 2))
-    ax[0, 0].set_ylabel("rms error [%]"); ax[0, 0].legend(fontsize=7, frameon=False, loc="lower right")
+        a.set(title=f"Mesh, Kn {Kn}", xlabel="size of a triangle / size of the room", ylim=(5e-5, 2))
+    ax[0, 0].set_ylabel("rms error [%]"); ax[0, 0].legend(fontsize=6.5, frameon=False, loc="lower center", ncol=2, columnspacing=1, handlelength=1.6)
     wall = [r for r in rows("rest2.jsonl") if r["what"] == "walls" and "error" in r]
     names = (("mean n", 0, "rms, triangle averages", BLUE, "o"), ("n", 0, "rms, inside triangles", ORANGE, "s"), ("n", 1, "largest, inside triangles", AQUA, "^"))
     r = [x for x in wall if x["Kn"] == 1 and x["D"] == 96]
