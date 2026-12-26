@@ -14,7 +14,7 @@ data = "sazhin.json"
 [vacuum_channel]
 class = "C"
 what = "plane channel of length l and height h between a gas and vacuum"
-source = "O. Sazhin, Rarefied gas flow through a channel of finite length into a vacuum, JETP 109 (2009) 700; open: https://www.jetp.ras.ru/cgi-bin/dn/r_136_811.pdf"
+source = "O. Sazhin, Rarefied gas flow through a channel of finite length into a vacuum, ZhETF 136 no. 4 (2009) 811 = JETP 109 (2009) 700 (the English page number was not checked); open: https://www.jetp.ras.ru/cgi-bin/dn/r_136_811.pdf"
 place = "Fig. 2a, read from the drawing commands by read_sazhin.py: +-0.002 (l/h 1 and 10), +-0.004 (0.5 and 5: triangles, their centre is not sure)"
 method = "DSMC, hard spheres, diffuse walls; stated total error 0.2 %"
 quantity = "as slit"
@@ -24,7 +24,7 @@ data = "sazhin.json"
 [box_channel_box]
 class = "C"
 what = "two boxes joined by a channel: gas enters at 600 K, leaves at 300 K, same pressure; linear wall temperature in the channel"
-source = "S. Jaiswal, A. Pikus, A. Strongrich, I. Sebastiao, J. Hu, A. Alexeenko, arXiv 1905.01385 (Phys. Fluids 31 (2019) 082002)"
+source = "S. Jaiswal, A. Pikus, A. Strongrich, I. Sebastiao, J. Hu, A. Alexeenko, arXiv 1905.01385 (Phys. Fluids 31 (2019) 082002, doi 10.1063/1.5108665)"
 place = "table tab_shortMicroChannel_conditions, schematic, and the figure with profiles on the centre line, read from the drawing commands by read_box_channel_box.py (exact to the line width)"
 method = "Boltzmann equation (DGFS, 127 elements of third order, 32^3 velocities; gas without rotation) and DSMC (SPARTA, N2 with rotation), VHS omega 0.74"
 quantity = "density, temperature and speed on the centre line; Kn 0.2 on H = 1 micrometre with the VHS free path at 6.62e24 / m^3"
@@ -42,11 +42,12 @@ accuracy = "stated: 5e-4 U over the cavity, 1e-3 U under the lid"
 U = { d01 = 0.0707106781, d1 = 0.0707106781, d10 = 0.0707106781, f1 = 0.7071067812, f2 = 1.4142135624 }
 delta = { d01 = 0.1, d1 = 1.0, d10 = 10.0, f1 = 1.0, f2 = 1.0 }
 data = "cavity.npz"
+bgk = "cavity_bgk.npz (read_cavity_bgk.py): BGK of the same cavities, class B, finite volumes 128 x 128, from the interactive benchmark of the same group. Its accuracy is not stated; their hard-sphere solution with that code and mesh has 4 % too little return flow at delta 0.1-1, so the same is to be expected here"
 
 [cavity_uniform_lid]
 class = "C"
 what = "square cavity, uniform lid speed; hard spheres"
-source = "G. P. Ghiroldi, L. Gibelli, A direct method for the Boltzmann equation based on a pseudo-spectral velocity space discretization, arXiv 1303.6825 (J. Comput. Phys. 258 (2014) 568)"
+source = "G. P. Ghiroldi, L. Gibelli, A direct method for the Boltzmann equation based on a pseudo-spectral velocity space discretization, arXiv 1303.6825 (J. Comput. Phys. 258 (2013) 568, doi 10.1016/j.jcp.2013.10.055)"
 place = "Table 1; Kn = viscosity v0 / (p L), so delta = 1 / Kn"
 quantity = "G / Ma and D / Ma, Ma = lid speed / sqrt(5/3 R T0); G flow rate of the vortex, D drag; definitions are in other papers, not read"
 accuracy = "G 0.5-0.7 %, D 1.7-2.6 %"
@@ -56,12 +57,40 @@ values = [[0.02, 0.0, 0.2340, 0.1741], [0.02, 0.4, 0.2278, 0.1797], [0.1, 0.0, 0
 [long_channel]
 class = "C"
 what = "plane channel, small pressure gradient along it"
-source = "L. Wu, J. Zhang, H. Liu, Y. Zhang, J. M. Reese, A fast iterative scheme for the linearized Boltzmann equation, arXiv 1612.04488 (J. Comput. Phys. 338 (2017) 431)"
+source = "L. Wu, J. Zhang, H. Liu, Y. Zhang, J. M. Reese, A fast iterative scheme for the linearized Boltzmann equation, arXiv 1612.04488 (J. Comput. Phys. 338 (2017) 431, doi 10.1016/j.jcp.2017.03.002)"
 place = "Table 1 (table_poiseuille_1d_compare), columns SIS"
 method = "linearised Boltzmann equation, fast spectral operator; differences between their two schemes at most 0.5 %"
-quantity = "M = G / 2 with G as in Sharipov & Seleznev 1998. Printed to 0.001"
+quantity = "M = G / 2 with G as in Sharipov & Seleznev 1998. Printed to 0.001. The hard-sphere column uses the first approximation of the viscosity: its slope between delta 50 and 100 is 0.0819 per delta, not 1/12 = 0.0833 as for Maxwell molecules; so real delta = table delta / 1.016 (our conclusion)"
 # delta, M hard spheres, -Q hard spheres, M Maxwell molecules, -Q Maxwell molecules
 values = [
   [0.01, 1.459, 0.662, 1.352, 0.549], [0.05, 1.103, 0.474, 1.033, 0.398], [0.1, 0.978, 0.402, 0.926, 0.344], [0.5, 0.782, 0.253, 0.767, 0.233],
   [1.0, 0.753, 0.196, 0.751, 0.188], [2.0, 0.780, 0.142, 0.789, 0.143], [5.0, 0.971, 0.080, 0.992, 0.085], [10.0, 1.352, 0.046, 1.383, 0.050],
   [20.0, 2.154, 0.024, 2.199, 0.027], [30.0, 2.968, 0.017, 3.025, 0.019], [50.0, 4.603, 0.010, 4.686, 0.012], [100.0, 8.699, 0.005, 8.848, 0.006]]
+
+[creep_channel]
+class = "C (hard spheres: Boltzmann equation, DSMC) and B (Shakhov model)"
+what = "channel of height h and length 5 h between two square reservoirs of side 10 h; wall temperature linear along the channel; cases D3 D4 D5: T2/T1 0.16 1.96 1.21, p2/p1 0.32 1.12 0.88"
+source = "E. Roohi, Boltzmann-SI, https://ehsan-roohi.github.io/Boltzmann-SI/thermal-creep/ (December 2026, read 2026-12-26). Web page with open data, not peer reviewed"
+place = "files D5_boltzmann_fields.csv, D5_dsmc_channel.dat, hard_sphere_all_kn.csv, shakhov_all_kn.csv, mass_flow_runs.csv; fields to creep_channel.npz by read_creep_channel.py"
+boundary = "only the outer ends of the reservoirs open (Maxwellian of the reservoir), all other walls diffuse; reservoir walls at the temperature of their reservoir"
+quantity = "flow = integral of rho u_x over the gap / (rho1 h sqrt(2 R T1)), mean over the channel. Kn = hard-sphere free path / h at reservoir 1; delta = 0.8885 / Kn"
+accuracy = "D5 at Kn 10: Boltzmann 0.2 %, DSMC 0.3 % (flow). The published Boltzmann FIELD is one run (r 6, 56^3 velocities, flow 0.01891) without the corrections that lead to 0.01912: about 1 % too slow. Other Kn: differences between the two methods below"
+data = "creep_channel.npz"
+relaxation_models_same_mesh = { boltzmann = 0.01923, BGK = 0.018868, Shakhov = 0.019181, "ES-BGK" = 0.019321 }
+# case, Kn, DSMC, Boltzmann
+hard_spheres = [["D5", 10, 0.019036, 0.01912], ["D5", 5, 0.0184633, 0.018436], ["D4", 1, 0.00898778, 0.009007], ["D3", 1, 0.0582309, 0.057583]]
+# case, Kn, particle solution, discrete velocities (extrapolated)
+shakhov = [["D3", 1, 0.0609109, 0.0611029], ["D3", 5, 0.0355678, 0.0356342], ["D3", 10, 0.0295865, 0.0293683], ["D3", 20, 0.0252739, 0.0252746], ["D4", 1, 0.00816166, 0.00818762], ["D4", 5, 0.0155471, 0.0155958],
+  ["D4", 10, 0.0173453, 0.0173917], ["D4", 20, 0.0184923, 0.0185118], ["D5", 1, 0.0168995, 0.0168776], ["D5", 5, 0.0184896, 0.018495], ["D5", 10, 0.0189123, 0.0190452], ["D5", 20, 0.019397, 0.0194151]]
+
+[step]
+class = "C (DSMC, Boltzmann equation) and B (Shakhov model)"
+what = "channel 5 H x H with a step 0.5 H high up to x = 1.5 H, pressure ratio 2, Kn 0.01, walls and entering gas at T_w"
+source = "E. Roohi, Boltzmann-SI, https://ehsan-roohi.github.io/Boltzmann-SI/step/ (December 2026, read 2026-12-26). Web page with open data, not peer reviewed; geometry of Mahdavi et al. 2022"
+place = "benchmark/data/step_vhs_kn001.json (maps, H/40), reduced to step.npz by read_step.py"
+method = "DSMC (SPARTA, 1000 x 200 cells); Boltzmann with a fast spectral operator (20790 cells); Shakhov, discrete velocities (11098 cells). VHS, omega 0.74"
+boundary = "entering gas: given pressure, velocity = local mean velocity (DSMC); the page says that the deterministic solvers have other conditions at inlet and outlet, not described. Definition of the free path in Kn not given: VHS assumed (delta = 73.1)"
+quantity = "flow = integral of rho u_x over the height, units rho_in, sqrt(R T_w), H"
+accuracy = "flow: DSMC 0.14 % statistical, its two halves differ 0.5 %; Boltzmann -1.9 % and Shakhov -1.4 % from DSMC, not explained. T - T_w in DSMC has 4.6 % noise"
+flow = { dsmc = 0.1957, boltzmann = 0.1920, shakhov = 0.1930 }
+data = "step.npz"

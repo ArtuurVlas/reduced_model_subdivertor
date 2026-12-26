@@ -7,7 +7,8 @@ import time
 
 import numpy as np
 
-from common import HERE, MODELS, T1, V1, Grid, density, dvm, groups, join, law, line, reference_temperature
+from common import HERE, MODELS, RATE, T1, V1, Grid, density, dvm, groups, join, law, line, reference_temperature
+from collisions.gas import rate_d2
 
 MASS, D27420 = 46.5e-27, 27420.0
 V_N2 = np.sqrt(2 * 1.380649e-23 * T1 / MASS)
@@ -30,12 +31,13 @@ def grid(m, D):
 
 def run(model, m=8, D=48, S=None, omega=.74, factor=1.0, g=None):
     g = g or grid(m, D)
-    n2 = density(DELTA * factor)
+    scale = RATE / rate_d2(T1) if model == "groups" else 1.0       # hot groups always collide with the cross section of real D2: take the density at which real D2 has this rarefaction
+    n2 = density(DELTA * factor) * scale
     P = g.mesh.panels
     T_wall = {s: 600.0 if s == "hot" else 300.0 if s == "cold" else 600 - 300 * (float(s.split()[1]) - 2) / 5 for s in np.unique(P["segment"][P["label"] == "wall"])}
     gates = {"gate1": {"n": n2 / 2, "T": 600.0}, "gate2": {"n": n2, "T": 300.0}}
     if model == "groups":
-        s = groups.solve(None, None, gates, rate=law(omega), zeta_pump=1.0, D=D, S=S, mesh=g.mesh, T_wall=T_wall, tol=1e-5)
+        s = groups.solve(None, None, gates, rate=lambda T: law(omega)(T) / scale, zeta_pump=1.0, D=D, S=S, mesh=g.mesh, T_wall=T_wall, tol=1e-5)
     else:
         s = dvm.solve(None, None, gates, rate=law(omega) if model != "none" else 0, zeta_pump=1.0, D=D, S=S, mesh=g.mesh, T_wall=T_wall, tol=1e-6, accelerate=model != "none",
                       prandtl=MODELS.get(model, MODELS["BGK"])["prandtl"], es=model == "ES-BGK")
@@ -88,6 +90,9 @@ if __name__ == "__main__":
         s = r["s"]
         x = np.linspace(0, 9, 19)
         n, T, u = centre(r, x)
+        c, w = r["grid"].mesh.xy[r["grid"].mesh.tri].mean(1), r["grid"].mesh.area
+        k = (c[:, 0] > 2) & (c[:, 0] < 7)
+        res.update(net_flow=round(float((s["n"] * s["u"][:, 0] * w)[k].sum() / 5 / (r["n1"] * V1)), 7))      # through the channel, in n(300 K) v(300 K) height
         res.update(cells=s["mesh"].K, balance=round(float(s["balance"]), 6), speed_peak=round(float(centre(r, np.linspace(0, 9, 181))[2].max()), 4), flow=float(s["fractions"]["gate2"]), T_mid=round(float(T[9]), 3), n_mid=round(float(n[9]), 5), rms_max_mean_percent=compare(r))
     except Exception as e:
         res.update(failed=str(e)[:150])
