@@ -12,6 +12,10 @@ outlet); take their numbers, not their method, and compare all our models. Four 
 | Size of each approximation, time step at Kn 0.3 | collision-research | 2026-12-25-why-not-exact.md |
 | D atoms, D with D2 | atoms, av/atoms | 2026-12-26-atoms-design.md, -atoms-results.md |
 Every finished track goes to a reviewer agent, then a report to the user.
+**User, 2026-12-26 (evening): the benchmark cases with accurate solutions are the main thing; Claude decides itself which local runs to do** (Slurm jobs are still asked). Order when cores or usage are short:
+1. Published references (done, 6a872e4 on av/benchmarks, with the reviewer) and constructed solutions (av/manufactured). Then: corrections, one command that runs all benchmarks for all models, more references from other groups.
+2. Note on the size of the approximations. 3. run10 loop. 4. D atoms (reviewed; corrections, then plate 74). 5. EIRENE copy of run10 with corrected masses on the D-D2 cards, scratch only.
+Not now: temperature groups for D-D2.
 
 ## FIRST (user, 2026-12-25 about 12:00; goes before the ladder below)
 Stick to the basics: one working model with the core physics, the same settings for every case, nothing tuned. It does not have to be 100 % accurate.
