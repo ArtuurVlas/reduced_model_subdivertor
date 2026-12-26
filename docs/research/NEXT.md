@@ -20,6 +20,7 @@ State 23:20:
 - **Published references, first round: reviewed** (solver confirmed; Shakhov best for cold gas, BGK worst when temperatures differ; EIRENE's rate 1.38 x real D2 at 300 K, 1.01 at 812 K, 0.84 at 1500 K). Second round (other groups, hot gas, one command for all benchmarks) running.
 - **Constructed solutions: done** (24be645 on av/manufactured), with the reviewer. Solver second order; groups about 20 x better than ES-BGK with hot gas, but they do not settle at Kn 0.4 and below in that case: first thing to work on if confirmed.
 - **D atoms and run10 with plate 74: reviewed twice**, note being corrected. Pumped in run10 uncertain by about 5 % because we let the gas enter straight down (cosine), while EIRENE's gas skims across the gates.
+- **run10 loop done** (051f04a), with the reviewer. Plasma of run10: -1.9 / -4.3 / +5.1 % (pumped, gate 1, gate 2) against EIRENE alone, mostly the hand-over at the gates. Masses on the D-D2 cards swapped in EIRENE: rates equal, pumping +4.2 +- 1.0 %.
 - **After the benchmarks: direction and place of D and D2 at the gates as input.** Same cause as gate 1 coming out low (2026-12-25-why-gate1-is-low.md). Momentum per triangle is in fort.46.
 
 ## FIRST (user, 2026-12-25 about 12:00; goes before the ladder below)
@@ -56,7 +57,7 @@ Stick to the basics: one working model with the core physics, the same settings 
   To choose with the user: speed of the hot cases, then atoms. Not checked: hot walls with groups, inflow near 424 K.
 - Still finishing, started before this: fine-cell simulations a51-a54, reviewer (findings in claude_keep/reviewer/findings.md).
 - Parked: run10 with only D2-D2 in EIRENE (scratch coupling_test/real10_only_d2d2, done) against our solver (real_case_model.py, geometry jt60sa_subdivertor_run10; not working yet).
-  **Open problem:** at the pump surface of run10 hits minus re-emitted D2 is 2 % of the hits, not the 5 % of the input, and the gas below the gates is 4 % out of balance when 5 % is assumed.
+  **SOLVED 2026-12-26 (2026-12-26-run10-pump-and-loop.md): D that leaves the pump as D2, and plate 74 missing from our list; the pump takes 5.000 %.** Was: at the pump surface of run10 hits minus re-emitted D2 is 2 % of the hits, not the 5 % of the input, and the gas below the gates is 4 % out of balance when 5 % is assumed.
   Sort this out before using any run10 number with "0.05 x hits"; the relative change of the hits (+31 %) does not use it.
 
 ## Ladder: one step at a time, each with its test before going on
