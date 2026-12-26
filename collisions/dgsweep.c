@@ -23,10 +23,12 @@ int order(long K, long ND, const double *xy, const int *tri, const int *nb, cons
 /* src, mom (K,3,6): n, n ux, n uy, n theta, Qx, Qy per cell corner; Q = int C C^2 f, C relative to the flow (twice the heat flux),
    only with full. pr: Prandtl number of the Shakhov model, 1 = BGK. sig (K): nu / v0 [1/m]. em (B): emitted flux as the density
    of gas at T0 that gives it; shape (B,S,2): g and h of the emitted gas for em = 1 (depends on the wall temperature). gin (B,ND,S,2) or NULL: gas coming in from outside (g, h); gout (same) or NULL: mean g, h leaving per panel.
+   plate (K,3), through (B,2), or NULL: panel on this side of an edge that is part of a plate, else -1; share that comes in from the other side of it, and share of what arrives that goes on.
+   arr, gout: at a plate only what is stopped there.
    arr, arrE (B): arriving particle and energy flux per length. w: weight of a direction. */
 void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri, const int *nb, const int *ord,
               const double *ex, const double *ey, double w, const double *c, const double *q, const double *sig,
-              const double *src, const double *em, const double *shape, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE, double ref, const double *mix, const double *other, const double *stress, double *stressout, const double *gain, const double *aniso)
+              const double *src, const double *em, const double *shape, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE, double ref, const double *mix, const double *other, const double *stress, double *stressout, const double *gain, const double *aniso, const int *plate, const double *through)
 {
     double *tot = calloc(27 * K, sizeof(double));
     memset(mom, 0, 18 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double));
@@ -45,9 +47,11 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
             for (int k = 0; k < 3; k++) {
                 int p = k, u = (k + 1) % 3; double F = f[k] / 6; int nn = nb[3 * t + k];
                 if (f[k] > 0) { L[p][p] += 2 * F; L[u][u] += 2 * F; L[p][u] += F; L[u][p] += F; continue; }
-                if (nn < 0) { double x = -3 * F * em[-1 - nn]; const double *y = shape + 2 * (-1L - nn) * S; for (long s = 0; s < S; s++) { rg[p][s] += x * y[2 * s]; rg[u][s] += x * y[2 * s]; rh[p][s] += x * y[2 * s + 1]; rh[u][s] += x * y[2 * s + 1]; }
-                    if (gin) for (long s = 0; s < S; s++) { const double *y = gin + 2 * (((-1L - nn) * ND + d) * S + s); rg[p][s] -= 3 * F * y[0]; rg[u][s] -= 3 * F * y[0]; rh[p][s] -= 3 * F * y[1]; rh[u][s] -= 3 * F * y[1]; }
-                    continue; }
+                long own = plate ? plate[3 * t + k] : -1;
+                if (nn < 0 || own >= 0) { long b_ = nn < 0 ? -1L - nn : own; double x = -3 * F * em[b_]; const double *y = shape + 2 * b_ * S; for (long s = 0; s < S; s++) { rg[p][s] += x * y[2 * s]; rg[u][s] += x * y[2 * s]; rh[p][s] += x * y[2 * s + 1]; rh[u][s] += x * y[2 * s + 1]; }
+                    if (gin) for (long s = 0; s < S; s++) { const double *y = gin + 2 * ((b_ * ND + d) * S + s); rg[p][s] -= 3 * F * y[0]; rg[u][s] -= 3 * F * y[0]; rh[p][s] -= 3 * F * y[1]; rh[u][s] -= 3 * F * y[1]; }
+                    if (nn < 0) continue;
+                    F *= through[2 * own]; }
                 int np = 0, nu = 0; for (int i = 0; i < 3; i++) { if (tri[3 * nn + i] == v[p]) np = i; if (tri[3 * nn + i] == v[u]) nu = i; }
                 const double *gp = g + (3L * nn + np) * S, *gu = g + (3L * nn + nu) * S, *hp = h + (3L * nn + np) * S, *hu = h + (3L * nn + nu) * S;
 #pragma omp simd
@@ -121,10 +125,11 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
                 for (long s = 0; s < S; s++) { An[i] += q[s] * gi[s]; P[i] += q[s] * c[s] * gi[s]; double e2 = c[s] * c[s] * gi[s] + hi[s]; En[i] += q[s] * e2; R += q[s] * c[s] * e2; P2 += q[s] * c[s] * c[s] * gi[s]; }
                 double *mi = m + 27 * t + 9 * i; mi[4] += w * ex[d] * R; mi[5] += w * ey[d] * R; mi[6] += w * ex[d] * ex[d] * P2; mi[7] += w * ex[d] * ey[d] * P2; mi[8] += w * ey[d] * ey[d] * P2; mi[0] += w * An[i]; mi[1] += w * ex[d] * P[i]; mi[2] += w * ey[d] * P[i]; mi[3] += w * (En[i] / 1.5 - An[i]);
             }
-            for (int k = 0; k < 3; k++) if (nb[3 * t + k] < 0 && f[k] > 0) {
-                int B0 = -1 - nb[3 * t + k], u = (k + 1) % 3; double E = 0;
+            for (int k = 0; k < 3; k++) if ((nb[3 * t + k] < 0 || (plate && plate[3 * t + k] >= 0)) && f[k] > 0) {
+                int wall = nb[3 * t + k] < 0, B0 = wall ? -1 - nb[3 * t + k] : plate[3 * t + k], u = (k + 1) % 3; double E = 0;
                 for (long s = 0; s < S; s++) E += q[s] * c[s] * (c[s] * c[s] * (G[k * S + s] + G[u * S + s]) + Hh[k * S + s] + Hh[u * S + s]);
                 if (gout) for (long s = 0; s < S; s++) { double *y = gout + 2 * ((B0 * ND + d) * S + s); y[0] = .5 * (G[k * S + s] + G[u * S + s]); y[1] = .5 * (Hh[k * S + s] + Hh[u * S + s]); }
+                if (!wall) { double stop = 1 - through[2 * B0 + 1]; if (gout) for (long s = 0; s < 2 * S; s++) gout[2 * (B0 * ND + d) * S + s] *= stop; ar[B0] += stop * w * f[k] / 2 * (P[k] + P[u]); aE[B0] += stop * w * f[k] / 2 * E; continue; }
                 ar[B0] += w * f[k] / 2 * (P[k] + P[u]); aE[B0] += w * f[k] / 2 * E;
             }
         }

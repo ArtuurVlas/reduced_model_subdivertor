@@ -8,11 +8,16 @@ A geometry is a plain dict:
     corners        (K, 2) [m], each corner once, counter-clockwise (gas on the left)
     edge_segment   (K,) segment name of the edge from corner k to corner k + 1 (cyclic)
     probe          (2,) [m] point where run.py prints the moments, or None
+    plates         only if there are any: list of {"name", "role", "points" (k, 2) [m], "through" (front, back)}
 
 Geometry file (TOML), see geometries/*.toml: title, unit ("m" or "mm"), optional probe,
 and [[segment]] tables with name, role and points. A segment starts at its first point
 and runs through its points to the first point of the next segment (the last one back
 to the first).
+Optional [[plate]] tables: thin plates in the gas, with name, points (first to last, not closed; every point a corner of the
+boundary or inside the gas) and through: the share of the gas that goes straight on, one number or [front, back] by the side it hits
+(front: left of the line from the first point to the last). The rest meets a wall, or with role = "pump" the pump, in front only.
+Only collisions/dvm.py and what is built on it know plates; the view factors refuse them.
 """
 import math
 import tomllib
@@ -22,7 +27,7 @@ import numpy as np
 
 ROLES = ("wall", "pump", "gate")
 UNITS = {"m": 1.0, "mm": 1e-3}
-FILE_KEYS = ("title", "unit", "probe", "segment")
+FILE_KEYS = ("title", "unit", "probe", "segment", "plate")
 SEGMENT_KEYS = ("name", "role", "points")
 
 
@@ -96,8 +101,31 @@ def load_geometry(path):
             fail(f"probe must be [x, y], got {probe!r}")
         probe = scale * np.array(probe, dtype=float)
     geometry = _assemble(str(raw.get("title", path.stem)), path, segments, probe)       # assemble the dict of the whole geometry
+    if "plate" in raw:
+        geometry["plates"] = [_plate(x, scale, [s["name"] for s in segments], fail) for x in raw["plate"]]
+        if len({x["name"] for x in geometry["plates"]}) < len(raw["plate"]):
+            fail("two plates have the same name")
     check_geometry(geometry, str(path))
     return geometry
+
+
+def _plate(x, scale, taken, fail):
+    name, points, through = x.get("name"), x.get("points"), x.get("through", 0.0)
+    through = through if isinstance(through, list) else [through] * 2
+    if set(x) - {"name", "role", "points", "through"} or not isinstance(name, str) or not name or name in taken or name.startswith("gate"):
+        fail(f"[[plate]] needs a name of its own (not gate...) and points, optional role and through; got {x!r}")
+    if x.get("role", "wall") not in ("wall", "pump"):
+        fail(f"plate '{name}': role must be wall or pump, got {x['role']!r}")
+    if not (isinstance(points, list) and len(points) > 1 and all(_point(p) for p in points)):
+        fail(f"plate '{name}': points must be a list of at least two [x, y], got {points!r}")
+    if len(through) != 2 or not all(isinstance(t, (int, float)) and 0 <= t <= 1 for t in through):
+        fail(f"plate '{name}': through must be one share from 0 to 1, or two, got {x['through']!r}")
+    return {"name": name, "role": x.get("role", "wall"), "points": scale * np.array(points, dtype=float), "through": tuple(float(t) for t in through)}
+
+
+def refuse_plates(geometry, who):
+    if geometry.get("plates"):
+        raise ValueError(f"{who} cannot handle the plates of this geometry; use collisions.model")
 
 
 def box_geometry(width=0.5, height=0.5, gate1=(0.0, 0.15), gate2=(0.35, 0.5)):
@@ -190,3 +218,16 @@ def check_geometry(geometry, where):
     p = geometry["probe"]
     if p is not None and not _inside(p, c):
         raise ValueError(f"{where}: probe {p.tolist()} [m] is not inside the gas")
+    edges = [(c[k], c[(k + 1) % K]) for k in range(K)]
+    for plate in geometry.get("plates", []):
+        q = plate["points"]
+        for x in q:
+            if not (np.linalg.norm(c - x, axis=1) < 1e-9).any() and not _inside(x, c):
+                raise ValueError(f"{where}: plate '{plate['name']}': point {x.tolist()} [m] is neither a corner of the boundary nor inside the gas")
+        for a, b in zip(q[:-1], q[1:]):
+            if not _inside((a + b) / 2, c):
+                raise ValueError(f"{where}: plate '{plate['name']}' leaves the gas")
+            for e0, e1 in edges:                                        # may meet another edge at a common end only
+                if min(np.linalg.norm(x - y) for x in (a, b) for y in (e0, e1)) > 1e-9 and _segments_touch(a, b, e0, e1):
+                    raise ValueError(f"{where}: plate '{plate['name']}' crosses or touches an edge at {e0.tolist()} - {e1.tolist()}")
+        edges += list(zip(q[:-1], q[1:]))

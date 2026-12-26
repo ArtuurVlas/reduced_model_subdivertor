@@ -16,7 +16,7 @@ long run(long seed, long steps, long skip, double dt, double Wt, long K, const d
          long Q, const int *qpanel, const double *qrate, const double *qvb, const double *qdrift, const int *qs,
          const double *mass, long tabn, double lg0, double dlg, const double *tab /* (3,tabn) */,
          long kind /* 0 stick, 1 fixed, 2 table */, double chance, double keep, double lowest, double eV /* J */, long nE, const double *tE, long nA, const double *tA, const double *tR, const double *tQ,
-         long batches, double *absorbed /* (batches,2,B) */, double *stuck /* (B) */, double *arrive /* (B) */, double *mom /* (2,K,5) */, double *info, long cap)
+         long batches, double *absorbed /* (batches,2,B) */, double *stuck /* (B) */, double *arrive /* (B) */, double *mom /* (2,K,5) */, double *info, long cap, const int *plate /* (K,3) panel on this side of a plate or -1; NULL: no plates */, const double *through /* (B,2), second: share that goes straight on */)
 {
     s0 = 88172645463325252ULL + 7919 * seed; s1 = 362436069ULL * (seed + 3); for (int i = 0; i < 50; i++) U();
     P *a = malloc(cap * sizeof(P)); long N = 0; int *start = malloc((2 * K + 1) * sizeof(int)), *at = malloc(2 * K * sizeof(int)), *idx = malloc(cap * sizeof(int));
@@ -37,8 +37,8 @@ long run(long seed, long steps, long skip, double dt, double Wt, long K, const d
                 for (int k = 0; k < 3; k++) { const double *q = xy + 2 * v[k], *r = xy + 2 * v[(k + 1) % 3]; double Nx = r[1] - q[1], Ny = q[0] - r[0], w = z->vx * Nx + z->vy * Ny; if (w <= 0) continue; double t = ((q[0] - z->x) * Nx + (q[1] - z->y) * Ny) / w; if (t < best) { best = t; e = k; } }
                 if (best < 0) best = 0;
                 if (e < 0 || best >= left) { z->x += z->vx * left; z->y += z->vy * left; break; }
-                z->x += z->vx * best; z->y += z->vy * best; left -= best; int m = nb[3 * z->c + e]; if (m >= 0) { z->c = m; continue; }
-                int b = -1 - m; double Z = zeta[z->s * B + b], u = U(); if (!z->s && bt >= 0) arrive[b] += 1;
+                z->x += z->vx * best; z->y += z->vy * best; left -= best; int m = nb[3 * z->c + e], own = plate ? plate[3 * z->c + e] : -1; if (m >= 0 && (own < 0 || U() < through[2 * own + 1])) { z->c = m; continue; }
+                int b = own >= 0 ? own : -1 - m; double Z = zeta[z->s * B + b], u = U(); if (!z->s && bt >= 0) arrive[b] += 1;
                 if (u < Z) { if (bt >= 0) absorbed[(bt * 2 + z->s) * B + b] += 1; z->dead = 1; break; }
                 double nx = nor[2 * b], ny = nor[2 * b + 1];
                 if (!z->s) {

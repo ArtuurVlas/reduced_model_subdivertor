@@ -8,9 +8,10 @@
    sig (K): collisions per length at unit speed. Where they end, two Gaussians: src (K,3,8), per corner, density, then of the gas's own collisions velocity (2), temperature tensor
    (xx, xy, yy, zz) and share of sig; other (K,9), per triangle, the last seven of the collisions with the other gas (density as src),
    and the mean of C C^2 after them, C relative to their velocity (2). sig NULL: no collisions.
+   plate, through: as in dgsweep.c. gout: at a plate only what is stopped there.
    gin (B,ND,J): coming in through or from a panel; gout (same): mean of what arrives there. mom (K,3,9): int (1, vx, vy, v2, vx vx, vx vy, vy vy, v2 vx, v2 vy) f. */
 void atom_sweep(long K, long B, long ND, long J, const double *xy, const int *tri, const int *nb, const int *ord, const double *ex, const double *ey,
-                const double *c, const double *v2, const double *q, const double *sig, const double *src, const double *other, const double *gin, double *gout, double *mom)
+                const double *c, const double *v2, const double *q, const double *sig, const double *src, const double *other, const double *gin, double *gout, double *mom, const int *plate, const double *through)
 {
     memset(mom, 0, 27 * K * sizeof(double)); memset(gout, 0, B * ND * J * sizeof(double));
     const double pi32 = pow(M_PI, -1.5);
@@ -27,7 +28,8 @@ void atom_sweep(long K, long B, long ND, long J, const double *xy, const int *tr
             for (int k = 0; k < 3; k++) {
                 int u = (k + 1) % 3, nn = nb[3 * t + k]; double G = F[k], *rp = r + k * J, *ru = r + u * J;
                 if (G > 0) { L[k][k] += 2 * G; L[u][u] += 2 * G; L[k][u] += G; L[u][k] += G; continue; }
-                if (nn < 0) { const double *y = gin + ((-1L - nn) * ND + d) * J; for (long s = 0; s < J; s++) { rp[s] -= 3 * G * y[s]; ru[s] -= 3 * G * y[s]; } continue; }
+                long own = plate ? plate[3 * t + k] : -1;
+                if (nn < 0 || own >= 0) { const double *y = gin + ((nn < 0 ? -1L - nn : own) * ND + d) * J; for (long s = 0; s < J; s++) { rp[s] -= 3 * G * y[s]; ru[s] -= 3 * G * y[s]; } if (nn < 0) continue; G *= through[2 * own]; }
                 int np = 0, nu = 0; for (int i = 0; i < 3; i++) { if (tri[3 * nn + i] == v[k]) np = i; if (tri[3 * nn + i] == v[u]) nu = i; }
                 const double *fp = f + (3L * nn + np) * J, *fu = f + (3L * nn + nu) * J;
 #pragma omp simd
@@ -77,7 +79,7 @@ void atom_sweep(long K, long B, long ND, long J, const double *xy, const int *tr
                 for (long s = 0; s < J; s++) { double w = q[s] * y[s]; s0 += w; s1 += w * c[s]; s2 += w * v2[s]; s3 += w * c[s] * c[s]; s4 += w * v2[s] * c[s]; }
                 mi[0] += s0; mi[1] += ex[d] * s1; mi[2] += ey[d] * s1; mi[3] += s2; mi[4] += ex[d] * ex[d] * s3; mi[5] += ex[d] * ey[d] * s3; mi[6] += ey[d] * ey[d] * s3; mi[7] += ex[d] * s4; mi[8] += ey[d] * s4;
             }
-            for (int k = 0; k < 3; k++) if (nb[3 * t + k] < 0 && F[k] > 0) { double *y = gout + ((-1L - nb[3 * t + k]) * ND + d) * J, *p = f0 + k * J, *u = f0 + (k + 1) % 3 * J; for (long s = 0; s < J; s++) y[s] = .5 * (p[s] + u[s]); }
+            for (int k = 0; k < 3; k++) if ((nb[3 * t + k] < 0 || (plate && plate[3 * t + k] >= 0)) && F[k] > 0) { int wall = nb[3 * t + k] < 0; long b_ = wall ? -1L - nb[3 * t + k] : plate[3 * t + k]; double *y = gout + (b_ * ND + d) * J, *p = f0 + k * J, *u = f0 + (k + 1) % 3 * J; for (long s = 0; s < J; s++) y[s] = .5 * (p[s] + u[s]); if (!wall) for (long s = 0; s < J; s++) y[s] *= 1 - through[2 * b_ + 1]; }
         }
 #pragma omp critical
         for (long i = 0; i < 27 * K; i++) mom[i] += m[i];

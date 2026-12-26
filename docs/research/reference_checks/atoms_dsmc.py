@@ -10,7 +10,7 @@ from collisions import atoms, dvm, gas
 from collisions.atoms import M_D, M_D2, EV, Reflection
 from radiosity.constants import K_B
 from radiosity.gatesource import complete_absorbance, inflow_per_length
-from radiosity.geometry import box_geometry, load_geometry
+from radiosity.geometry import box_geometry, check_geometry, load_geometry
 from radiosity.mesh import build_mesh
 from radiosity.solver import panel_zeta
 STORE = Path("/scratch/leuven/380/vsc38070/claude_keep/atoms/dsmc")
@@ -55,7 +55,7 @@ def simulate(mesh, gates, D, *, n_mean, particles, steps, dt, reflection=None, z
     y = [q(v) for v in x]
     N = library().run(l(seed), l(steps), l(skip), c(dt), c(Wt), l(K), *y[:4], l(B), *y[4:10], l(len(src)), *y[10:15], y[15], l(tab.shape[1]), c(lg0), c(dlg), y[16],
                       l(kind), c(r.fixed[0] if kind == 1 else 0), c(r.fixed[1] if kind == 1 else 0), c(r.lowest if r else 0), c(EV), l(len(t2[0])), y[17], l(len(t2[1])), y[18], y[19], y[20],
-                      l(batches), q(ab), q(st), q(ar), q(mom), q(info), l(int(4 * particles)))
+                      l(batches), q(ab), q(st), q(ar), q(mom), q(info), l(int(4 * particles)), *((None, None) if mesh.plate is None else (q(mesh.plate), q(mesh.through))))
     if N < 0:
         raise RuntimeError("too many particles")
     exits = ["pump", *sorted({s for s in label if s.startswith("gate")})]
@@ -85,8 +85,17 @@ CASES["mine1_only_dd2"] = (*CASES["mine1"][:3], ("D-D2",), .1)
 atoms.CROSS_PAIR["flat"] = (np.array([.01, 1.]), 5.5e-20 / np.sqrt([.01, 1.]))                                    # the size of Phelps at 1 eV; for such a rate the exchange in Pair holds for any distribution
 
 
+def with_plate(name):
+    """box: no plate. box_plate: a half transparent plate across the room between the gates and the pump. box_mixed: a bent one with an end free in the gas, 0.8 from the front and 0.1 from behind, and a
+    pump plate 30 mm above the bottom that catches from the front (above) and is open from behind"""
+    g = box_geometry()
+    if name == "box_plate": g["plates"] = [{"name": "grid", "role": "wall", "points": np.array([[0, 0], [.5, .5]]), "through": (.5, .5)}]
+    if name == "box_mixed": g["plates"] = [{"name": "grid", "role": "wall", "points": np.array([[0, .5], [.2, .25], [.35, .3]]), "through": (.8, .1)}, {"name": "sieve", "role": "pump", "points": np.array([[.1, .03], [.45, .06]]), "through": (0., 1.)}]
+    check_geometry(g, name); return g
+
+
 def compare(name, h, which, particles, steps, seed=1, cross="phelps", **kw):
-    geo = box_geometry() if name == "box" else load_geometry(f"geometries/{name}.toml"); P, nodes, tri, _ = build_mesh(geo, h); mesh = dvm.Mesh(nodes, tri, P, 24); w = mesh.area
+    geo = with_plate(name) if name.startswith("box") else load_geometry(f"geometries/{name}.toml"); P, nodes, tri, _ = build_mesh(geo, h); mesh = dvm.Mesh(nodes, tri, P, 24); w = mesh.area
     gates, D, wall, pairs, *z = CASES[which]; z = z[0] if z else 0.3; wall = wall(); t = time.time()
     s = atoms.solve(geo, h, gates, atoms=D, collisions="real" if pairs else "none", reflection=wall, mesh=mesh, pairs=pairs or atoms.PAIRS, rate=gas.self_rate, zeta_pump=z, cross=cross, **kw); t1 = time.time() - t; t = time.time()
     n_mean = np.average(s["n"] + s["atoms"]["n"], weights=w); path = 1 / (np.average(s["n"], weights=w) * 25e-20)

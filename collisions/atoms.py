@@ -227,7 +227,7 @@ class Gas:
         gout, mom, m = np.empty_like(gin), np.empty((self.mesh.K, 3, 9)), self.mesh
         a = lambda x: None if x is None else _p(x)
         self.lib.atom_sweep(_L(m.K), _L(m.B), _L(m.ND), _L(self.J), _p(m.xy), _p(m.tri), _p(m.nb), _p(m.order), _p(m.ex), _p(m.ey), _p(self.c), _p(self.v2), _p(self.q),
-                            a(sig), a(src), a(other), _p(gin), _p(gout), _p(mom))
+                            a(sig), a(src), a(other), _p(gin), _p(gout), _p(mom), a(m.plate), a(m.through))
         return mom, gout
 
     def fields(self, m):

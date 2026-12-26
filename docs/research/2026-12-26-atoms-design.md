@@ -65,6 +65,9 @@ Rules of EIRENE (`eirmod_reflec.F` [read]), for every surface with capture z (pu
 - Through the gates: D as Maxwellians per gate, as for D2. Nothing else makes D below the gates: no plasma there.
 - Without D the call goes straight to the existing model, so nothing can change.
 
+- **Plates in the gas** (added for run10): a line in the mesh, each piece two panels, one per side. A share `through` of what arrives flies on with the same velocity, inside the sweep; the rest meets the wall rules of
+  section 4. The same order as in EIRENE (`escape.F:476-484` [read]: first the draw for transparency, then the wall).
+
 ## 6. Checks, in this order
 1. No collisions: D nuclei in = out. With cosine walls and equal capture the pumped nuclei do not depend on reflection at all and must equal the view factor model (earlier note, section 3). Fields and D/D2 split against particles.
 2. Collisions: conservation; relaxation of a uniform mixture against theory and particles; two halves of one gas = one gas (stress and heat between plates).
