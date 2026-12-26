@@ -72,7 +72,7 @@ if __name__ == "__main__":
     factor = float(a[7]) if len(a) > 7 else 1.0
     omega = 1.0 if "eirene" in sys.argv else .5
     t = time.time()
-    res = dict(l=l, delta=delta, model=model, m=m, L=L, D=D, S=S, omega=omega, factor=factor, void=VOID)
+    res = dict(l=l, delta=delta, model=model, m=m, L=L, D=D, S=S, omega=omega, factor=factor, void="chain" if "chain" in sys.argv else VOID)
     try:
         if "chain" in sys.argv:                                  # no solution from scratch: step down in the density of the vacuum side, the last two give W for none at all (W is linear in it)
             r, W = None, []
