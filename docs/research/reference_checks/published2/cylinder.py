@@ -31,10 +31,17 @@ def run(model, m=12, D=96, S=None, omega=.81, factor=1.0, tol=1e-4):
         c = s["cold"]
         s = {**s, "q": None, "stress": None, "sweeps": s["passes"]}
     else:
-        s = None                                                    # behind the cylinder the collisionless flow is empty: no start for the solver. So first slower gas, up to the full speed in five steps
-        for part in (.2, .4, .6, .8, 1):
-            gas["gate"]["V"] = np.array([part * SPEED * V1, 0, 0])
-            s = dvm.solve(None, None, gas, rate=law(omega), absorbance={"gate": 1.0}, D=D, S=S or 32, mesh=g.mesh, tol=tol if part == 1 else 1e-2, start=s, T_wall=T1, T_max=T1 * 10, prandtl=MODELS[model]["prandtl"], es=MODELS[model].get("es", False))
+        s, part, step = None, 0, .2                                 # behind the cylinder the collisionless flow is empty: no start for the solver. So first slower gas, up to the full speed in steps that are halved when Newton's method fails
+        while part < 1:
+            new = min(part + step, 1)
+            gas["gate"]["V"] = np.array([new * SPEED * V1, 0, 0])
+            try:
+                s = dvm.solve(None, None, gas, rate=law(omega), absorbance={"gate": 1.0}, D=D, S=S or 32, mesh=g.mesh, tol=tol if new == 1 else 1e-2, start=s, T_wall=T1, T_max=T1 * 10, prandtl=MODELS[model]["prandtl"], es=MODELS[model].get("es", False))
+                part = new
+            except RuntimeError:
+                step /= 2
+                if step < .02:
+                    raise
     return dict(grid=g, s=s, n=n * scale)
 
 
