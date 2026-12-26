@@ -16,9 +16,11 @@ Every finished track goes to a reviewer agent, then a report to the user.
 1. Published references (done, 6a872e4 on av/benchmarks, with the reviewer) and constructed solutions (av/manufactured). Then: corrections, one command that runs all benchmarks for all models, more references from other groups.
 2. Note on the size of the approximations. 3. run10 loop. 4. D atoms (reviewed; corrections, then plate 74). 5. EIRENE copy of run10 with corrected masses on the D-D2 cards, scratch only.
 Not now: temperature groups for D-D2.
-State 22:50: D atoms corrected, plate 74 and comparison with run10 done (8dee100 on av/atoms; it also changes dvm.py, the sweeps and the mesh code): **still to be reviewed**, after the benchmarks. Pumped +4 % against EIRENE already
-without collisions, D made into D2 at the pump and plate +18 to +42 %: suspected cause the direction of D at the gates, not measured. Possible: record energy and direction of D at the gates in a scratch copy of run10 (local, no job).
-Second round of published references (other groups, hot gas) started with cores 17, 18: 2026-12-26-published-references-2.md on av/benchmarks.
+State 23:20:
+- **Published references, first round: reviewed** (solver confirmed; Shakhov best for cold gas, BGK worst when temperatures differ; EIRENE's rate 1.38 x real D2 at 300 K, 1.01 at 812 K, 0.84 at 1500 K). Second round (other groups, hot gas, one command for all benchmarks) running.
+- **Constructed solutions: done** (24be645 on av/manufactured), with the reviewer. Solver second order; groups about 20 x better than ES-BGK with hot gas, but they do not settle at Kn 0.4 and below in that case: first thing to work on if confirmed.
+- **D atoms and run10 with plate 74: reviewed twice**, note being corrected. Pumped in run10 uncertain by about 5 % because we let the gas enter straight down (cosine), while EIRENE's gas skims across the gates.
+- **After the benchmarks: direction and place of D and D2 at the gates as input.** Same cause as gate 1 coming out low (2026-12-25-why-gate1-is-low.md). Momentum per triangle is in fort.46.
 
 ## FIRST (user, 2026-12-25 about 12:00; goes before the ladder below)
 Stick to the basics: one working model with the core physics, the same settings for every case, nothing tuned. It does not have to be 100 % accurate.
