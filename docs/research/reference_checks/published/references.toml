@@ -1,0 +1,67 @@
+# Published reference solutions for collisions/, read at the source (2026-12-26). Classes: A exact or analytic; B accurate solution of the same model equation; C Boltzmann equation, DSMC or measurement.
+# delta = size * p / (viscosity * v0), v0 = sqrt(2 k T / m), everywhere below. For hard spheres also delta = sqrt(pi)/2 * size / mean free path (0.3 % from the exact relation).
+
+[slit]
+class = "C"
+what = "plane slit without thickness, gas into vacuum"
+source = "O. Sazhin, Gas flow through a slit into vacuum in a wide range of rarefactions, JETP 107 (2008) 162; open: https://www.jetp.ras.ru/cgi-bin/dn/r_134_0196.pdf"
+place = "Fig. 4 (flow against delta) and Fig. 3b (flow against domain size at delta 1), read from the drawing commands by read_sazhin.py: +-0.002"
+method = "DSMC, hard spheres, diffuse wall; stated total error 0.2 %"
+quantity = "W = flow / (h p1 / (sqrt(pi) v1)), delta with h, p1 and T1 of the gas far upstream, vacuum exactly empty"
+domain = "size L upstream, downstream and sideways: 50 h at delta 1, 30 h at delta 10, 20 h at delta 100"
+data = "sazhin.json"
+
+[vacuum_channel]
+class = "C"
+what = "plane channel of length l and height h between a gas and vacuum"
+source = "O. Sazhin, Rarefied gas flow through a channel of finite length into a vacuum, JETP 109 (2009) 700; open: https://www.jetp.ras.ru/cgi-bin/dn/r_136_811.pdf"
+place = "Fig. 2a, read from the drawing commands by read_sazhin.py: +-0.002 (l/h 1 and 10), +-0.004 (0.5 and 5: triangles, their centre is not sure)"
+method = "DSMC, hard spheres, diffuse walls; stated total error 0.2 %"
+quantity = "as slit"
+domain = "not given for the channel ('as in the slit paper')"
+data = "sazhin.json"
+
+[box_channel_box]
+class = "C"
+what = "two boxes joined by a channel: gas enters at 600 K, leaves at 300 K, same pressure; linear wall temperature in the channel"
+source = "S. Jaiswal, A. Pikus, A. Strongrich, I. Sebastiao, J. Hu, A. Alexeenko, arXiv 1905.01385 (Phys. Fluids 31 (2019) 082002)"
+place = "table tab_shortMicroChannel_conditions, schematic, and the figure with profiles on the centre line, read from the drawing commands by read_box_channel_box.py (exact to the line width)"
+method = "Boltzmann equation (DGFS, 127 elements of third order, 32^3 velocities; gas without rotation) and DSMC (SPARTA, N2 with rotation), VHS omega 0.74"
+quantity = "density, temperature and speed on the centre line; Kn 0.2 on H = 1 micrometre with the VHS free path at 6.62e24 / m^3"
+accuracy = "not stated; the two methods differ, see the report"
+data = "box_channel_box.json"
+
+[cavity]
+class = "C"
+what = "square cavity, lid speed U sin^2(pi x / L), all walls diffuse at T0"
+source = "E. Roohi, Rarefied lid-driven cavity benchmark v1.1, Zenodo 2026, doi 10.5281/zenodo.25310432 (CC BY 4.0); its paper is submitted, not yet reviewed"
+place = "HDF5 maps, 80 x 80; here centre lines and 20 x 20 block means (read_cavity.py)"
+method = "full nonlinear Boltzmann equation, hard spheres: characteristics with a fast spectral operator (reference), and an independent finite volume solver (dvm)"
+quantity = "(q - rest) / U, in units L, sqrt(R T0), mean density, T0. delta = p0 L / (viscosity sqrt(2 R T0)) with the exact hard-sphere viscosity (1.016034 x first approximation)"
+accuracy = "stated: 5e-4 U over the cavity, 1e-3 U under the lid"
+U = { d01 = 0.0707106781, d1 = 0.0707106781, d10 = 0.0707106781, f1 = 0.7071067812, f2 = 1.4142135624 }
+delta = { d01 = 0.1, d1 = 1.0, d10 = 10.0, f1 = 1.0, f2 = 1.0 }
+data = "cavity.npz"
+
+[cavity_uniform_lid]
+class = "C"
+what = "square cavity, uniform lid speed; hard spheres"
+source = "G. P. Ghiroldi, L. Gibelli, A direct method for the Boltzmann equation based on a pseudo-spectral velocity space discretization, arXiv 1303.6825 (J. Comput. Phys. 258 (2014) 568)"
+place = "Table 1; Kn = viscosity v0 / (p L), so delta = 1 / Kn"
+quantity = "G / Ma and D / Ma, Ma = lid speed / sqrt(5/3 R T0); G flow rate of the vortex, D drag; definitions are in other papers, not read"
+accuracy = "G 0.5-0.7 %, D 1.7-2.6 %"
+# Kn, Ma, G/Ma, D/Ma
+values = [[0.02, 0.0, 0.2340, 0.1741], [0.02, 0.4, 0.2278, 0.1797], [0.1, 0.0, 0.1851, 0.3753], [0.1, 0.4, 0.1839, 0.3796]]
+
+[long_channel]
+class = "C"
+what = "plane channel, small pressure gradient along it"
+source = "L. Wu, J. Zhang, H. Liu, Y. Zhang, J. M. Reese, A fast iterative scheme for the linearized Boltzmann equation, arXiv 1612.04488 (J. Comput. Phys. 338 (2017) 431)"
+place = "Table 1 (table_poiseuille_1d_compare), columns SIS"
+method = "linearised Boltzmann equation, fast spectral operator; differences between their two schemes at most 0.5 %"
+quantity = "M = G / 2 with G as in Sharipov & Seleznev 1998. Printed to 0.001"
+# delta, M hard spheres, -Q hard spheres, M Maxwell molecules, -Q Maxwell molecules
+values = [
+  [0.01, 1.459, 0.662, 1.352, 0.549], [0.05, 1.103, 0.474, 1.033, 0.398], [0.1, 0.978, 0.402, 0.926, 0.344], [0.5, 0.782, 0.253, 0.767, 0.233],
+  [1.0, 0.753, 0.196, 0.751, 0.188], [2.0, 0.780, 0.142, 0.789, 0.143], [5.0, 0.971, 0.080, 0.992, 0.085], [10.0, 1.352, 0.046, 1.383, 0.050],
+  [20.0, 2.154, 0.024, 2.199, 0.027], [30.0, 2.968, 0.017, 3.025, 0.019], [50.0, 4.603, 0.010, 4.686, 0.012], [100.0, 8.699, 0.005, 8.848, 0.006]]
