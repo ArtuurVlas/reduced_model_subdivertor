@@ -39,7 +39,57 @@ What else was checked:
 - **From behind** the pump plate is not seen (ILSIDE 3): no count, no pumping. The walls behind it recycle all, so nothing is lost there.
 - **Units:** wldna, wldnm, wldra, wldrm count particles, a D2 as one. PUMPED FLUX is in ampere of particles; only its total counts a D2 twice.
 - **No sink or source in the volume:** D closes to 1e-9, so no D2 is split below the gates. No other surface there pumps.
-- The D2 balance scatters by about 0.02 % of the wall hits, with both signs and also without collisions (19 runs). Not traced; it averages out.
+- The D2 balance scatters by about 0.02 % of the wall hits, with both signs and also without collisions (20 runs). Not traced; it averages out.
 
 **So:** 0.05 x hits is the pumped D2, and all numbers with it stand. The earlier tests of the loop are not touched: plate 74 is fully transparent there and the D2 made at the pump was counted.
 real_case_compare.py now counts plate 74. real_case_model.py is not usable: our geometry has no plate.
+
+## 2. The coupled loop with 812 K walls and the pump of run10
+EIRENE runs on this node (mindwell) with the existing executable. New switches of coupling_test_inputs.py: RUN10=1 (812 K walls, pump = surface 103 with 5 %), PLASMA=run10, BAFFLE (plate 74); series in run10_loop.sh.
+All runs: only D2-D2 collisions, plate 74 away (our geometry has none), 1 m straight slice with the sources of the whole torus and the collision rate scaled back to the real density.
+Shares per D2 made or coming down below the gates, +- standard error from 3 repeats **[M]**.
+
+**A. Plasma of the earlier tests, density set to that of run10** (RATE 0.583: 3.9e19 /m3, 840 K; only 9 % of the D2 comes down through the gates, the rest is made below):
+| | pumped | up gate 1 | up gate 2 |
+|---|---|---|---|
+| EIRENE alone | 0.0676 +- 0.0001 | 0.5455 +- 0.0003 | 0.3863 +- 0.0002 |
+| loop, EIRENE's collisions | 0.0679 +- 0.0001 | 0.5446 +- 0.0004 | 0.3875 +- 0.0004 |
+| difference | +0.5 +- 0.2 % | -0.2 +- 0.1 % | +0.3 +- 0.2 % |
+| our solver without collisions, input of the loop | 0.0697 | 0.5308 | 0.3995 |
+
+**B. Plasma of run10 itself** (RATE 1/14.18; the density follows and is not set: 3.3e19 /m3 at 920 K, copy of run10 3.5e19 at 917 K; 47 % of the D2 comes down through the gates, as in run10):
+| | pumped | up gate 1 | up gate 2 | pumped [1e21/s] |
+|---|---|---|---|---|
+| EIRENE alone | 0.0506 +- 0.0002 | 0.5032 +- 0.0007 | 0.4462 +- 0.0008 | 3.91 |
+| loop, EIRENE's collisions | 0.0497 +- 0.0001 | 0.4815 +- 0.0010 | 0.4688 +- 0.0010 | 3.88 |
+| **difference** | **-1.9 +- 0.4 %** | **-4.3 +- 0.2 %** | **+5.1 +- 0.3 %** | -0.8 +- 0.4 % |
+| loop, real D2 | 0.0462 +- 0.0001 | 0.4764 | 0.4774 | 3.65 |
+| our solver without collisions, input of the loop | 0.0450 | 0.4659 | 0.4891 | 3.51 |
+| EIRENE alone without D2-D2 collisions (2 independent iterations) | 0.0445 +- 0.0004 | 0.466 +- 0.003 | 0.490 +- 0.003 | 3.28 |
+
+- **The 0.7 % of the earlier tests does not hold for run10.** The pumped share is 2 % low; 4-5 % of the flow through the gates goes to the wrong gate.
+- Collisions raise the pumped share by 14 +- 1 % in EIRENE and by 10 % in our solver (same input with and without). With real D2 it is 3 %: pumped 7.0 % less than with EIRENE's collisions (per second 6.0 %).
+- Error bars in B: the repeats are independent only from the second iteration on (see traps), so the larger of the two errors (repeats, pooled iterations) is given for EIRENE alone.
+
+**Cause: mostly the hand-over at the gates** (run10_first_hits.py). We let D2 enter evenly along a gate and straight down (cosine). EIRENE counted where it really lands first **[M]**:
+| D2 coming down, first hit in B | counted | assumed |
+|---|---|---|
+| dome (89-102) | 0.56 | 0.20 |
+| inner wall | 0.27 | 0.47 |
+| outer wall, pump | 0.16 | 0.33 |
+
+| Our error, % (pumped / gate 1 / gate 2) | A | B |
+|---|---|---|
+| from the hand-over alone: view factors after the counted against the assumed first hit | +0.5 / -0.4 / +0.3 | -3.9 / -2.7 / +3.1 |
+| the same with collisions after the first hit | +0.4 / -0.3 / +0.2 | -3.5 / -2.6 / +3.4 |
+| loop against EIRENE alone | +0.5 / -0.2 / +0.3 | -1.9 / -4.3 / +5.1 |
+| not explained | 0.0 / +0.2 / 0.0 | about +2 / -2 / +2 |
+
+A is explained within its errors. In B the hand-over gives about 60 % of the shift between the gates and more than the whole deficit of the pumped share; the remaining 2 % is open. The effect is that of
+2026-12-25-why-gate1-is-low.md, but five times as much D2 comes down here.
+
+**Checked and not the cause:** the two gaps beside the pump plate. Our geometry closed them; they are now openings and what enters comes out through the plate where view factors of the space behind it say
+(run10_plate.py): pumped -0.3 % with collisions, 0.0 % without. Mesh 15 to 7.5 mm and 48 to 96 directions: below 0.05 %.
+
+**Trap:** REPEAT (ERMIN 0.3 % higher) does nothing for the plasma of run10, because its fixed 10 % reflection does not use ERMIN: two runs without collisions were the same to 4 digits. With collisions the runs
+drift apart after the first iteration (scatter between runs = scatter between iterations), so those repeats count.

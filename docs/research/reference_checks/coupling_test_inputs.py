@@ -13,7 +13,8 @@ times x. 1/14.18 (one metre of the 14.18 m torus) gives the density of this test
 env RUN10=1: walls and pump of run10: all walls 812 K (EWALL -0.07), the pump is surface 103 (a plate in front of 58-65, seen from the front only) and takes 5 % of D2 and D; 58-65 are walls.
 BAFFLE=0.5: the plate across the space (surface 74) half transparent as in run10; default 1 = not there, as in the test case and in our solver. Written to <new folder>/run10.txt.
 PLASMA=run10 (with RUN10=1): also the plasma, gas puff, lower temperature limits and fixed 10 % reflection of run10. With RATE=1/14.18 this is run10 cut open to a straight slice, without
-the plate, and with D2-D2 collisions only.
+the plate, and with D2-D2 collisions only. TORUS=1: the full torus as in the production runs instead of the slice (then RATE=1).
+REPEAT does nothing with PLASMA=run10 without collisions: the fixed reflection does not use ERMIN.
 env FLIP=1: gates turned round, so wldnm with its energy ewldm counts what comes down and -wldrm what goes up.
 Usage: coupling_test_inputs.py <new folder> <particles per stratum> [open|loop|gate|open_coll|loop_coll] [iterations]; run it with coupling_test_run.csh. The original case is only read."""
 import json, os, shutil, sys, copy
@@ -57,6 +58,8 @@ if run10:
 if plasma10:
     assert run10
     for m in find(e, "RINTEG"): m.update(RINTEG=0.1, EINTEG=0.1, ERCUT=0.1, ERMIN=0.1)
+if os.environ.get("TORUS"):
+    for m in find(e, "NLTRZ"): m.update(NLTRZ=False, NLTRA=True, ZAA=360.0)
 hit = copy.deepcopy(model("SURFMOD_2_TUNGSTEN_812K")); hit["NAME"] = "SURFMOD_7_FIRSTHIT"; use = {}
 if mode == "first":
     hit.update(RECYCF=0.0, RECYCT=0.0, CHANGES=[]); mods.append(hit); use = {"SURFMOD_2_TUNGSTEN_812K": hit["NAME"], "SURFMOD_4_TUNGSTEN_PUMP_SMTRANS_812K": hit["NAME"]}
