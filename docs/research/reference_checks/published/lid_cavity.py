@@ -71,8 +71,9 @@ if __name__ == "__main__":
     factor = next((float(a) for a in sys.argv[6:] if a != "eirene"), 1.0)
     t = time.time()
     r = run(case, model, m, D, S, omega, factor)
-    d, u, u_ref, _ = compare(r, case)
-    res = dict(case=case, model=model, m=m, D=D, S=len(next(iter(r["s"]["gates"].values()))["speed"]), omega=omega, factor=factor, ux_min=round(u, 6), ux_min_reference=round(u_ref, 6), rounds=r["rounds"], error=float("%.1e" % r["error"]), balance=round(float(r["s"]["balance"]), 6),
+    d, u, u_ref, sets = compare(r, case)
+    back = lambda p: round(float(np.maximum(-p[1], 0).mean()), 7)                # flow of the vortex against the direction of the lid, through the middle: smoother than the smallest velocity
+    res = dict(vortex=back(sets["x=1/2"][0]), vortex_reference=back(sets["x=1/2"][1]), case=case, model=model, m=m, D=D, S=len(next(iter(r["s"]["gates"].values()))["speed"]), omega=omega, factor=factor, ux_min=round(u, 6), ux_min_reference=round(u_ref, 6), rounds=r["rounds"], error=float("%.1e" % r["error"]), balance=round(float(r["s"]["balance"]), 6),
                cells=r["s"]["mesh"].K, sweeps=r["sweeps"], seconds=round(time.time() - t, 1), rms_and_max_percent=d)
     if (HERE / "cavity_bgk.npz").exists() and f"{case}_ref_blocks" in np.load(HERE / "cavity_bgk.npz"):
         d, u, u_ref, _ = compare(r, case, "cavity_bgk.npz", "ref")

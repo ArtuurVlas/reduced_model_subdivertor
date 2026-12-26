@@ -21,7 +21,7 @@ def load(name, *key):
 def series(name, group, value, pick=lambda r: True, step=lambda r: 1 / r["m"]):
     """{group: [(cell size, value)]}, coarsest first."""
     out = defaultdict(dict)
-    for r in load(name, *group, "m", "D", "S", "L").values():
+    for r in load(name, *group, "m", "D", "S", "L", "omega", "factor").values():
         if pick(r) and "failed" not in r:
             out[tuple(r.get(k) for k in group)][step(r)] = value(r)
     return {k: sorted(v.items(), reverse=True) for k, v in out.items()}
@@ -65,19 +65,22 @@ def main(which):
             for part in ("dsmc channel", "boltzmann channel", "boltzmann reservoirs"):
                 print(f"  D5 Kn 10 {q:3s} {part}: rms/max % by m", {m: {round(1 / h): v for h, v in s} for (_, _, m), s in series("creep_channel", G, lambda r: r["rms_and_max_percent"][part][q], lambda r: std(r) and r["D"] == 96 and r["Kn"] == "10.0" and r["case"] == "D5").items()})
         for k in ("D", "S"):
-            print(f"  D5 Kn 10 ES-BGK m 8 against {k}:", sorted((r[k], r["flow"]) for r in load("creep_channel", *G, "m", "D", "S").values() if r["case"] == "D5" and r["Kn"] == "10.0" and r["model"] == "ES-BGK" and r["m"] == 8 and (k == "D" and r["S"] == 8 or k == "S" and r["D"] == 48)))
+            print(f"  D5 Kn 10 ES-BGK m 8 against {k}:", sorted((r[k], r["flow"]) for r in load("creep_channel", *G, "m", "D", "S", "omega", "factor").values() if r["case"] == "D5" and r["Kn"] == "10.0" and r["model"] == "ES-BGK" and r["m"] == 8 and (k == "D" and r["S"] == 8 or k == "S" and r["D"] == 48)))
     if which in ("all", "cavity"):
         G = ("case", "model")
         D = lambda r: r["D"] == 48
         show("cavity, smallest u_x on x = 1/2 over the lid speed, D 48, m 12 24 48", series("cavity", G, lambda r: r["ux_min"], lambda r: std(r) and D(r)), lambda k: {"Boltzmann": next(r["ux_min_reference"] for r in load("cavity", "case").values() if r["case"] == k[0])}, "%.6f")
-        show("  with EIRENE's collisions", series("cavity", G, lambda r: r["ux_min"], lambda r: eirene(r)), lambda k: {"Boltzmann": next(r["ux_min_reference"] for r in load("cavity", "case").values() if r["case"] == k[0])}, "%.6f")
+        near = lambda k: {"Boltzmann": next(r["vortex_reference"] for r in load("cavity", "case").values() if r["case"] == k[0])}
+        show("cavity, mean of the return flow on x = 1/2 over the lid speed, D 48, m 12 24 48 (96)", series("cavity", G, lambda r: r["vortex"], lambda r: std(r) and D(r) and "vortex" in r and r["S"] == 8), near, "%.6f")
+        show("  with EIRENE's collisions", series("cavity", G, lambda r: r["vortex"], lambda r: eirene(r) and "vortex" in r), near, "%.6f")
+        show("  smallest u_x with EIRENE's collisions", series("cavity", G, lambda r: r["ux_min"], lambda r: eirene(r)), lambda k: {"Boltzmann": next(r["ux_min_reference"] for r in load("cavity", "case").values() if r["case"] == k[0])}, "%.6f")
         for who, nm in (("rms_and_max_percent", "Boltzmann"), ("against_bgk", "their BGK")):
             for name_, pick in (("", std), (" EIRENE", eirene)):
                 for k, s in series("cavity", G, lambda r: r.get(who, {}).get("blocks"), lambda r: pick(r) and D(r) and who in r).items():
                     print(f"  fields{name_} against {nm}", *k, "| rms/max % by m:", {round(1 / h): v for h, v in s})
         for k in ("D", "S"):
             for c in ("d01", "d1", "d10", "f2"):
-                print(f"  {c} ES-BGK m 24 against {k}:", sorted((r[k], r["ux_min"]) for r in load("cavity", *G, "m", "D", "S").values() if r["case"] == c and r["model"] == "ES-BGK" and r["m"] == 24 and (k == "D" and r["S"] == (12 if c == "f2" else 8) or k == "S" and r["D"] == 48)))
+                print(f"  {c} ES-BGK m 24 against {k}:", sorted((r[k], r["ux_min"]) for r in load("cavity", *G, "m", "D", "S", "omega", "factor").values() if r["case"] == c and r["model"] == "ES-BGK" and r["m"] == 24 and (k == "D" and r["S"] == (12 if c == "f2" else 8) or k == "S" and r["D"] == 48)))
     if which in ("all", "step"):
         show("step, flow, D 24, m 10 20 40", series("step", ("model",), lambda r: r["flow"], lambda r: std(r) and r["D"] == 24 and r["S"] < 12), lambda k: ref["step"]["flow"], "%.5f")
         show("  with EIRENE's collisions", series("step", ("model",), lambda r: r["flow"], eirene), lambda k: ref["step"]["flow"], "%.5f")

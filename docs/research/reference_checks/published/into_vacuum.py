@@ -1,8 +1,10 @@
 """Slit and plane channels of finite length between a gas and vacuum: mass flow against DSMC of hard spheres (Sazhin 2008, 2009; references.toml [slit], [vacuum_channel]), and without collisions against the exact value.
 Reservoirs as in the slit paper: size L upstream, downstream and sideways. The vacuum side sends in VOID times the upstream density; that flow is taken out of the result.
+With the word chain: extrapolated from 0.03 and 0.01 instead.
 Arguments: length/height (0 = slit) delta model [m] [L] [D] [S] [eirene] [factor]; m = cells across the opening. delta 0 = without collisions.
 Run from the root: python3 docs/research/reference_checks/published/into_vacuum.py 1 1 BGK 8 50 48"""
 import json
+import os
 import sys
 import time
 
@@ -10,7 +12,7 @@ import numpy as np
 
 from common import HERE, MODELS, T1, V1, Grid, density, dvm, join, law, line
 
-VOID = 1e-3
+VOID = float(os.environ.get("VOID", 1e-3))
 
 
 def growing(first, length, ratio=1.0):
@@ -63,16 +65,26 @@ def run(l, delta, model, m=8, L=30.0, D=48, S=None, omega=.5, factor=1.0, void=V
 
 
 if __name__ == "__main__":
-    a = [x for x in sys.argv[1:] if x != "eirene"]
+    a = [x for x in sys.argv[1:] if x not in ("eirene", "chain")]
     l, delta, model = float(a[0]), float(a[1]), a[2]
     m, L, D = int((a[3:] or [8])[0]), float((a[4:] or [30])[0]), int((a[5:] or [48])[0])
     S = int(a[6]) if len(a) > 6 and a[6] != "-" else None
     factor = float(a[7]) if len(a) > 7 else 1.0
     omega = 1.0 if "eirene" in sys.argv else .5
     t = time.time()
-    res = dict(l=l, delta=delta, model=model, m=m, L=L, D=D, S=S, omega=omega, factor=factor)
+    res = dict(l=l, delta=delta, model=model, m=m, L=L, D=D, S=S, omega=omega, factor=factor, void=VOID)
     try:
-        r = run(l, delta, model, m, L, D, S, omega, factor)
+        if "chain" in sys.argv:                                  # no solution from scratch: step down in the density of the vacuum side, the last two give W for none at all (W is linear in it)
+            r, W = None, []
+            for v in (.1, .03, .01):
+                r = run(l, delta, model, m, L, D, S or 8, omega, factor, void=v, g=r and r["grid"], start=r and r["s"])
+                W.append(r["W"])
+                if abs(r["s"]["balance"] - 1) > 1e-4:
+                    raise RuntimeError(f"not converged at vacuum density {v}: balance {r['s']['balance']:.4f}")
+            res.update(void="0.03, 0.01 -> 0", W_void=[round(float(w), 5) for w in W])
+            r["W"] = 1.5 * W[2] - .5 * W[1]
+        else:
+            r = run(l, delta, model, m, L, D, S, omega, factor)
         s = r["s"]
         res.update(W=round(float(r["W"]), 5), balance=round(float(s["balance"]), 6), cells=s["mesh"].K, sweeps=s["sweeps"], S=len(s["gates"]["gate1"]["speed"]), T_min=round(float(s["T"].min()), 1))
     except Exception as e:
