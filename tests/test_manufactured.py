@@ -124,3 +124,28 @@ def test_exact_collision_term_of_bkw_equals_that_of_maxwellians():
     z, c = np.zeros(1), np.linspace(0.1, 5, 30)
     for u, v in zip(*(f.boltzmann(z, z, 1e19, 300.0, 1e-16)(0.6, 0.8, c, 0.0) for f in (one, two))):
         assert np.abs(u - v).max() < 1e-4 * np.abs(v).max()
+
+
+def test_exact_products_per_group_have_the_moments_of_groups_exchange():
+    """Hot beam in cold gas, Maxwell molecules: every group must gain the number, momentum and energy that the model gives it, and the groups together the exact collision term."""
+    from collisions import groups
+    K, limits, both = 1e-16, np.array([2.8]), mm.Fixed(lambda x, y: (1 + 0 * x, 0.1 + 0 * x), (0.0, 0.0, 1.0), (1.8, 0.0, 8.0))
+    chosen = [mm.Fixed(lambda x, y, i=i: (both.densities(x, y)[i],), p) for i, p in enumerate(both.same)]
+    c, q, ref = dvm.speeds(40, 14.0)
+    angle, z = (np.arange(48) + 0.5) * 2 * np.pi / 48, np.zeros(1)
+
+    def moments(collide):
+        out = 0
+        for ex, ey in zip(np.cos(angle), np.sin(angle)):
+            g, h = (F[0] * q for F in collide(ex, ey, c, ref))
+            out = out + np.array([g.sum(), (g * c).sum() * ex, (g * c**2 + h).sum()])
+        return out
+    old = groups.pair_rate, groups.self_rate
+    try:
+        groups.pair_rate, groups.self_rate = (lambda T, slip: np.full(np.shape(T), K)), (lambda T: np.full(np.shape(T), K / 2))
+        exact, model = ([moments(t(z, z, 1e19, 300.0, K / 2)) for t in make(chosen, limits)] for make in (mm.group_boltzmann, mm.group_terms))
+    finally:
+        groups.pair_rate, groups.self_rate = old
+    assert np.abs(model[0]).min() > 1e-3 * np.abs(model[0]).max()
+    np.testing.assert_allclose(exact, model, rtol=1e-3)
+    np.testing.assert_allclose(exact[0] + exact[1], 0, atol=1e-6 * np.abs(exact[0]).max())

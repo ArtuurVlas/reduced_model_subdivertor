@@ -108,7 +108,10 @@ def imposed(chosen, collisions, walls=()):
         given = ~np.isin(P["segment"], walls)
         out = np.repeat(-P["normal"], 3, 0)                     # the panel normal points into the gas
         x, y = X.reshape(-1, 2).T
-        back = np.where(np.repeat(given, 3), 0, 2 * np.sqrt(np.pi) * chosen.arriving(x, y, *out.T))[:, None] * np.exp((ref - 1) * c**2)
+        back, wall = np.zeros(len(x)), np.repeat(~given, 3)
+        if wall.any():
+            back[wall] = 2 * np.sqrt(np.pi) * chosen.arriving(x[wall], y[wall], *out[wall].T)
+        back = back[:, None] * np.exp((ref - 1) * c**2)
         # best linear profile along the panel, values at its two ends
         fit = np.stack([_GW * (4 - 6 * _GX), _GW * (6 * _GX - 2)])
         ends = np.empty((mesh.B, mesh.ND, 2, 2, len(c)))
@@ -206,11 +209,12 @@ def _transform(one, two, V, above, below):
     for i, a in enumerate(alpha):
         kx, ky = np.cos(a), np.sin(a)
         wD = (mu * kx - side * np.cos(beta) * ky) * (Ux - Wx) + (mu * ky + side * np.cos(beta) * kx) * (Uy - Wy)       # w . (U1 - U2)
+        along = kx * (Ux - Wx) + ky * (Uy - Wy)
         for r, k in enumerate(rho):
             E = np.exp(-0.5j * k * wD - k**2 / 8 * (Ti + Tj + mu * (Ti - Tj))) * share[:, None] / B
             back[0, i, r] = E.sum()
-            # minus the second derivative with respect to k_z at k_z = 0
-            back[1, i, r] = -(E * ((k * wz * (Ti - Tj) / 8)**2 - 0.5j * wD / k - (Ti + Tj) / 4 - mu * (Ti - Tj) / 8)).sum()
+            # minus the second derivative with respect to k_z at k_z = 0; w turns along with k, so that s keeps its value (needed when only a part of s is asked for)
+            back[1, i, r] = (E * ((wz * along / 2)**2 + 0.5j * (wD - mu * along) / k + (Ti + Tj + mu * (Ti - Tj)) / 4)).sum()
         back[:, i] *= np.exp(-0.5j * rho * (kx * (Ux + Wx) + ky * (Uy + Wy))) * weight * rho * 2 * np.pi / A
     return alpha, rho, back
 
@@ -324,9 +328,9 @@ def group_boltzmann(chosen, limits):
     low, top = np.concatenate([[-np.inf], T[0] * limits]), np.concatenate([T[0] * limits, [np.inf]])
 
     def ranges(i, j, k):
-        """products of i and j < i that reach group k: range of s, the share of the motion of i that is kept; the rule of groups.exchange"""
+        """products of i and j that reach group k: range of s, the share of the motion of i that is kept; the rule of groups.exchange"""
         from collisions import groups
-        middle, gap = (T[i] + T[j]) / 2, T[j] - T[i]                                          # there: i the lower number
+        middle, gap = (T[i] + T[j]) / 2, T[i] - T[j]
         q = groups.width(limits)[np.searchsorted(limits, middle / T[0])]
         wide = (1 if gap > 0 else -1) * max(abs(gap), (q**0.5 - q**-0.5) * middle)
         return sorted(float(np.clip((e - middle) / wide + 0.5, 0, 1)) for e in (low[k], top[k]))
