@@ -69,9 +69,9 @@ def plates():
     for Kn in (.1, 1.):
         mu = 1e-5; L = mu / (n0 * K_B * T0) * sqrt(pi * K_B * T0 / (2 * m)) / Kn; K = power_rate(mu, T0, om, m); unit = n0 * K_B * T0 * vm; nu = n0 * np.interp(np.log(2 * vm), LG, K) * vss(al)
         cells = 100 if Kn < .5 else 40; dt = min(.2 / nu, .5 * L / cells / vm); N = 200000 if Kn < .5 else 100000; steps = 40000 if Kn < .5 else 40000
-        for nm, ph in (("no exchange", 0.), ("Z_Bird 2.667", None), ("fast", 1.)):
-            # Bird's Z: a share 1/Z of the collisions is inelastic for each molecule; here both molecules take part, so phi = 1/Z too (their definition: see the note)
-            ph = 1 / 2.667 if ph is None else ph; h, _, _ = box(lib, K, ph, al, m, n0, L, cells, .8 * T0, 1.2 * T0, T0, T0, dt, N, steps, steps // 4); f = (h[:, :2] - h[:, 2:]) / 2 / unit
+        # Their Z_r = 3 tau_r / (5 mu / p) (kinetic model) means phi = 0.32; if it is the Z of the DSMC code itself, one molecule exchanging at a time, 0.51. The paper does not say which was used.
+        for nm, ph in (("no exchange", 0.), ("phi 0.32", .32), ("phi 0.51", .51), ("fast", 1.)):
+            h, _, _ = box(lib, K, ph, al, m, n0, L, cells, .8 * T0, 1.2 * T0, T0, T0, dt, N, steps, steps // 4); f = (h[:, :2] - h[:, 2:]) / 2 / unit
             print("plates N2 Kn %g %-13s Q_t %.5f +- %.5f  Q_r %.5f +- %.5f   published %s" % (Kn, nm, f[:, 0].mean(), f[:, 0].std() / 20**.5, f[:, 1].mean(), f[:, 1].std() / 20**.5, pub.get(str(Kn))), flush=True)
 
 
