@@ -17,7 +17,10 @@ Every finished track goes to a reviewer agent, then a report to the user.
 2. Note on the size of the approximations. 3. run10 loop. 4. D atoms (reviewed; corrections, then plate 74). 5. EIRENE copy of run10 with corrected masses on the D-D2 cards, scratch only.
 Not now: temperature groups for D-D2.
 State 23:20:
-- **Published references, first round: reviewed** (solver confirmed; Shakhov best for cold gas, BGK worst when temperatures differ; EIRENE's rate 1.38 x real D2 at 300 K, 1.01 at 812 K, 0.84 at 1500 K). Second round (other groups, hot gas, one command for all benchmarks) running.
+- **Published references, both rounds: done and reviewed** (av/benchmarks, f914533; findings_published.md, findings_published2.md). One command: docs/research/reference_checks/benchmarks.py (39 cases, 45 min on one core).
+  Heat between hot and cold walls: BGK 3-25 % too low, with EIRENE's rate up to 41 %, Shakhov and ES-BGK within 5 %. Flow at one temperature: BGK and Shakhov +1 to +4 %, ES-BGK +1 to +7 %. EIRENE's rate 1.38 x real D2 at 300 K, 1.01 at 812 K, 0.84 at 1500 K.
+  Advice of the reviewer: groups with hot inflow, Shakhov for cold gas, BGK with EIRENE's rate only to compare with EIRENE. No published 2D case with hot gas streaming into cold gas, none with D2.
+- **Running: groups with Shakhov instead of ES-BGK in the cold group** (existing option, test only): 2026-12-27-groups-with-shakhov.md on av/benchmarks. Default model to be chosen with the user.
 - **Constructed solutions: reviewed** (24be645 on av/manufactured; findings_manufactured.md): the code solves its equations (second order). Groups that do not settle: stop criterion of the test, not real cases. Best new test: box with cold gas and a hot beam, no source,
   against particles (rms density error at Kn 1 / 0.3 / 0.1: BGK 5.7 / 10 / 10, Shakhov 4.1 / 6.6 / 5.5, ES-BGK 3.2 / 4.8 / 3.1, groups 0.6 / 1.9 / 2.3 %). Being added as benchmark, with a balance per group as check.
 - **Size of each approximation: done** (2de9698), with the reviewer: at most about 1 % of the pumped fraction each. Open: solver against the same model in particles 0.3-0.4 % apart with hot gas.
