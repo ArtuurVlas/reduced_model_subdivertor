@@ -57,6 +57,7 @@ f = np.array(list(s["fractions"].values())); total = sum(d["made"]) + sum(d["dow
 E = np.array([float((g["flux"] * g["energy"]).sum() / g["flux"].sum() / 1.602177e-19) for g in s["gates"].values()])
 spectra = read(case + "/run.log", d["skip"])[0]; Town = np.array([own_temperature(spectra, g, *x) for g, x in zip(gates, zip(d["down"], d["energy"], d["own"]))])
 n, A = s["n"], s["mesh"].area; new = up - own; Tnew = (E * up - Town * KT * own) / new / KT; assert (new > 0).all() and np.isfinite(Tnew).all()
+json.dump(dict(share=float(f[0]), pumped=float(f[0] * total), returned=new.tolist(), T=Tnew.tolist(), density=float(np.average(n, weights=A) / x)), open(case + "/model.json", "w"))
 open(case + "/return.txt", "w").write("%.5e,%.5e,%.1f,%.1f" % (*new, *Tnew))
 print("model (collisions: " + choice + "): per D2 made or coming down: pumped %.4f, up %.4f %.4f; pumped %.4g /s; energy going up %s eV; returned %s at %s K; straight up at %s K" % (*f, f[0] * total, E.round(4), new.round(-17), Tnew.round(), Town.round()))
 print("   density below the gates %.3g /m3 (rate x %.4g); groups %s, their error %s" % (np.average(n, weights=A), x, s.get("ratio") or s.get("limits"), s.get("group_error")))

@@ -15,6 +15,7 @@ BAFFLE=0.5: the plate across the space (surface 74) half transparent as in run10
 PLASMA=run10 (with RUN10=1): also the plasma, gas puff, lower temperature limits and fixed 10 % reflection of run10. With RATE=1/14.18 this is run10 cut open to a straight slice, without
 the plate, and with D2-D2 collisions only. TORUS=1: the full torus as in the production runs instead of the slice (then RATE=1).
 REPEAT does nothing with PLASMA=run10 without collisions: the fixed reflection does not use ERMIN.
+env START=<case> (with PLASMA=run10): start from the plasma that case ended with instead of that of run10.
 env RESPOND="time step,iterations" (open_coll, loop_coll): the plasma answers, with so many repeats of the plasma equations per step and the source scaling of ITER (eirene_ank_mods),
 without which up to 74 % of the gas fed in disappears in the plasma equations (Kotov, arXiv 1703.03733). TALLY: steps between two printed balances (resco_reg in run.log).
 env FLIP=1: gates turned round, so wldnm with its energy ewldm counts what comes down and -wldrm what goes up.
@@ -33,6 +34,7 @@ for f in [*src.glob("b2.*.parameters"), src / "b2mn.dat", src / "user_data.input
 plasma10 = os.environ.get("PLASMA") == "run10"
 if plasma10:
     for f in ("b2fstati", "b2faveri"): shutil.copy(R / "run10" / f, new)
+    if os.environ.get("START"): shutil.copy(Path(os.environ["START"]) / "b2mn.exe.dir" / "b2fstate", new / "b2fstati")        # the plasma another case ended with
     for f, a, b, k in (("b2mn.dat", "_min'                      '0.5'", "_min'                      '0.1'", 4), ("b2.neutrals.parameters", "8.00E+20", "1.60E+22", 1)):
         s = (new / f).read_text(); assert s.count(a) == k, (f, s.count(a)); (new / f).write_text(s.replace(a, b))
 for f in ("b2fgmtry", "b2fpardf", "b2frates"): shutil.copy((src if (src / f).exists() else R / "baserun") / f, work)
