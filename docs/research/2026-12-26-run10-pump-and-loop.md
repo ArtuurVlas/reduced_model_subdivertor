@@ -32,7 +32,7 @@ D pumped: 5.07 / 4.99 / 4.99 (+- 0.05) % of the D that arrives.
 | not accounted for, share of D2 in | +0.11 +- 0.06 % | -0.06 +- 0.05 % | -0.01 +- 0.04 % |
 | the same without plate 74, as before | -4.0 % | -4.3 % | -3.9 % |
 
-**All ten production runs** (run10_pump_production.py, original fort.44, with 5 % for D and D2 **[S]**): arriving - leaving runs from 1.2 to 2.5 %, but with the D2 made there added it is 4.98-5.00 % in every run.
+**All ten production runs** (run10_pump_production.py, original fort.44; the 5 % for D is put in from the input **[S]**, not read from a table): arriving - leaving runs from 1.2 to 2.5 %, but with the D2 made there added it is 4.98-5.00 % in every run.
 
 What else was checked:
 - **Input [S]:** RECYCT 0.95 for D and D2 on 103; RECYCF 0 for D2, 1 for D (only lets D reflect fast, 10 % does). EIRENE takes weight x (1 - RECYCT) out at every hit.
@@ -71,10 +71,21 @@ Here collisions lower the pumped share: -2.1 +- 0.2 % in EIRENE, -2.6 +- 0.2 % i
 | EIRENE alone without D2-D2 collisions (2 independent iterations) | 0.0445 +- 0.0004 | 0.466 +- 0.003 | 0.490 +- 0.003 | 3.28 |
 
 - **The 0.7 % of the earlier tests does not hold for run10.** The pumped share is 2 % low; 4-5 % of the flow through the gates goes to the wrong gate.
-- Collisions raise the pumped share by 14 +- 1 % in EIRENE and by 10 % in our solver (same input with and without). With real D2 it is 3 %: pumped 7.0 % less than with EIRENE's collisions (per second 6.0 %).
+- Collisions raise the pumped share by 14 +- 1 % in EIRENE and by **15 % in our solver, each on its own input** (0.0433 to 0.0499). On a fixed input it is 10 % (the first version compared that with the 14 %, which was not fair:
+  with collisions more D2 comes down, 0.47 against 0.44 of the source). With real D2 it is 3 %: pumped 7.0 % less than with EIRENE's collisions (per second 6.0 %).
 - Error bars in B: the repeats are independent only from the second iteration on (see traps), so the larger of the two errors (repeats, pooled iterations) is given for EIRENE alone.
 
-**Cause: mostly the hand-over at the gates** (run10_first_hits.py). We let D2 enter evenly along a gate and straight down (cosine). EIRENE counted where it really lands first **[M]**:
+**Our solver on the input of EIRENE alone, without the loop** (run10_same_input.py), our solver minus EIRENE, % **[M]**:
+| | pumped | up gate 1 | up gate 2 |
+|---|---|---|---|
+| no collisions in either | -2.4 | -4.3 | +4.1 |
+| EIRENE's collisions in both | -1.4 | -3.4 | +3.9 |
+| added by the loop | -0.5 | -1.0 | +1.1 |
+
+The offset is there without collisions too, **so it does not come from the collision model.** EIRENE's noise in the first row is about 1 / 0.65 / 0.65 %.
+
+**Cause: mostly the hand-over at the gates** (run10_first_hits.py). We let D2 enter evenly along a gate and straight down (cosine). EIRENE counted where it lands first **[M]**. That it skims across the gates is what we read from
+these places; the direction itself was not measured here:
 | D2 coming down, first hit in B | counted | assumed |
 |---|---|---|
 | dome (89-102) | 0.56 | 0.20 |
@@ -86,9 +97,10 @@ Here collisions lower the pumped share: -2.1 +- 0.2 % in EIRENE, -2.6 +- 0.2 % i
 | from the hand-over alone: view factors after the counted against the assumed first hit | +0.5 / -0.4 / +0.3 | -3.9 / -2.7 / +3.1 |
 | the same with collisions after the first hit | +0.4 / -0.3 / +0.2 | -3.5 / -2.6 / +3.4 |
 | loop against EIRENE alone | +0.5 / -0.2 / +0.3 | -1.9 / -4.3 / +5.1 |
-| not explained | 0.0 / +0.2 / 0.0 | about +2 / -2 / +2 |
+| not explained | 0.0 / +0.2 / 0.0 | about +2 / -2 / +2, of which the loop itself -0.5 / -1.0 / +1.1 |
 
-A is explained within its errors. In B the hand-over gives about 60 % of the shift between the gates and more than the whole deficit of the pumped share; the remaining 2 % is open. The effect is that of
+A is explained within its errors. In B, with the loop itself taken out, the hand-over explains the gates within about 1 %. In the pumped share about +2 % stays open, also without collisions: the hand-over (-3.5) and
+something unknown (+2) partly cancel. The effect is that of
 2026-12-25-why-gate1-is-low.md, but five times as much D2 comes down here.
 
 **Checked and not the cause:** the two gaps beside the pump plate. Our geometry closed them; they are now openings and what enters comes out through the plate where view factors of the space behind it say
@@ -114,12 +126,14 @@ A is explained within its errors. In B the hand-over gives about 60 % of the shi
 drift apart after the first iteration (scatter between runs = scatter between iterations), so those repeats count.
 The run without D2-D2 collisions was made longer (15 iterations), but without collisions nearly all iterations use the same random numbers: still two independent values, 0.0436 and 0.0446 pumped.
 
-**Open:** the 2 % in B that the hand-over does not explain; the hand-over itself (dvm.incoming would need the place and direction of the D2 that comes down; not built); the torus shape in our solver.
+**Open:** the +2 % in the pumped share in B; the hand-over itself (being built on branch av/gate-inflow, 2026-12-27-gate-inflow.md); the torus shape in our solver.
 
 ## 3. run10 with the masses on the two D-D2 cards swapped (EIRENE only)
 SOLPS writes "R-H-H2 EL 2 1" and "R-H2-H EL 1 2". EIRENE then takes the rate at T for D on D2 and at T/4 for D2 on D **[S]**, so D hits D2 up to 4^0.25 = 1.41 times as often as D2 hits D. With the masses swapped both are at T/2.
+**T/2 is the right value, not only the symmetric one (reviewer).** The reaction data are for hydrogen; twice the mass at T moves like hydrogen at T/2. The cards for D-D and D2-D2 already give T/2. As written, D on D2 is 19 % too high and
+D2 on D 16 % too low. Cause: xstel.f divides the card mass by the mass of the virtual species, which is that of the particle that flies, not of its partner.
 Copies of real10_all in scratch coupling_test/cards, only these masses changed (run10_cards.py; what counts is MASSP in eirene_physics_model.input.json, the card texts are only copied). Same particles and iterations.
-**Rates, read from fort.13 [M]:** as written, median ratio 1.4142; swapped, 1.0000 in every cell.
+**Rates, read from fort.13 [M]:** as written, median ratio 1.4142; swapped, 1.0000 in 98 of 100 cells (lowest cell 0.987, reviewer).
 
 Six runs of each, first 4 of 13 iterations left out, +- from the scatter between the runs **[M]**; energy **[E]**: from EIRENE's rates and means per cell, not from an energy tally:
 | | as written | swapped | change |
@@ -133,6 +147,9 @@ Six runs of each, first 4 of 13 iterations left out, +- from the scatter between
 | below the gates: D loses / D2 gets [kW] | 8.04 / 5.69 (29 % gone) | 6.96 / 6.96 | -13 / +22 % (+- 1.2) |
 
 - **The cards matter by 4 % for the pumping of run10**, and the energy that disappears is gone with the swapped ones. One iteration scatters by about 3 % in the pumped share, so one short run does not show it.
-- **Random numbers:** the plasma strata have fixed seeds that the input cannot change. The runs do run apart, but part of the noise may be common to all; that would make the +- of each column too small, less so that of the change.
-  One more swapped run with all seeds of real10_all as they were gives a pumped share of 0.0563 +- 0.0004.
-- **Not tested:** what it does to the plasma (frozen here), other runs, and whether T/2 is the right temperature for the rate. It only makes the two rates equal.
+- **Error bars are honest (reviewer, own evaluation: pumped +4.1 +- 1.0 %):** after the first iteration the runs scatter as independent ones do, although the plasma strata have fixed seeds. One more swapped run with all seeds of
+  real10_all as they were gives a pumped share of 0.0563 +- 0.0004.
+- Part of the +4 % is that about 0.6 +- 0.4 % more nuclei come down: the cards also act above the gates.
+- **Not tested:** what it does to the plasma (frozen here) and other runs.
+
+*Corrected on 2026-12-27 after the review (findings_run10.md): the first version said T/2 only makes the rates equal, "every cell", and warned that the error bars could be too small.*
