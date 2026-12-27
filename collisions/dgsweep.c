@@ -25,10 +25,13 @@ int order(long K, long ND, const double *xy, const int *tri, const int *nb, cons
    of gas at T0 that gives it; shape (B,S,2): g and h of the emitted gas for em = 1 (depends on the wall temperature). gin (B,ND,S,2) or NULL: gas coming in from outside (g, h); gout (same) or NULL: mean g, h leaving per panel.
    plate (K,3), through (B,2), or NULL: panel on this side of an edge that is part of a plate, else -1; share that comes in from the other side of it, and share of what arrives that goes on.
    arr, gout: at a plate only what is stopped there.
+   load (ND,K,3,2,S) or NULL: an extra source, already integrated over the triangle with the hat function of the corner and divided by c.
+   ends (B,ND,2,2,S) or NULL: more gas coming in, linear along the panel, given at its start and end (2) as g and h (2).
    arr, arrE (B): arriving particle and energy flux per length. w: weight of a direction. */
 void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri, const int *nb, const int *ord,
               const double *ex, const double *ey, double w, const double *c, const double *q, const double *sig,
-              const double *src, const double *em, const double *shape, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE, double ref, const double *mix, const double *other, const double *stress, double *stressout, const double *gain, const double *aniso, const int *plate, const double *through)
+              const double *src, const double *em, const double *shape, long full, double pr, const double *gin, double *gout, double *mom, double *arr, double *arrE, double ref, const double *mix, const double *other, const double *stress, double *stressout, const double *gain, const double *aniso, const int *plate, const double *through,
+              const double *load, const double *ends)
 {
     double *tot = calloc(27 * K, sizeof(double));
     memset(mom, 0, 18 * K * sizeof(double)); memset(arr, 0, B * sizeof(double)); memset(arrE, 0, B * sizeof(double));
@@ -50,6 +53,7 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
                 long own = plate ? plate[3 * t + k] : -1;
                 if (nn < 0 || own >= 0) { long b_ = nn < 0 ? -1L - nn : own; double x = -3 * F * em[b_]; const double *y = shape + 2 * b_ * S; for (long s = 0; s < S; s++) { rg[p][s] += x * y[2 * s]; rg[u][s] += x * y[2 * s]; rh[p][s] += x * y[2 * s + 1]; rh[u][s] += x * y[2 * s + 1]; }
                     if (gin) for (long s = 0; s < S; s++) { const double *y = gin + 2 * ((b_ * ND + d) * S + s); rg[p][s] -= 3 * F * y[0]; rg[u][s] -= 3 * F * y[0]; rh[p][s] -= 3 * F * y[1]; rh[u][s] -= 3 * F * y[1]; }
+                    if (ends) { const double *y = ends + 4 * (b_ * ND + d) * S; for (long s = 0; s < S; s++) { rg[p][s] -= F * (2 * y[s] + y[2 * S + s]); rg[u][s] -= F * (y[s] + 2 * y[2 * S + s]); rh[p][s] -= F * (2 * y[S + s] + y[3 * S + s]); rh[u][s] -= F * (y[S + s] + 2 * y[3 * S + s]); } }
                     if (nn < 0) continue;
                     F *= through[2 * own]; }
                 int np = 0, nu = 0; for (int i = 0; i < 3; i++) { if (tri[3 * nn + i] == v[p]) np = i; if (tri[3 * nn + i] == v[u]) nu = i; }
@@ -60,6 +64,7 @@ void dg_sweep(long K, long B, long ND, long S, const double *xy, const int *tri,
                     rh[p][s] -= F * (2 * hp[s] + hu[s]); rh[u][s] -= F * (hp[s] + 2 * hu[s]);
                 }
             }
+            if (load) for (int i = 0; i < 3; i++) { const double *y = load + 2 * (3 * (d * K + t) + i) * S; for (long s = 0; s < S; s++) { rg[i][s] += y[s]; rh[i][s] += y[S + s]; } }
             double Mg[3][64], Mh[3][64];
             for (int i = 0; i < 3; i++) {
                 const double *x = src + 18 * t + 6 * i;

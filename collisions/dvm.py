@@ -72,7 +72,7 @@ class Mesh:
         if self.lib.order(_L(self.K), _L(2 * D), _p(xy), _p(tri), _p(self.nb), _p(self.ex), _p(self.ey), _p(self.order)):
             raise RuntimeError("no sweep order for a direction")
 
-    def sweep(self, src, em, shape, sig, c, q, full=False, gin=None, gout=None, pr=1.0, ref=1.0, mix=None, other=None, stress=None, stressout=None, gain=None, aniso=None):
+    def sweep(self, src, em, shape, sig, c, q, full=False, gin=None, gout=None, pr=1.0, ref=1.0, mix=None, other=None, stress=None, stressout=None, gain=None, aniso=None, load=None, ends=None):
         mom, arr, arrE = np.empty((self.K, 3, 6)), np.empty(self.B), np.empty(self.B)
         src, em = np.ascontiguousarray(src, float), np.ascontiguousarray(em, float)
         self.lib.dg_sweep(_L(self.K), _L(self.B), _L(self.ND), _L(len(c)), _p(self.xy), _p(self.tri), _p(self.nb), _p(self.order),
@@ -80,7 +80,8 @@ class Mesh:
                           None if gin is None else _p(gin), None if gout is None else _p(gout), _p(mom), _p(arr), _p(arrE), ctypes.c_double(ref),
                           None if mix is None else _p(mix), None if other is None else _p(other),
                           None if stress is None else _p(stress), None if stressout is None else _p(stressout), None if gain is None else _p(gain), None if aniso is None else _p(aniso),
-                          None if self.plate is None else _p(self.plate), None if self.plate is None else _p(self.through))
+                          None if self.plate is None else _p(self.plate), None if self.plate is None else _p(self.through),
+                          None if load is None else _p(load), None if ends is None else _p(ends))
         return mom, arr, arrE
 
 
@@ -221,7 +222,7 @@ def refuse_empty(mesh, gates, free=0.0):
 
 
 def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=24, S=None, tol=1e-6, outer=30,
-          mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0, T_wall=300.0, T_reflect=None, released=None, partner=None, es=False, arriving=None, _thinner=0):
+          mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0, T_wall=300.0, T_reflect=None, released=None, partner=None, es=False, arriving=None, imposed=None, _thinner=0):
     """Fields are averages per triangle; "stress": int v_x^2, v_x v_y, v_y^2 of the distribution [m^-3 (m/s)^2].
     T_wall [K]: walls and pump, one value or segment -> T. T_reflect: gate -> T [K] of what a partly absorbing gate sends back
     (default: the temperature of its inflow). Both as in radiosity.solver.run_model.
@@ -238,7 +239,9 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     volume [1/(m^3 s)] in that Maxwellian, instead of as many as were taken out, and a fifth (K, 5): their temperature tensor xx, xy, yy [K]
     and mean of C C^2 [(m/s)^3], C relative to the flow (collisions/groups.py). A sixth: the share of the molecules taken out that comes back, on top of the fourth;
     it follows the density of this solution, so that a change of the density does not have to wait for the next round.
-    Result "gates": per gate the returning molecules by panel, direction and speed:
+    imposed: for tests with a chosen solution (collisions/manufactured.py): function of (mesh, c, ref, n0, T0, rate) that returns an extra source and extra incoming gas, load and ends as
+    in dgsweep.c (each may be None), and a mask (B,) of the panels that send nothing back themselves: there ends is all that comes in. The balance is then not checked.
+    Result "leaving": molecules that leave for good, "imposed": what load brings, both [1/(m s)]; "gates": per gate the returning molecules by panel, direction and speed:
     flux [1/(m s)] that leaves through the gate, angle [rad] in the plane, in-plane speed [m/s], energy [J] per molecule.
     arriving: gate -> the gas that comes in molecule by molecule instead of as Maxwellians, with its measured place, direction and speed (see measured). Its flux, momentum and
     energy count; the Maxwellians of that gate in gates then only choose the speeds and give the temperature of what a partly absorbing gate sends back.
@@ -269,6 +272,9 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     shape *= unit / (shape @ (q * c))[:, None]     # the same flux at every temperature, exactly
     shape = np.stack([shape, t / 2 * shape], -1)
     zeta = panel_zeta(P, zeta_pump, absorb)
+    load, ends, given = (None, None, None) if imposed is None else imposed(mesh, c, ref, n0, T0, rate)
+    if given is not None:
+        zeta = np.where(given, 1.0, zeta)
     n_in, gin = incoming(mesh, gas, c, ref, n0, T0, arriving, q)
     # emitted flux of density 1 with these directions, per panel: exact conservation
     N = np.stack([P["p1"][:, 1] - P["p0"][:, 1], P["p0"][:, 0] - P["p1"][:, 0]], 1)
@@ -281,6 +287,8 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     if (free[unit * emits == 0] > 0).any():
         raise ValueError("released: a fully absorbing gate has no temperature to release gas at; give it as inflow")
     inflow = mesh.w * np.einsum("bd,bds,s->b", np.clip(into, 0, None), gin[..., 0], q * c) + free
+    if ends is not None:
+        inflow = inflow + mesh.w * np.einsum("bd,bdes,s->b", np.clip(into, 0, None), ends[:, :, :, 0], q * c) / 2
     free = free / unit
     sweeps = [0]
     if partner is not None:
@@ -302,6 +310,8 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
             both = limited(both) if full else both
             src, more = both[..., :6], dict(stress=both[..., 6:].copy() if full else None, stressout=np.empty((K, 3, 3)))
         pair = {} if partner is None or not full else dict(mix=out_rate / (flight + out_rate + 1e-300), other=other, gain=None if made is None else np.ascontiguousarray((made + again * out_rate * np.maximum(mean(x)[:, 0], 0)) / (flight + out_rate + 1e-300)), aniso=aniso)
+        if gin is not None and imposed is not None:
+            more.update(load=load, ends=ends)
         mom, arr, _ = mesh.sweep(limited(src) if full and not es else src, x[E:], shape, flight + out_rate if pair else flight, c, q, full, gin, gout, prandtl, ref, **pair, **more)
         if es:
             second[:] = more["stressout"]
@@ -315,7 +325,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
         refuse_empty(mesh, gas, free)
     if cold and collide:
         # the collisionless solution has the right temperatures and flow to begin with
-        start = solve(geometry, mesh_size, gates, rate=0, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=1e-4, mesh=mesh, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=released, es=es, arriving=arriving)
+        start = solve(geometry, mesh_size, gates, rate=0, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=1e-4, mesh=mesh, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=released, es=es, arriving=arriving, imposed=imposed)
         sweeps[0] += start["sweeps"]
     x = np.concatenate([np.tile([n_in.max() or 1.0, 0, 0, 0, 0, 0], 3 * K), *([np.tile([n_in.max() / 2 or 0.5, 0, n_in.max() / 2 or 0.5], 3 * K)] if es else []), np.zeros(B)]) if start is None else start["x"].copy()
     its = []
@@ -387,9 +397,9 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
                 raise RuntimeError("no start found, also not at 1/4000 of the density: is part of the domain (nearly) empty?")
             # cold start too far off: first a rough solution at a quarter of the density
             thin = solve(geometry, mesh_size, {g: [{**x, "n": x["n"] / 4} for x in v] for g, v in gas.items()}, rate=rate, zeta_pump=zeta_pump,
-                         absorbance=absorbance, D=D, S=S, tol=1e-3, outer=outer, mesh=mesh, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=None if released is None else lambda P: np.asarray(released(P) if callable(released) else released, float) / 4, partner=partner, es=es, arriving={g: {**a, "strength": np.asarray(a["strength"], float) / 4} for g, a in (arriving or {}).items()}, _thinner=_thinner + 1)
+                         absorbance=absorbance, D=D, S=S, tol=1e-3, outer=outer, mesh=mesh, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=None if released is None else lambda P: np.asarray(released(P) if callable(released) else released, float) / 4, partner=partner, es=es, arriving={g: {**a, "strength": np.asarray(a["strength"], float) / 4} for g, a in (arriving or {}).items()}, imposed=imposed, _thinner=_thinner + 1)
             s = solve(geometry, mesh_size, gates, rate=rate, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=tol,
-                      outer=outer, mesh=mesh, start=thin, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=released, partner=partner, es=es, arriving=arriving)
+                      outer=outer, mesh=mesh, start=thin, accelerate=accelerate, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=released, partner=partner, es=es, arriving=arriving, imposed=imposed)
             return {**s, "sweeps": s["sweeps"] + thin["sweeps"] + sweeps[0], "time_mesh": t1 - t0, "time_solve": time.perf_counter() - t1}
         x, r = y, r_new
         history.append(error(x, r))
@@ -399,7 +409,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     u = m[:, 1:3] / m[:, :1]
     out = zeta * arr / inflow.sum()
     frac = {"pumped": out[label == "pump"].sum(), **{g: out[label == g].sum() for g in gates}}
-    open_system = partner is not None and len(partner) > 3        # molecules come from and go to other groups: the balance is theirs to check
+    open_system = imposed is not None or partner is not None and len(partner) > 3        # molecules come from and go to other groups: the balance is theirs to check
     if (abs(sum(frac.values()) - 1) > 1e-3 and not open_system or history[-1] > tol) and tol < 1e-4:        # not for rough starting solutions
         warnings.warn(f"not converged: fractions add up to {sum(frac.values()):.4f}, error {history[-1]:.1e}; "
                       + ("take a smaller tol, or more speeds (S)" if accelerate else "use accelerate=True"))
@@ -413,5 +423,6 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
                   "energy": 0.5 * M_D2 * v0**2 * (c**2 + ez)}
     return {"n": m[:, 0] * n0, "u": u * v0, "T": T0 * (1 + m[:, 3] / m[:, 0] - 2 / 3 * (u**2).sum(1)), "q": m[:, 4:] / 2 * n0 * M_D2 * v0**3, "stress": second.mean(1) * n0 * v0**2,
             "fractions": frac, "gates": ret, "inflow": inflow.sum() * n0 * v0,
+            "leaving": (zeta * arr).sum() * n0 * v0, "imposed": 0.0 if load is None else mesh.w * np.einsum("dkis,s->", load[:, :, :, 0], q * c) * n0 * v0,
             "balance": sum(frac.values()), "mesh": mesh, "x": x, "sweeps": sweeps[0], "gmres": its, "history": history,
             "time_mesh": t1 - t0, "time_solve": time.perf_counter() - t1}
