@@ -45,9 +45,10 @@ State 2026-12-27 08:20 (interactive session ends about 09:10):
 - **Version 1 reviewed (findings_v1.md), corrected as model-v1.1 (4fc0250), same solver.**
 - **Version 2 (27 Dec):** tag model-v2, docs/model-v2.md: measured inflow for the standard model, reviewed (findings_real_inflow.md). Inflow of run10 against particle simulation: pumped -1.2 %, gates 0.1 %. Known limit: fast narrow beams in dense gas (groups sort products by temperature only).
 - **Running (user said yes 27 Dec):** size of the rotation of D2 (worktree rotation, av/rotation). Then to the reviewer.
-- **Closed loop with the standard model on run10 (frozen plasma): done** (2026-12-27-real-inflow.md, g): stable; pumped 6-7 % less than with EIRENE's collisions; the particle simulation is on the side of the standard model (EIRENE's +6.1 %, ours -1.2 %). Not reviewed.
+- **Closed loop with the standard model on run10 (frozen plasma): done** (2026-12-27-real-inflow.md, g): stable; pumped 6-7 % less than with EIRENE's collisions; the particle simulation is on the side of the standard model (EIRENE's 4.5 to 7 % high, ours 0.5 to 2.8 % low, depending on the cross section). Reviewed (findings_run10_dsmc.md): the cause is the form of BGK with one temperature, not EIRENE's rate.
 - **Speed:** run10 166 to 99 s, merged. Left: choosing the groups 43 s (skipped with start=), exchange in Python about 25 s.
-- **Next:** reviewer on (f) and (g); then prepare the SOLPS run with a plasma that responds and ask.
+- **Rotation of D2: done, with the reviewer** (av/rotation, 2026-12-27-rotation.md): at most about 0.1 % on pumping at Kn 0.3 and thinner, not to be built in; heat to the walls misses up to half. Rotation of the incoming molecules unknown.
+- **Next:** prepare the SOLPS run with a plasma that responds and ask.
 - **Work plan, agreed with the user (27 Dec):** 1. D2 only, fixed plasma: version 1, plus the measured inflow for the standard model. 2. The same with a plasma that responds (SOLPS run: prepare it, then ask with script, partition, nodes, cores, walltime). 3. D atoms at the same quality, then helium or neon if the user needs them. Another machine: open.
 - **Later:** gate inflow for D. Only if longer EIRENE runs show it: pumped excess in the run10 loop.
 

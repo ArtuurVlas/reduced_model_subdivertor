@@ -93,8 +93,11 @@ So this tests the collisions, not run10 itself. Same cross section in both. Mean
 | BGK with EIRENE's rate | +11.3 | +2.5 | -4.1 | +7.4 | +1.8 | +9.0 | +7.1 |
 | standard, even inflow | -1.9 | -2.9 | +3.5 | -4.4 | +1.4 | -14.2 | -17.9 |
 
-- Statistical error of the simulation: 0.03 % for the pumped gas (0.13 % at 3 x), at most 0.04 % for the rest (3 runs). Half the time step: pumped +0.2 %, the rest at most 0.04 % (one run each). The size of the cells was not varied.
+- Statistical error of the simulation: 0.03 % for the pumped gas (0.13 % at 3 x), at most 0.04 % for the rest (3 runs). Half the time step: pumped +0.2 %, the rest at most 0.04 % (one run each). Half the cells, half the time step and 2.5 x the molecules together: the same (reviewer).
 - The -1.2 % does not shrink with narrower groups or more speeds (`S=28`): it is the collision model, not its resolution. The estimated error (0.5 and 1.1 %) covers the groups only.
+- **Without any collisions** the pumped gas is only 2.3 % too low here (reviewer; solver and simulation without collisions agree: 0.0471 / 0.4832 / 0.4696). So for the pumped share alone the standard model catches about half of the effect of the collisions; for gates, density and energy it is clearly better.
+- **It depends on the cross section of D2** (reviewer; pumped, % from the simulation with that gas; EIRENE's BGK / standard model as delivered): table of gas.py +6.1 / -1.4; scaled to the measured viscosity up to 2200 K +5.6 / -1.8; viscosity of rate_d2 at every temperature +5.1 / -2.2;
+  table x 2 above 1 eV +4.5 / -2.8; x 0.5 +7.0 / -0.5. The energy going up is not robust: draw no conclusion on energy from this table. Not tested: scattering that favours small angles, another published cross section above 1 eV, rotation.
 - The hot gas of run10 comes in from many directions (mean direction 0.54-0.79 per range of speed; 0.67 is a cosine, near 1 a beam), so the bad cases under Limits do not apply to it.
 - Script run10_inflow_dsmc.py; output claude_keep/run10_dsmc.
 
@@ -107,9 +110,9 @@ So this tests the collisions, not run10 itself. Same cross section in both. Mean
 | round 3 | 0.0476 / 0.4958 / 0.4566 | 3.69e21 |
 | EIRENE alone | 0.0506 / 0.5032 / 0.4462 | |
 
-- The loop is stable. The pumped share is 6.9 % lower than with EIRENE's collisions in the same loop, the pumped flow 6.4 % (rounds 2-3; error about 1 %). The gates still moved by 1 % in round 3.
-- This fits (f), where both models have the same input: BGK with EIRENE's rate +6.1 %, the standard model -1.2 % from the simulation, 7 % apart. Of the +6.1 %, 4.1 % is left with the right viscosity but still one gas: most of it comes from giving hot and cold molecules one temperature, the rest from the rate.
-- So in this case EIRENE's collisions pump too much D2, by about 6 %. That rests on our cross section of D2 (collisions/gas.py), on one plasma, and on the plasma not responding.
+- The loop is stable. The pumped share is 6.9 % lower than with EIRENE's collisions in the same loop, the pumped flow 6.4 % (rounds 2-3; scatter between rounds about 1 %). The gates still moved by 1 % in round 3, so they are not settled, and the two rounds are not independent.
+- This fits (f), where both models have the same input: BGK with EIRENE's rate +6.1 %, the standard model -1.2 % from the simulation, 7 % apart. Where the 7.3 points come from (reviewer): the collision rate 0.1, BGK instead of ES-BGK 1.9, one temperature for hot and cold molecules instead of groups 5.3. An earlier version of this note blamed the rate for part of it: wrong. Real pair collisions in a gas with EIRENE's own rate pump the same as our D2, so a better D2-D2 rate in EIRENE would not repair it: it is the form of the model.
+- So with D2-D2 collisions and the plasma of run10, EIRENE's collisions pump too much D2, by 4.5 to 7 % depending on the cross section of D2. In the loop the standard model pumps about 4 to 7 % less (5.6 % less than EIRENE alone). One plasma, which does not respond.
 
 ## Limits
 - **Fast, narrow beams in dense gas** (found by the reviewer with an independent particle simulation in a box; also in model-v1, so due to the groups, not to this inflow). A beam with 20 % of the flux of gate 1, 20 degrees from straight in,
