@@ -1,9 +1,10 @@
-"""Hot beam (4 x 2, 500 K) in a cold closed box (10 x 8, 300 K), 1 from its left and lower wall; argon, viscosity ~ T^0.81 (also ^0.5, ^1). Normal stress and heat flux along the surface of the beam, force on it and heat from it.
+"""Solid hot bar (4 x 2, 500 K; the paper says "beam", it is not a gas beam) in a cold closed box (10 x 8, 300 K), 1 from its left and lower wall; argon, viscosity ~ T^0.81 (also ^0.5, ^1). Normal stress and heat flux along the surface of the bar, force on it and heat from it.
 References (beam.npz, read_beam.py; references2.toml [su]): Su et al., arXiv 1901.01865: Boltzmann equation; the DSMC of Zhu & Guo 2017 (another group) in the same figure, for the surface at Kn 0.13, 1.30, 12.96.
 Kn = sqrt(pi) / 2 / delta, with the unit of length and T0 = 400 K. The text of the paper has the two temperatures the other way round (beam 300 K in a box of 500 K), its figures of the temperature and the sign of the heat have the beam hot;
 the level of the normal stress tells the same: 0.88 n0 k T0 needs a mean temperature near 350 K.
 Closed box as in thermal_cavity.py: one panel of the box wall is an open gate at the wall temperature, inflow scaled to the mean density.
 Values at the surface: straight line through the two layers of cells next to it. Units n0 k T0 and that times v0 = sqrt(2 k T0 / m).
+eirene: BGK with the rate raised by EIRENE's factor at the real temperature (common.law_eirene; before 2026-12-27 a constant rate, 1.37 times too high at 400 K).
 Arguments: case (Kn_exponent: 0.13_0.81, 2_1.0, ...) model [m cells per unit near the beam] [D] [S] [eirene]. Run from the root: python3 docs/research/reference_checks/published2/beam.py 1.30_0.81 Shakhov 8 48"""
 import json
 import sys
@@ -14,14 +15,14 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "published"))
-from common import K_B, M_D2, MODELS, T1, V1, Grid, density, dvm, join, law, line  # noqa: E402
+from common import K_B, M_D2, MODELS, T1, V1, Grid, density, dvm, join, law, law_eirene, line  # noqa: E402
 
 COLD, HOT = T1 * 300 / 400, T1 * 500 / 400
 
 
-def run(case, model, m=8, D=48, S=None, omega=None, factor=1.0, tol=1e-6):
+def run(case, model, m=8, D=48, S=None, eirene=False, tol=1e-6):
     kn, w = (float(v) for v in case.split("_"))
-    omega = w if omega is None else omega
+    rate = law_eirene(w, 400.0) if eirene else law(w)
     delta = np.sqrt(np.pi) / 2 / kn
     xs = join(line(0, 1, m, .5, .5), line(1, 5, 5 * m // 2, .4, .4), line(5, 10, 2 * m, .2, 1))
     ys = join(line(0, 1, m, .5, .5), line(1, 3, 3 * m // 2, .4, .4), line(3, 8, 2 * m, .2, 1))
@@ -31,10 +32,10 @@ def run(case, model, m=8, D=48, S=None, omega=None, factor=1.0, tol=1e-6):
             return "wall", "hot"
         return ("gate" if ny > 0 and x == xg else "wall"), "cold"
     g = Grid(xs, ys, lambda x, y: not (1 < x < 5 and 1 < y < 3), name, D)
-    target = density(delta * factor)
+    target = density(delta)
     n, s = target * 1.17, None
     for it in range(8):
-        solve = lambda start: dvm.solve(None, None, {"gate": {"n": n, "T": COLD}}, rate=law(omega), absorbance={"gate": 1.0}, D=D, S=S, mesh=g.mesh, start=start, tol=tol, T_wall={"cold": COLD, "hot": HOT}, T_max=HOT, prandtl=MODELS[model]["prandtl"],
+        solve = lambda start: dvm.solve(None, None, {"gate": {"n": n, "T": COLD}}, rate=rate, absorbance={"gate": 1.0}, D=D, S=S, mesh=g.mesh, start=start, tol=tol, T_wall={"cold": COLD, "hot": HOT}, T_max=HOT, prandtl=MODELS[model]["prandtl"],
                                         es=MODELS[model].get("es", False), accelerate=delta > .3)
         try:
             s = solve(s)
@@ -112,5 +113,5 @@ if __name__ == "__main__":
     S = int(sys.argv[5]) if len(sys.argv) > 5 and sys.argv[5] != "-" else None
     e = "eirene" in sys.argv[6:]
     t = time.time()
-    r = run(case, model, m, D, S, *((1.0, 1.37) if e else ()))
+    r = run(case, model, m, D, S, e)
     print(json.dumps(dict(case=case, model=model + (" eirene" if e else ""), m=m, D=D, S=len(r["s"]["gates"]["gate"]["speed"]), cells=r["grid"].mesh.K, rounds=r["rounds"], mean=round(float(r["mean"]), 6), sweeps=r["s"]["sweeps"], seconds=round(time.time() - t, 1), **compare(r, case))), flush=True)

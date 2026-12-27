@@ -28,10 +28,10 @@ else:
     T = float(case); gas = {g: [{"n": x / np.hypot(*v) * 2 * np.sqrt(np.pi) / np.sqrt(2 * K_B * T / M_D2), "T": T}] for g, v, x in zip(("gate1", "gate2"), edge, d["down"])}
 show = lambda name, f, e="": print("%-9s %-34s pumped %.4f  up %.4f %.4f %s" % (case, name, *f.values(), e), flush=True)
 kw = dict(D=24, released=released); wide = dict(accelerate=True, S=28, T_max=150000. if case == "measured" else None)
-if "RATIOS" in os.environ:         # only collisions/groups.py, with these group ratios
+if "RATIOS" in os.environ:         # only collisions/groups.py, with these group ratios; COLD=shakhov: that model instead of ES-BGK in the cold group
     for x in os.environ["RATIOS"].split():
-        t = time.time(); s = groups.solve(geo, .015, gas, ratio=float(x), rate=rate_d2, **kw)
-        show("groups, ratio %s" % x, s["fractions"], "balance %.4f, mean n %.4g T %.0f, %d groups, %d rounds, %.0f s, DSMC %s" % (s["balance"], np.average(s["n"], weights=s["mesh"].area), np.average(s["T"], weights=s["mesh"].area * s["n"]), len(s["groups"]), s["rounds"], time.time() - t, DSMC))
+        t = time.time(); s = groups.solve(geo, .015, gas, ratio=float(x), rate=rate_d2, es=os.environ.get("COLD", "es") == "es", **kw)
+        show("groups, ratio %s, cold %s" % (x, os.environ.get("COLD", "es")), s["fractions"], "balance %.4f, mean n %.4g T %.0f, %d groups, %d rounds, %.0f s, DSMC %s" % (s["balance"], np.average(s["n"], weights=s["mesh"].area), np.average(s["T"], weights=s["mesh"].area * s["n"]), len(s["groups"]), s["rounds"], time.time() - t, DSMC))
     sys.exit()
 show("no collisions", dvm.solve(geo, .015, gas, rate=0, **kw, **wide)["fractions"])
 show("BGK, D2", dvm.solve(geo, .015, gas, rate=rate_d2, **kw, **wide)["fractions"])

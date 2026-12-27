@@ -3,7 +3,7 @@ References (hot.npz, read_hot.py; references2.toml [hu], [su]): Boltzmann soluti
 Mach 2.05 with T^0.81), and the density measured by Alsmeyer 1976 in the second paper. The two Boltzmann solutions at Mach 9 agree within 0.2 % rms of the density jump.
 The solver is two-dimensional and has no mirrors: the shock stands in a wide strip whose sides are open gates that send in, at every place, the mixture of upstream and downstream gas (two Maxwellians) that has the density found on the middle line
 and the right mass flow. The real distribution differs a little; the width H is varied to see that it does not matter. Lengths in mean free paths upstream (variable hard spheres). Profiles are shifted so that half the density jump is at x = 0, the references too.
-model "groups": ES-BGK with temperature groups. Its hot groups have the cross section of real D2; upstream gas of 100 K is taken, there the viscosity of D2 follows T^0.722 best (rate -9 % at 1400 K, -19 % at 2600 K).
+models "groups" and "groups Shakhov": temperature groups, cold group with ES-BGK or Shakhov, cross section of the published gas.
 Arguments: case (hu65 hu90 su90 su205) model [cells along x] [H] [D] [S|-] [eirene]. Run from the root: python3 docs/research/reference_checks/published2/shock.py hu90 Shakhov 80 60"""
 import json
 import sys
@@ -14,8 +14,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "published"))
-from common import K_B, M_D2, MODELS, RATE, Grid, dvm, groups, line  # noqa: E402
-from collisions.gas import rate_d2  # noqa: E402
+from common import GROUPS, K_B, M_D2, MODELS, RATE, Grid, dvm, line, solve_groups  # noqa: E402
 
 VHS = lambda w: (5 - 2 * w) * (7 - 2 * w) / (15 * np.sqrt(np.pi))
 W = .5 + 2 / 9
@@ -35,7 +34,7 @@ def run(case, model, m=80, H=60.0, D=48, S=None, omega=None, factor=1.0, tol=1e-
     S = S or (16 if M < 3 else 40 if M < 7 else 56)                       # enough for the cold beam; the solver leaves it out of its own choice when T_max is below the temperature the beam would have if all its motion became heat
     omega = w if omega is None else omega
     r2, t2, u1, u2 = jump(M)
-    Tu, R0 = (100.0, float(rate_d2(100.0))) if model == "groups" else (300.0, RATE)
+    Tu, R0 = 300.0, RATE
     v = np.sqrt(2 * K_B * Tu / M_D2)
     n1 = delta * factor * v / R0
     rate = R0 if omega == 1 else (lambda T: R0 * (np.asarray(T) / Tu)**(1 - omega))
@@ -56,8 +55,8 @@ def run(case, model, m=80, H=60.0, D=48, S=None, omega=None, factor=1.0, tol=1e-
         gates = {"gateleft": maxwell(1, 1, u1), "gateright": maxwell(r2, t2, u2)}
         gates |= {f"gate{i}": [maxwell(*x) for x in ((max(up[i], 0), 1, u1), (down[i], t2, u2), (still, 1, 0)) if x[0] > 1e-9] for i in range(m)}
         def solve(start):
-            if model == "groups":
-                return groups.solve(None, None, gates, rate=rate, zeta_pump=1.0, absorbance=absorb, D=D, S=S, S_hot=None, mesh=g.mesh, tol=max(tol, 1e-4), start=start)
+            if model in GROUPS:
+                return solve_groups(model, gates, omega, max(tol, 1e-4), zeta_pump=1.0, absorbance=absorb, D=D, S=S, mesh=g.mesh, start=start)
             return dvm.solve(None, None, gates, rate=rate, absorbance=absorb, D=D, S=S, mesh=g.mesh, tol=tol, T_max=1.15 * t2 * Tu, start=start, prandtl=MODELS[model]["prandtl"], es=MODELS[model].get("es", False))
         try:
             s = solve(s)

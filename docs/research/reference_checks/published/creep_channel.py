@@ -7,7 +7,7 @@ import time
 
 import numpy as np
 
-from common import HERE, MODELS, T1, V1, Grid, density, dvm, join, law, line, reference_temperature
+from common import GROUPS, HERE, MODELS, T1, V1, Grid, density, dvm, join, law, line, reference_temperature, solve_groups
 
 CASES = {"D3": (.16, .32), "D4": (1.96, 1.12), "D5": (1.21, .88)}
 R, L = 10.0, 5.0
@@ -41,8 +41,12 @@ def run(case, Kn, model, m=8, D=48, S=None, omega=.5, factor=1.0, tol=1e-6, g=No
     n1 = density(.8885 / Kn * factor if Kn < np.inf else .1)
     seg = np.unique(g.mesh.panels["segment"][g.mesh.panels["label"] == "wall"])
     T_wall = {s: T1 * {"wall 1": 1.0, "wall 2": tr}.get(s, 1 + (tr - 1) * (float(s.split()[1]) - R) / L if s[0] == "c" else 0) for s in seg}
-    s = dvm.solve(None, None, {"gate1": {"n": n1, "T": T1}, "gate2": {"n": n1 * pr / tr, "T": T1 * tr}}, rate=law(omega) if Kn < np.inf else 0, zeta_pump=1.0,
-                  D=D, S=S, mesh=g.mesh, prandtl=MODELS[model]["prandtl"], es=MODELS[model].get("es", False), T_wall=T_wall, tol=tol, accelerate=True)
+    gates = {"gate1": {"n": n1, "T": T1}, "gate2": {"n": n1 * pr / tr, "T": T1 * tr}}
+    if model in GROUPS:
+        s = solve_groups(model, gates, omega, zeta_pump=1.0, D=D, S=S, mesh=g.mesh, T_wall=T_wall)
+    else:
+        s = dvm.solve(None, None, gates, rate=law(omega) if Kn < np.inf else 0, zeta_pump=1.0,
+                      D=D, S=S, mesh=g.mesh, prandtl=MODELS[model]["prandtl"], es=MODELS[model].get("es", False), T_wall=T_wall, tol=tol, accelerate=True)
     P = g.mesh.panels
     T_panel = np.array([T_wall.get(k, np.nan) for k in P["segment"]])
     T0 = reference_temperature(P, T_panel)

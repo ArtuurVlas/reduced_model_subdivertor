@@ -6,7 +6,8 @@ Every cell: difference from the published value on the fine mesh in %, in bracke
 Signed: one number (flow, heat, force, peak). "rms": root mean square over the published points, in % of the spread or the largest value (see the script of the case).
 Class A: exact. B: accurate solution of the same model equation, tests the solver, only that model can agree. C: Boltzmann equation, DSMC or measurement, tests the physics.
 "ref" is the accuracy of the published value itself in %, as stated or as the distance between two independent groups or methods (see references.toml, references2.toml, and the two reports).
---against: a run saved earlier (default: published2/results/overview.jsonl): cells that moved by more than the numerical errors of both and 0.1 are marked with the old value. Nothing is tuned here: a case that gets worse counts as much as one that gets better.
+--against: a run saved earlier (default: published2/results/overview.jsonl): cells that moved by more than 0.1 are marked with the old value (the runs repeat exactly, so this can be sharper than the numerical error).
+Runs that worked before and now fail, or are missing although they were asked for, are listed and counted, and the exit code is then 1 (otherwise 0, also when cells moved). Nothing is tuned here: a case that gets worse counts as much as one that gets better.
 All cases together take about 45 minutes of one core (every run uses one thread; --jobs runs several at a time)."""
 import argparse
 import json
@@ -18,8 +19,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-MODELS = ("BGK", "Shakhov", "ES-BGK", "groups", "EIRENE")          # groups: ES-BGK with temperature groups, only where hot gas comes in (elsewhere the same as ES-BGK); EIRENE: BGK with a constant rate, 1.37 times that of real D2 at 300 K
+MODELS = ("BGK", "Shakhov", "ES-BGK", "groups", "EIRENE")          # groups: temperature groups, ES-BGK in the cold one, only where there is hot gas (elsewhere the same as ES-BGK); EIRENE: BGK with EIRENE's rate: constant, 1.37 times that of real D2 at 300 K; hot bar and hot bottom: raised by its factor at the real temperature
+EXTRA = ("groups Shakhov",)                                          # only when asked for with --models: Shakhov in the cold group (docs/research/2026-12-27-groups-with-shakhov.md)
+GROUPS = ("groups", *EXTRA)
 ONE, THREE = ("BGK",), ("BGK", "Shakhov", "ES-BGK", "EIRENE")
+ALL = (*MODELS, *EXTRA)
 CASES = []
 
 
@@ -57,27 +61,31 @@ for l, d, who in ((0, 10, ONE + ("EIRENE",)), (1, 10, ("BGK", "ES-BGK", "EIRENE"
     case("vacuum", f"{'slit' if not l else f'channel l/h {l}'} into vacuum, delta {d}", "C", .3, "published/into_vacuum.py", lambda model, m, l=l, d=d: [l, d, "BGK" if model == "EIRENE" else model, m, 30, 48, *(["-", 1.37, "eirene"] if model == "EIRENE" else []), "chain"], (2, 4),
          lambda r: {"flow": percent(r["W"], r["published"])}, who)
 for c, kn, sh in (("D5", 10, .01912), ("D4", 1, .009007), ("D3", 1, .057583)):
-    case("creep", f"channel between reservoirs, T ratio {dict(D5=1.21, D4=1.96, D3=.16)[c]}, Kn {kn}", "C", dict(D5=.4, D4=.2, D3=1.1)[c], "published/creep_channel.py", old(c, kn), (4, 8), lambda r, sh=sh: {"flow": percent(r["flow"], sh)})
+    case("creep", f"channel between reservoirs, T ratio {dict(D5=1.21, D4=1.96, D3=.16)[c]}, Kn {kn}", "C", dict(D5=.4, D4=.2, D3=1.1)[c], "published/creep_channel.py", old(c, kn), (4, 8), lambda r, sh=sh: {"flow": percent(r["flow"], sh)}, THREE if c == "D5" else ALL)
 case("creep", "the same, T ratio 0.16, Shakhov", "B", .3, "published/creep_channel.py", old("D3", 1), (4, 8), lambda r: {"flow": percent(r["flow"], .0611029)}, ("Shakhov",))
 case("step", "backward-facing step, Kn 0.01", "C", 1.9, "published/step.py", old(D=24, turned=True), (10, 20), lambda r: {"flow": percent(r["flow"], .1957), "T rms": r["against"]["dsmc"]["T"][0]})
-case("boxes", "box-channel-box, 600/300 K, Kn 0.2", "C", 4, "published/box_channel_box.py", old(turned=True), (4, 8), lambda r: {"speed rms": r["rms_max_mean_percent"]["speed Boltzmann"][0], "T rms": r["rms_max_mean_percent"]["T Boltzmann"][0]}, MODELS)
+case("boxes", "box-channel-box, 600/300 K, Kn 0.2", "C", 4, "published/box_channel_box.py", old(turned=True), (4, 8), lambda r: {"speed rms": r["rms_max_mean_percent"]["speed Boltzmann"][0], "T rms": r["rms_max_mean_percent"]["T Boltzmann"][0]}, ALL)
 for c, d in (("d01", "0.1"), ("d1", 1), ("d10", 10), ("f2", "1, Mach 1.1")):
-    case("lid", f"cavity, smooth lid, delta {d}", "C", .1, "published/lid_cavity.py", old(c), (12, 24), lambda r: {"vortex": percent(r["vortex"], r["vortex_reference"]), "T rms": r["rms_and_max_percent"]["blocks"]["T"][0]})
+    case("lid", f"cavity, smooth lid, delta {d}", "C", .1, "published/lid_cavity.py", old(c), (12, 24), lambda r: {"vortex": percent(r["vortex"], r["vortex_reference"]), "T rms": r["rms_and_max_percent"]["blocks"]["T"][0]}, ALL if c == "f2" else THREE)
 for c, who, ref in (("u10", "Ghiroldi 2014", .6), ("u50", "Ghiroldi 2014", .7)):
     case("lid", f"cavity, uniform lid, delta {c[1:]}", "C", ref, "published2/uniform_lid.py", new(c), (16, 32), lambda r, who=who: {"vortex": r["G_percent"][who]})
 for c, kn in (("su1", 1), ("su05", .5), ("su01", .1)):
     case("warm", f"cavity, walls 263-283 K, Kn {kn}", "C", .5, "published2/thermal_cavity.py", new(c), (20, 40), lambda r: {"T rms": r["rms_and_max_percent"]["fdm"]["T"][0], "q rms": r["rms_and_max_percent"]["fdm"]["qy"][0], "u rms": r["rms_and_max_percent"]["fdm"]["ux"][0]})
 for c, kn in (("030", .3), ("013", .13), ("005", .05)):
-    case("hot", f"cavity, bottom 600 K, rest 300 K, Kn {kn}", "C", .2, "published2/heated_cavity.py", new(c), (20, 40), lambda r: {"heat": r["percent"]["bottom"]["mean"], "q rms": r["percent"]["centre"]["rms"]})
+    case("hot", f"cavity, bottom 600 K, rest 300 K, Kn {kn}", "C", .2, lambda model: f"published2/{'hot_walls_groups' if model in GROUPS else 'heated_cavity'}.py", lambda model, m, c=c: ["cavity", c, model, m, 48] if model in GROUPS else new(c)(model, m), (20, 40),
+         lambda r: {"heat": r["percent"]["bottom"]["mean"], "q rms": r["percent"]["centre"]["rms"]}, ALL)
 for c in ("4_25", "4_05", "4_01", "10_25", "10_05"):
     ratio, kn = c.split("_")
-    case("plates", f"plates, T ratio {ratio}, Kn {float(kn) / 10:g}", "C", .6, lambda model: f"published2/plates{'_groups' * (model == 'groups')}.py", lambda model, m, c=c: [c, model, m, 48] if model == "groups" else new(c, extra=(32,))(model, m), (16, 32),
-         lambda r: {"heat": r["rms_and_max_percent"]["dsmc"]["heat_percent"], "T rms": r["rms_and_max_percent"]["dsmc"]["T"][0]}, MODELS)
+    case("plates", f"plates, T ratio {ratio}, Kn {float(kn) / 10:g}", "C", .6, lambda model: f"published2/plates{'_groups' * (model in GROUPS)}.py", lambda model, m, c=c: [c, model, m, 48] if model in GROUPS else new(c, extra=(32,))(model, m), (16, 32),
+         lambda r: {"heat": r["rms_and_max_percent"]["dsmc"]["heat_percent"], "T rms": r["rms_and_max_percent"]["dsmc"]["T"][0]}, ALL)
 for kn in ("0.2", "1", "5"):
-    case("beam", f"hot beam in a cold box, Kn {kn}", "C", 1, "published2/beam.py", new(f"{kn}_0.81"), (4, 8), lambda r: {"heat": r["percent"]["heat"], "force": r["percent"]["force_x"]})
+    case("bar", f"solid hot bar in a cold box, Kn {kn}", "C", 1, lambda model: f"published2/{'hot_walls_groups' if model in GROUPS else 'beam'}.py", lambda model, m, kn=kn: ["bar", f"{kn}_0.81", model, m, 48] if model in GROUPS else new(f"{kn}_0.81")(model, m), (4, 8),
+         lambda r: {"heat": r["percent"]["heat"], "force": r["percent"]["force_x"]}, ALL)
+for beam, kn in (("8", "10.0"), ("8", "1.0"), ("8", "0.3"), ("8", "0.1"), ("3", "1.0"), ("3", "0.3")):
+    case("gas", f"hot gas beam ({beam} x 300 K) into cold gas, Kn {kn}", "C", .1, "gas_beam_box.py", lambda model, m, a=(beam, kn): [*a, model, m], (20, 40), lambda r: {f"{q} rms": r["rms_max_mean_percent"][q][0] for q in ("n", "T")}, tuple(m for m in ALL if m != "EIRENE"))
 for c, mach in (("su205", 2.05), ("hu65", 6.5), ("hu90", 9)):
     case("shock", f"shock wave, Mach {mach}", "C", .5, "published2/shock.py", lambda model, m, c=c: [c, "BGK" if model == "EIRENE" else model, m, 60, 48, "-", *(["eirene"] if model == "EIRENE" else [])], (40, 60),
-         lambda r: {"T rms": r["rms_and_max_percent"]["Boltzmann"]["T"][0], "n rms": r["rms_and_max_percent"]["Boltzmann"]["rho"][0]}, MODELS if c == "su205" else THREE)          # groups find no solution in any of the three (100 s each): one is enough to see when that changes
+         lambda r: {"T rms": r["rms_and_max_percent"]["Boltzmann"]["T"][0], "n rms": r["rms_and_max_percent"]["Boltzmann"]["rho"][0]}, ALL if c == "su205" else THREE)          # groups find no solution in any of the three (100 s each): one is enough to see when that changes
 case("cylinder", "square cylinder at Mach 5, Kn 0.13", "C", 1.7, "published2/cylinder.py", lambda model, m: [model, m, 48], (6, 10),
      lambda r: {"T rms": r["rms_and_max_percent"]["boltzmann"]["T"][0], "shear side": r["rms_and_max_percent"]["boltzmann"]["Pt_side"][0]}, ("ES-BGK",), timeout=3600)            # the solver finds no solution with the others
 
@@ -96,7 +104,8 @@ def run(c, model, m):
     return dict(case=c["label"], cls=c["cls"], model=model, mesh=m, level=c["meshes"].index(m), seconds=round(time.time() - t, 1), **out)
 
 
-def table(results, before=None, models=MODELS):
+def table(results, before=None, models=MODELS, asked=None):
+    """asked: (case, model, level) of the runs that were wanted; then old runs that are not there count as failed. Returns the number of new failures."""
     key = lambda rs: {(r["case"], r["model"], r["level"]): r for r in rs or ()}
     now, was = key(results), key(before)
 
@@ -122,7 +131,7 @@ def table(results, before=None, models=MODELS):
                     s = f"{v:+.1f}" if "rms" not in q else f"{v:.1f}"
                     s += f" ({e:.1f})" if e is not None else " (?)"
                     v0, e0 = cell(was, c["label"], model, q)
-                    if v0 is not None and abs(v - v0) > max(e or 0, e0 or 0, .1):
+                    if v0 is not None and abs(v - v0) > .1:
                         s = f"was {v0:.1f}: " + s
                         changed += 1
                     text += f"{s:>17s}"
@@ -131,24 +140,29 @@ def table(results, before=None, models=MODELS):
         if "failed" in r:
             print(f"failed: {r['case']}, {r['model']}, mesh {r['mesh']}: {r['failed']}")
     if before:
-        print(f"{changed} cells differ from the earlier run by more than the numerical error")
+        lost = [k for k, r in was.items() if "values" in r and "values" not in now.get(k, {}) and (k in now or asked is None or k in asked)]
+        for label, model, level in lost:
+            print(f"WORKED BEFORE, NOW {'FAILS' if (label, model, level) in now else 'MISSING'}: {label}, {model}, {('coarse', 'fine')[level]} mesh")
+        print(f"{changed} cells differ from the earlier run by more than 0.1; {len(lost)} runs worked before and now fail or are missing")
+        return len(lost)
+    return 0
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--jobs", type=int, default=1)
-    p.add_argument("--only", nargs="*", help=f"of {sorted({c['name'] for c in CASES})}")
-    p.add_argument("--models", nargs="*", default=list(MODELS))
+    p.add_argument("--only", nargs="*", help=f"of {sorted({c['name'] for c in CASES})}", choices=sorted({c["name"] for c in CASES}))
+    p.add_argument("--models", nargs="*", default=list(MODELS), choices=ALL)
     p.add_argument("--save")
     p.add_argument("--read")
     p.add_argument("--against", default=str(HERE / "published2/results/overview.jsonl"))
     a = p.parse_args()
     load = lambda f: [json.loads(x) for x in Path(f).read_text().splitlines()] if f and Path(f).exists() else None
     if a.read:
-        results = load(a.read)
+        results, asked = load(a.read), None
     else:
         todo = [(c, model, m) for c in CASES if not a.only or c["name"] in a.only for model in c["models"] if model in a.models for m in c["meshes"]]
-        results = []
+        results, asked = [], {(c["label"], model, c["meshes"].index(m)) for c, model, m in todo}
         with ThreadPoolExecutor(a.jobs) as pool:
             for r in pool.map(lambda x: run(*x), todo):
                 results.append(r)
@@ -156,4 +170,5 @@ if __name__ == "__main__":
                 if a.save:
                     with open(a.save, "a" if len(results) > 1 else "w") as f:
                         f.write(json.dumps(r) + "\n")
-    table(results, load(a.against) if not (a.read and Path(a.read).resolve() == Path(a.against).resolve()) else None, [m for m in MODELS if m in a.models])
+    lost = table(results, load(a.against) if not (a.read and Path(a.read).resolve() == Path(a.against).resolve()) else None, [m for m in ALL if m in a.models], asked)
+    sys.exit(1 if lost else 0)

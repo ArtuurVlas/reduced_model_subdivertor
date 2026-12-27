@@ -2,6 +2,7 @@
 Reference (heated_cavity.npz, read_heated_cavity.py; references2.toml [rana]): DSMC of Rana, Mohammadzadeh & Struchtrup, Continuum Mech. Thermodyn. 27 (2015) 433: 200 x 200 cells, against 300 x 300 less than 0.2 % on the total heat; Kn = 0.05, 0.13, 0.3.
 Kn = viscosity / (rho0 sqrt(R T0) L) at T0 = 273 K, so delta = 1 / (sqrt(2) Kn); q in rho0 sqrt(R T0)^3.
 Closed box as in thermal_cavity.py. The corners between hot and cold wall have a jump; the averages leave out the outermost 2 % on each side, the full ones are given too.
+eirene: BGK with the rate raised by EIRENE's factor at the real temperature (common.law_eirene; before 2026-12-27 1.37 everywhere).
 Arguments: case (005 013 030) model [m] [D] [S] [eirene]. Run from the root: python3 docs/research/reference_checks/published2/heated_cavity.py 013 Shakhov 40 48"""
 import json
 import sys
@@ -12,20 +13,20 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "published"))
-from common import K_B, MODELS, T1, V1, Grid, density, dvm, law, line, steady  # noqa: E402
+from common import K_B, MODELS, T1, V1, Grid, density, dvm, law, law_eirene, line, steady  # noqa: E402
 
 COLD, HOT = T1 * 300 / 273, T1 * 600 / 273
 
 
-def run(case, model, m=40, D=48, S=None, omega=1.0, factor=1.0, tol=1e-6):
+def run(case, model, m=40, D=48, S=None, eirene=False, tol=1e-6):
     delta = 1 / (np.sqrt(2) * float(case) / 100)
     x = line(0, 1, m, .2, .2)
     xg = (x[-1] + x[-2]) / 2
     g = Grid(x, x, lambda x, y: True, lambda x, y, nx, ny: ("gate", "cold") if ny > 0 and x == xg else ("wall", "hot" if ny < 0 else "cold"), D)
-    target = density(delta * factor)
+    target = density(delta)
     n, s = target * 1.2, None
     for it in range(8):
-        s = steady(lambda part, start: dvm.solve(None, None, {"gate": {"n": n * part, "T": COLD}}, rate=law(omega), absorbance={"gate": 1.0}, D=D, S=S, mesh=g.mesh, start=start, tol=tol if part == 1 else 1e-3, T_wall={"cold": COLD, "hot": HOT},
+        s = steady(lambda part, start: dvm.solve(None, None, {"gate": {"n": n * part, "T": COLD}}, rate=law_eirene(1.0, 273.0) if eirene else law(1.0), absorbance={"gate": 1.0}, D=D, S=S, mesh=g.mesh, start=start, tol=tol if part == 1 else 1e-3, T_wall={"cold": COLD, "hot": HOT},
                                                  T_max=HOT, prandtl=MODELS[model]["prandtl"], es=MODELS[model].get("es", False)), s)          # without the solver's accelerator: with it Newton's method fails in this closed box from delta 3 on
         mean = np.average(s["n"], weights=g.mesh.area) / target
         if abs(mean - 1) < 2e-5:
@@ -58,6 +59,6 @@ if __name__ == "__main__":
     S = int(sys.argv[5]) if len(sys.argv) > 5 and sys.argv[5] != "-" else None
     e = "eirene" in sys.argv[6:]
     t = time.time()
-    r = run(case, model, m, D, S, factor=1.37 if e else 1.0)
+    r = run(case, model, m, D, S, e)
     Q, at, d = compare(r, case)
     print(json.dumps(dict(case=case, model=model + (" eirene" if e else ""), m=m, D=D, S=len(r["s"]["gates"]["gate"]["speed"]), cells=r["grid"].mesh.K, rounds=r["rounds"], mean=round(float(r["mean"]), 6), sweeps=r["s"]["sweeps"], seconds=round(time.time() - t, 1), heat=round(Q, 6), centre_and_foot=[round(v, 6) for v in at], percent=d)), flush=True)

@@ -1,5 +1,5 @@
 """Two boxes joined by a channel, 600 K gas on one side and 300 K on the other, same pressure, Kn 0.2: centre-line density, temperature and speed against the Boltzmann equation and DSMC
-(Jaiswal et al. 2019, arXiv 1905.01385; references.toml [box_channel_box]). Lengths in micrometres, called metres. model "groups": ES-BGK with temperature groups.
+(Jaiswal et al. 2019, arXiv 1905.01385; references.toml [box_channel_box]). Lengths in micrometres, called metres. models "groups" and "groups Shakhov": temperature groups, cold group with ES-BGK or Shakhov, cross section of the published gas.
 Arguments: model [m] [D] [S] [eirene] [factor]; m = cells over the height of the channel. Run from the root: python3 docs/research/reference_checks/published/box_channel_box.py ES-BGK 8 48"""
 import json
 import sys
@@ -7,8 +7,7 @@ import time
 
 import numpy as np
 
-from common import HERE, MODELS, RATE, T1, V1, Grid, density, dvm, groups, join, law, line, reference_temperature
-from collisions.gas import rate_d2
+from common import GROUPS, HERE, MODELS, T1, V1, Grid, density, dvm, join, law, line, linear, reference_temperature, solve_groups
 
 MASS, D27420 = 46.5e-27, 27420.0
 V_N2 = np.sqrt(2 * 1.380649e-23 * T1 / MASS)
@@ -31,13 +30,12 @@ def grid(m, D):
 
 def run(model, m=8, D=48, S=None, omega=.74, factor=1.0, g=None):
     g = g or grid(m, D)
-    scale = RATE / rate_d2(T1) if model == "groups" else 1.0       # hot groups always collide with the cross section of real D2: take the density at which real D2 has this rarefaction
-    n2 = density(DELTA * factor) * scale
+    n2 = density(DELTA * factor)
     P = g.mesh.panels
     T_wall = {s: 600.0 if s == "hot" else 300.0 if s == "cold" else 600 - 300 * (float(s.split()[1]) - 2) / 5 for s in np.unique(P["segment"][P["label"] == "wall"])}
     gates = {"gate1": {"n": n2 / 2, "T": 600.0}, "gate2": {"n": n2, "T": 300.0}}
-    if model == "groups":
-        s = groups.solve(None, None, gates, rate=lambda T: law(omega)(T) / scale, zeta_pump=1.0, D=D, S=S, mesh=g.mesh, T_wall=T_wall, tol=1e-5)
+    if model in GROUPS:
+        s = linear(solve_groups(model, gates, omega, zeta_pump=1.0, D=D, S=S, mesh=g.mesh, T_wall=T_wall), g.mesh, reference_temperature(P, np.array([T_wall.get(k, np.nan) for k in P["segment"]])))
     else:
         s = dvm.solve(None, None, gates, rate=law(omega) if model != "none" else 0, zeta_pump=1.0, D=D, S=S, mesh=g.mesh, T_wall=T_wall, tol=1e-6, accelerate=model != "none",
                       prandtl=MODELS.get(model, MODELS["BGK"])["prandtl"], es=model == "ES-BGK")
@@ -47,24 +45,8 @@ def run(model, m=8, D=48, S=None, omega=.74, factor=1.0, g=None):
 def centre(r, x):
     """n / n(300 K side), T [K], speed [m/s of N2] at the points x of the centre line."""
     x = np.clip(x, 1e-6, 9 - 1e-6)
-    if "groups" in r["s"] and len(r["s"]["groups"]) > 1:                   # only averages per triangle: mean of the four cells around
-        s, g = r["s"], r["grid"]
-        c = g.mesh.xy[g.mesh.tri].mean(1)
-        h = np.diff(g.ys).min()
-        k = np.abs(c[:, 1]) < 1.01 * np.abs(c[:, 1]).min() * 3
-        n, u, T = (np.interp(x, *_mean(c[k, 0], q[k])) for q in (s["n"], s["u"][:, 0], s["T"]))
-        return n / r["n1"], T, np.abs(u) / V1 * V_N2
     n, u, v, T = r["grid"].averages(r["s"], x, 0 * x, 1e-3 + 0 * x, 1e-3 + 0 * x, r["T0"], m=2)
     return n / r["n1"], T, np.hypot(u, v) / V1 * V_N2
-
-
-def _mean(x, q):
-    """Means over the groups of cells with (nearly) the same x."""
-    e = np.argsort(x)
-    x, q = x[e], q[e]
-    k = 4
-    n = len(x) // k * k
-    return x[:n].reshape(-1, k).mean(1), q[:n].reshape(-1, k).mean(1)
 
 
 def compare(r):

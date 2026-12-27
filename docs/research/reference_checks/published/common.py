@@ -1,19 +1,116 @@
 """Shared by the comparisons with published solutions: meshes made of rectangles that can be refined evenly, fields at any point, extrapolation in the mesh size.
 Lengths are in units of the size of the case and stay numerically the same in metres; the density follows from the rarefaction."""
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[3]))
-from collisions import dvm, groups  # noqa: E402
+from collisions import dvm, gas, groups  # noqa: E402
 from radiosity.constants import K_B, M_D2  # noqa: E402
 from radiosity.mesh import panels_from_segments  # noqa: E402
 
 RATE, T1 = dvm.RATE_EIRENE, 300.0
 V1 = np.sqrt(2 * K_B * T1 / M_D2)
 MODELS = {"BGK": dict(prandtl=1.0), "Shakhov": dict(prandtl=2 / 3), "ES-BGK": dict(prandtl=2 / 3, es=True)}
+
+
+GROUPS = {"groups": True, "groups Shakhov": False}             # temperature groups: how the cold group collides with itself, es=True (ES-BGK, the default of groups.solve) or False (Shakhov)
+
+
+@contextmanager
+def molecules(omega):
+    """For tests with the gas of a paper: collisions/groups.py gives hot groups the cross section of real D2; here that of a gas with viscosity ~ T^omega, equal to law(omega).
+    Q ~ g^(1 - 2 omega) (g: relative speed) in the same averages as in collisions/gas.py (_tables)."""
+    old = gas._LT, gas._OWN, gas._LG, gas._PAIR, gas.speed_rate
+    try:
+        gas.speed_rate = lambda g: np.asarray(g, float)**(2 - 2 * omega)
+        gas._LT, own, gas._LG, pair = gas._tables()
+        a = np.log(RATE) - np.interp(np.log(T1), gas._LT, np.log(own))                  # the viscosity of law(omega) at T1
+        gas._LT = np.log(np.geomspace(1, 1e7, 400))
+        gas._OWN, gas._PAIR = RATE * (np.exp(gas._LT) / T1)**(1 - omega), pair + a
+        yield
+    finally:
+        gas._LT, gas._OWN, gas._LG, gas._PAIR, gas.speed_rate = old
+
+
+def whole(s):
+    """A result of groups.solve with everything that dvm.solve gives for one gas: heat flux "q" and second moments "stress" of all groups together, and "x" with profiles that are linear per triangle,
+    fitted to the averages of the triangles around (the groups themselves keep averages only)."""
+    if "state" not in s:
+        return s                                                     # no hot gas: it is the result of dvm.solve
+    n, u, T, dev, heat = s["state"]
+    v = K_B * T / M_D2
+    N = n.sum(0)
+    U = (n[..., None] * u).sum(0) / N[:, None]
+    second = (n[..., None] * (dev + v[..., None] * np.array([1.0, 0, 1]) + np.stack([u[..., 0]**2, u[..., 0] * u[..., 1], u[..., 1]**2], -1))).sum(0)
+    flux = (n[..., None] * (heat + u * ((u**2).sum(2) + 5 * v)[..., None] + 2 * groups.times(dev, u))).sum(0)      # sum of v v^2
+    energy = (n * (3 * v + (u**2).sum(2))).sum(0)                    # sum of v^2
+    p = second - N[:, None] * np.stack([U[:, 0]**2, U[:, 0] * U[:, 1], U[:, 1]**2], -1)
+    q = M_D2 / 2 * (flux - U * energy[:, None] - 2 * groups.times(p, U))
+    return {**s, "q": q, "stress": second, "sweeps": s["passes"]}
+
+
+def linear(s, mesh, T_ref):
+    """The same with "x" as fields() wants it: density, momentum, energy linear per triangle, least squares through the averages of all triangles that share a corner."""
+    if "x" in s:
+        return s
+    v0 = np.sqrt(2 * K_B * T_ref / M_D2)
+    n, u = s["n"], s["u"] / v0
+    F = np.column_stack([n, n[:, None] * u, n * (s["T"] / T_ref - 1 + 2 / 3 * (u**2).sum(1))]) / n.mean()
+    tri, xy = np.asarray(mesh.tri), mesh.xy
+    key = np.unique(np.round(xy / np.ptp(xy) * 1e9).astype(np.int64), axis=0, return_inverse=True)[1].reshape(-1)
+    around = [[] for _ in range(key.max() + 1)]
+    for k, t in enumerate(key[tri]):
+        for c in t:
+            around[c].append(k)
+    mid, x = xy[tri].mean(1), np.zeros((mesh.K, 3, 6))
+    for k in range(mesh.K):
+        near = np.unique(np.concatenate([around[c] for c in key[tri[k]]]))
+        near = near[near != k]
+        slope = np.linalg.lstsq(mid[near] - mid[k], F[near] - F[k], rcond=1e-6)[0]
+        x[k, :, :4] = F[k] + (xy[tri[k]] - mid[k]) @ slope
+    return {**s, "x": x.ravel()}
+
+
+def solve_groups(model, gates, omega, tol=1e-5, **kw):
+    """groups.solve for the gas of a paper (viscosity ~ T^omega), with all fields of the whole gas. model: a name in GROUPS."""
+    with molecules(omega):
+        return whole(groups.solve(None, None, gates, rate=law(omega), es=GROUPS[model], tol=tol, **kw))
+
+
+def diffuse(solve, gates, T, mesh, target, goal=1e-4, rounds=40):
+    """Hot diffuse walls for the groups, for which everything that a wall sends back is cold gas: every panel (gates: label -> index) is a gate that takes all and sends in gas of the temperature T.
+    solve(gates, start) -> solution. The density of each is iterated until as much comes out as goes in (Anderson acceleration, as the lid in lid_cavity.py), all together until the mean density is target."""
+    names, length = list(gates), mesh.panels["length"][list(gates.values())]
+    z, s, Z, G = np.ones(len(names)), None, [], []
+    for it in range(rounds):
+        s = solve({k: {"n": target * a, "T": T} for k, a in zip(names, z)}, s)
+        out = np.array([s["fractions"][k] for k in names]) * s["inflow"]
+        mean = np.average(s["n"], weights=mesh.area) / target
+        new = z * out / (z * length * s["inflow"] / (z * length).sum()) / mean
+        err = float(np.abs(new / z - 1).max())
+        if err < goal:
+            break
+        Z, G = [*Z, z][-6:], [*G, new][-6:]
+        if len(Z) > 1:
+            F = np.array(G) - np.array(Z)
+            new = G[-1] - np.linalg.lstsq((F[1:] - F[:-1]).T, F[-1], rcond=1e-10)[0] @ (np.array(G)[1:] - np.array(G)[:-1])
+        z = np.maximum(new, .2 * z)
+    return dict(s=s, target=target, mean=mean, rounds=it + 1, error=err)
+
+
+def negative(s):
+    """Shakhov's model can make a negative number of molecules. Share of the molecules after collisions in group 0 (or the one gas) that is negative: largest of all triangles, and mean over the gas."""
+    s = s.get("cold", s)
+    a = np.linalg.norm(s["q"], axis=1) / 3 / (s["n"] * K_B * s["T"] * np.sqrt(K_B * s["T"] / M_D2))                 # (1 - Pr) q / (p sqrt(k T / m))
+    c, x = np.linspace(0, 12, 1201)[1:], np.linspace(-1, 1, 201)                                                 # speed, cosine to the heat flux
+    f = np.maximum(-(1 + np.geomspace(1e-3, 100, 60)[:, None, None] / 5 * c[:, None] * x * (c[:, None]**2 - 5)), 0)
+    share = np.trapz((np.trapz(f, x, axis=2) / 2) * c**2 * np.exp(-c**2 / 2), c, axis=1) * np.sqrt(2 / np.pi)
+    y = np.interp(a, np.geomspace(1e-3, 100, 60), share)
+    return round(100 * float(y.max()), 3), round(100 * float(np.average(y, weights=s["n"] * s["mesh"].area)), 3)
 
 
 def density(delta, size=1.0):
@@ -24,6 +121,12 @@ def density(delta, size=1.0):
 def law(omega):
     """Collision rate per density for viscosity ~ T^omega: hard spheres 0.5, EIRENE's constant 1. The same at T1 for all."""
     return RATE if omega == 1 else (lambda T: RATE * (np.asarray(T) / T1)**(1 - omega))
+
+
+def law_eirene(omega, T_unit):
+    """EIRENE's collisions in the gas of a paper: its rate is higher than that of real D2 by a factor that depends on the temperature (1.38 at 300 K, 1.12 at 600 K, 1 at 800 K); the same factor on law(omega).
+    T_unit [K]: real temperature that T1 stands for in this case."""
+    return lambda T: law(omega)(T) * gas.rate_eirene(np.asarray(T) * T_unit / T1) / gas.rate_d2(np.asarray(T) * T_unit / T1) if omega != 1 else RATE * gas.rate_eirene(np.asarray(T) * T_unit / T1) / gas.rate_d2(np.asarray(T) * T_unit / T1)
 
 
 def line(a, b, n, left=1.0, right=1.0):

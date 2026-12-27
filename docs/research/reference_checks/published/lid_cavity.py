@@ -8,7 +8,7 @@ import time
 
 import numpy as np
 
-from common import HERE, MODELS, T1, V1, Grid, density, dvm, law, line
+from common import GROUPS, HERE, MODELS, T1, V1, Grid, density, dvm, law, line, linear, solve_groups
 
 CASES = {"d01": (.1, .05), "d1": (1.0, .05), "d10": (10.0, .05), "f1": (1.0, .5), "f2": (1.0, 1.0)}          # delta, U / sqrt(2 k T / m)
 
@@ -25,7 +25,8 @@ def run(case, model, m=24, D=48, S=None, omega=.5, factor=1.0, tol=1e-7, goal=1e
     speed = U * V1 * shape(xl)
     z, s, Z, G, inner = np.ones(m), None, [], [], 0
     for it in range(60):
-        s = dvm.solve(None, None, {k: {"n": target * a, "T": T1, "V": np.array([v, 0, 0])} for k, a, v in zip(names, z, speed)}, rate=law(omega), zeta_pump=1.0, D=D, S=S, mesh=g.mesh, start=s, tol=tol,
+        gates = {k: {"n": target * a, "T": T1, "V": np.array([v, 0, 0])} for k, a, v in zip(names, z, speed)}
+        s = solve_groups(model, gates, omega, zeta_pump=1.0, D=D, S=S, mesh=g.mesh, start=s) if model in GROUPS else dvm.solve(None, None, gates, rate=law(omega), zeta_pump=1.0, D=D, S=S, mesh=g.mesh, start=s, tol=tol,
                       prandtl=MODELS[model]["prandtl"], es=MODELS[model].get("es", False), T_max=T1 * (1 + 2 / 3 * U**2), accelerate=delta > 3)
         inner += s["sweeps"]
         out = np.array([s["fractions"][k] for k in names]) * s["inflow"]
@@ -33,7 +34,7 @@ def run(case, model, m=24, D=48, S=None, omega=.5, factor=1.0, tol=1e-7, goal=1e
         into = z * length * s["inflow"] / (z * length).sum()                 # as the solver has it with this many directions
         new = z * out / into / mean
         err = np.abs(new / z - 1).max()
-        if err < goal:
+        if err < (1e-4 if model in GROUPS else goal):
             break
         Z.append(z); G.append(new)                         # Anderson acceleration over the last six rounds
         Z, G = Z[-6:], G[-6:]
@@ -42,7 +43,7 @@ def run(case, model, m=24, D=48, S=None, omega=.5, factor=1.0, tol=1e-7, goal=1e
             c = np.linalg.lstsq((F[1:] - F[:-1]).T, F[-1], rcond=1e-10)[0]
             new = G[-1] - c @ (np.array(G)[1:] - np.array(G)[:-1])
         z = np.maximum(new, .2 * z)
-    return dict(grid=g, s=s, T0=T1, n1=target, U=U, rounds=it + 1, error=err, sweeps=inner, lid=z)
+    return dict(grid=g, s=linear(s, g.mesh, T1), T0=T1, n1=target, U=U, rounds=it + 1, error=err, sweeps=inner, lid=z)
 
 
 def scaled(r, x, y, dx, dy):

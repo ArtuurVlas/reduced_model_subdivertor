@@ -1,7 +1,7 @@
 """Gas at Mach 5 against a square cylinder (1 x 1) whose wall is as cold as the gas far away; Kn 0.13, argon with viscosity ~ T^0.81. Before the front face the gas is heated 8.8 times and compressed 25 times.
 References (cylinder.npz, read_cylinder.py; references2.toml [su]): Su et al., arXiv 1901.01865 (Boltzmann equation) and in the same figures DSMC of Chen et al. 2017 (another group): density, temperature, velocity along
 the line to the stagnation point, normal and shear stress along the surface. Domain as theirs: -2.45 to 8 along the flow, 5.5 to each side of the cylinder; what comes in over its edge is the free stream. No symmetry plane in our solver: both halves.
-Kn = sqrt(pi) / 2 / delta at the free stream. Model "groups": ES-BGK with temperature groups; its hot groups always have the cross section of real D2 (viscosity about ~ T^0.72, not 0.81): density scaled to the same rarefaction in the free stream.
+Kn = sqrt(pi) / 2 / delta at the free stream. Models "groups" and "groups Shakhov": temperature groups, cold group with ES-BGK or Shakhov, cross section of the published gas.
 BGK and Shakhov: Newton's method stops at about 0.95 of the full speed, whatever the steps; only ES-BGK has a solution.
 Arguments: model [m, even] [D] [S] [eirene]. Run from the root: python3 docs/research/reference_checks/published2/cylinder.py Shakhov 12 96"""
 import json
@@ -13,8 +13,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "published"))
-from common import K_B, M_D2, MODELS, RATE, T1, V1, Grid, density, dvm, groups, join, law, line  # noqa: E402
-from collisions.gas import rate_d2  # noqa: E402
+from common import GROUPS, K_B, M_D2, MODELS, T1, V1, Grid, density, dvm, join, law, line, solve_groups  # noqa: E402
 
 KN, SPEED = .13, 5 * np.sqrt(5 / 6)
 
@@ -24,13 +23,10 @@ def run(model, m=12, D=96, S=None, omega=.81, factor=1.0, tol=1e-4):
     xs = join(line(-2.45, -.5, 2 * m, 1, .12), line(-.5, .5, m, .3, .3), line(.5, 8, 3 * m // 2, .1, 1))
     ys = join(line(-6, -.5, 5 * m // 4, 1, .1), line(-.5, .5, m, .3, .3), line(.5, 6, 5 * m // 4, .1, 1))
     g = Grid(xs, ys, lambda x, y: not (abs(x) < .5 and abs(y) < .5), lambda x, y, nx, ny: ("wall", "wall") if max(abs(x), abs(y)) < .6 else ("gate", "gate"), D)
-    scale = RATE / rate_d2(T1) if model == "groups" else 1.0
     n = density(delta * factor)
-    gas = {"gate": {"n": n * scale, "T": T1, "V": np.array([SPEED * V1, 0, 0])}}
-    if model == "groups":
-        s = groups.solve(None, None, gas, rate=lambda T: law(omega)(T) / scale, zeta_pump=1.0, D=D, S=S, mesh=g.mesh, T_wall=T1, tol=1e-4)
-        c = s["cold"]
-        s = {**s, "q": None, "stress": None, "sweeps": s["passes"]}
+    gas = {"gate": {"n": n, "T": T1, "V": np.array([SPEED * V1, 0, 0])}}
+    if model in GROUPS:
+        s = solve_groups(model, gas, omega, 1e-4, zeta_pump=1.0, D=D, S=S, mesh=g.mesh, T_wall=T1)
     else:
         s, part, step = None, 0, .1                                 # behind the cylinder the collisionless flow is empty: no start for the solver. So first slower gas, up to the full speed in steps that are halved when Newton's method fails
         while part < 1:
@@ -43,7 +39,7 @@ def run(model, m=12, D=96, S=None, omega=.81, factor=1.0, tol=1e-4):
                 step /= 2
                 if step < .004:
                     raise
-    return dict(grid=g, s=s, n=n * scale)
+    return dict(grid=g, s=s, n=n)
 
 
 def compare(r):
