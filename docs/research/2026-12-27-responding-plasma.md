@@ -57,3 +57,29 @@ Balance of the coupled blocks: budget and real rise within 2-14 A. `run10_bal` d
 So: check the balance in windows over the whole run, not once.
 
 With puff and core fixed, the pumped flux is fixed too; a pumping difference then shows as another neutral pressure and plasma density.
+
+## 4. State 27 December, 23:40
+**Corrections to sections 1 and 2.** Gas also leaves as neutrals lost at the core boundary (run1 149 A, run10 43 A), so "never pumped" in the table means "never leaves". The loss is also there in the coupled stage: run1 and run5 repeated with their coupled settings leave 241 and 809 A unsolved.
+**run10 is not solved.** With 4x the particles (`run10_bal4`, 760 steps) 3300 A leaves at first and 3130 A later, against 2865 A fed in, with an oscillation of about 47 steps; unsolved is only about 20 A. Cause unknown. The reference stays closed (differences up to 11 A over 2100 steps); it differs in collisions, plate 74 and the full torus.
+
+**Relaxation against passes**, copies of the case `run` (puff 8e20, 429 A fed in, all collisions), `rf_neut(1)` 1e-6, `b2srst_rf0` 0, `eirene_underrelax` 10, `b2mndt_var_style` 0:
+
+| `b2mndt_rxf` / passes | time step (s) | steps | unsolved (A) | budget - real (A) | s per step |
+|---|---|---|---|---|---|
+| 0.15 / 20 | 1e-4 | 68 | 11 | 1-2 | 6.9 |
+| 0.5 / 5 | 1e-4 | 120 | 15 | 6-8 | 3.5 |
+| 0.5 / 5 | 2e-4 | 120 | 18 | 7-9 | 3.5 |
+| 0.5 / 5 | 3e-4 | 120 | 20 | 7-9 | 3.5 |
+
+While the plasma still fills, fed in - leaving is 30-60 A more than rise + unsolved, more with a longer step. Probably the delay of the source averaging; not checked, it should vanish when steady.
+`run` itself now has 0.5 / 5 and 2e-4 s and runs as job 63397205 (10,000 steps).
+
+**Coupled comparison, close to steady** (14-15 blocks of 100 steps; reference step 2100):
+
+| | reference (EIRENE) | E | S (standard model) |
+|---|---|---|---|
+| entering the sub-divertor (1e23 D2/s) | 1.61 +- 0.02 | 1.61 +- 0.02 | 1.77 +- 0.02 |
+| pumped (1e21 D2/s) | 8.53 +- 0.1 | 8.63 +- 0.2 | 8.53 +- 0.1 |
+| share pumped (%) | 5.30 +- 0.07 | 5.37 +- 0.02 | 4.83 +- 0.01 |
+
+The coupling reproduces EIRENE. The standard model pumps a 9 % smaller share, so 10 % more gas enters at the same pumped flux. Densities and temperatures at the targets are still to be compared.
