@@ -43,7 +43,7 @@ State 2026-12-27 08:20 (interactive session ends about 09:10):
 - **Draft report on the H-H2 card masses:** 2026-12-27-draft-report-H-H2-card-masses.md, sent to the user, who sends it.
 - **Version 1 fixed (27 Dec 11:35, user's wish: a state to go back to):** tag model-v1 (19ff6de), docs/model-v1.md, stored answers in tests/test_version1.py; branch and tag pushed to GitHub. New work on branches from this tag; run test_version1.py after every change of the solver.
 - **User said yes (27 Dec), running:** measured inflow for the standard model (worktree real-inflow, av/real-inflow) and the size of the rotation of D2 (worktree rotation, av/rotation); reviewer on the cavity, the switch of the standard model and version 1 (reviewer/findings_v1.md).
-- **After that, order proposed to the user:** coupled run with free plasma (job, ask first); then D atoms with groups, helium/neon, another machine.
+- **Work plan, agreed with the user (27 Dec):** 1. D2 only, fixed plasma: version 1, plus the measured inflow for the standard model. 2. The same with a plasma that responds (SOLPS run: prepare it, then ask with script, partition, nodes, cores, walltime). 3. D atoms at the same quality, then helium or neon if the user needs them. Another machine: open.
 - **Later:** gate inflow for D. Only if longer EIRENE runs show it: pumped excess in the run10 loop.
 
 ## FIRST (user, 2026-12-25 about 12:00; goes before the ladder below)
