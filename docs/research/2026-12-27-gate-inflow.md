@@ -24,3 +24,18 @@ gate_flow.py turns EIRENE's weights into molecules per second with EIRENE's own 
 - Not for collisions="real" yet: collisions/groups.py splits the inflow by temperature and would have to split the molecules by energy.
 
 **Test order:** free flight on EIRENE's own input, then with D2-D2 collisions, then the closed loop. Pumped share: +2 % was open before this work and may stay open.
+
+## Results
+Case B = plasma of run10 (45 % of the D2 comes down the gates), case A = test plasma (8 %). All in % of EIRENE's value: pumped / up gate 1 / up gate 2.
+**How the gas comes in [M], case B:** it skims. Gate 2: 70 % between -30 and +15 degrees from horizontal, 30 % in the left tenth of the gate. Gate 1: 35-45 % along the gate to the upper left, 20 % in the right tenth. Hot and cold gas (above and below 0.3 eV) come in at nearly the same angles.
+Check of the filter: count and energy of the printed crossings equal fort.44 for every source and both gates (5 and 4 digits).
+
+**1. Free flight on EIRENE's own input [M]**
+| | EIRENE | even, straight down | measured |
+|---|---|---|---|
+| B | 0.0440 / 0.4646 / 0.4915 | -1.8 / -3.8 / +3.8 | **+2.1 / +0.5 / -0.7** |
+| A | 0.0701 / 0.5286 / 0.4018 | -0.1 / -0.3 / +0.3 | -0.3 / -0.3 / +0.4 |
+- Place and direction belong together (B): only the place measured -9.8 / -6.7 / +7.2, only the direction -3.6 / -3.2 / +3.4. The link between energy and angle does not matter for the shares.
+- The panels at the ends of the gates must be small (3 mm; 15 mm gives +1.2 / -1.5 at the gates), because skimming gas passes the corners there. More directions: < 0.1 %. Half the molecules: 0.1-0.2 %.
+- The same without any mesh (straight lines to the first hit, then view factors): B +2.3 / +0.2 / -0.4, A +0.9 / +0.3 / -0.5. So the solver is not the cause of what is left.
+- **Pumped +2 % in B stays open.** EIRENE's own noise there is about 1 %.
