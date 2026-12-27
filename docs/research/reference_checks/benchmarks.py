@@ -24,7 +24,7 @@ CASES = []
 
 
 def case(name, label, cls, ref, script, args, meshes, values, models=THREE, timeout=1500):
-    """args(model, mesh) -> arguments; values(result) -> {quantity: difference in %}"""
+    """script: a path, or script(model); args(model, mesh) -> arguments; values(result) -> {quantity: difference in %}"""
     CASES.append(dict(name=name, label=label, cls=cls, ref=ref, script=script, args=args, meshes=meshes, values=values, models=models, timeout=timeout))
 
 
@@ -71,21 +71,22 @@ for c, kn in (("030", .3), ("013", .13), ("005", .05)):
     case("hot", f"cavity, bottom 600 K, rest 300 K, Kn {kn}", "C", .2, "published2/heated_cavity.py", new(c), (20, 40), lambda r: {"heat": r["percent"]["bottom"]["mean"], "q rms": r["percent"]["centre"]["rms"]})
 for c in ("4_25", "4_05", "4_01", "10_25", "10_05"):
     ratio, kn = c.split("_")
-    case("plates", f"plates, T ratio {ratio}, Kn {float(kn) / 10:g}", "C", .6, "published2/plates.py", new(c, extra=(32,)), (16, 32), lambda r: {"heat": r["rms_and_max_percent"]["dsmc"]["heat_percent"], "T rms": r["rms_and_max_percent"]["dsmc"]["T"][0]})
+    case("plates", f"plates, T ratio {ratio}, Kn {float(kn) / 10:g}", "C", .6, lambda model: f"published2/plates{'_groups' * (model == 'groups')}.py", lambda model, m, c=c: [c, model, m, 48] if model == "groups" else new(c, extra=(32,))(model, m), (16, 32),
+         lambda r: {"heat": r["rms_and_max_percent"]["dsmc"]["heat_percent"], "T rms": r["rms_and_max_percent"]["dsmc"]["T"][0]}, MODELS)
 for kn in ("0.2", "1", "5"):
     case("beam", f"hot beam in a cold box, Kn {kn}", "C", 1, "published2/beam.py", new(f"{kn}_0.81"), (4, 8), lambda r: {"heat": r["percent"]["heat"], "force": r["percent"]["force_x"]})
 for c, mach in (("su205", 2.05), ("hu65", 6.5), ("hu90", 9)):
     case("shock", f"shock wave, Mach {mach}", "C", .5, "published2/shock.py", lambda model, m, c=c: [c, "BGK" if model == "EIRENE" else model, m, 60, 48, "-", *(["eirene"] if model == "EIRENE" else [])], (40, 60),
          lambda r: {"T rms": r["rms_and_max_percent"]["Boltzmann"]["T"][0], "n rms": r["rms_and_max_percent"]["Boltzmann"]["rho"][0]}, MODELS)
-case("cylinder", "square cylinder at Mach 5, Kn 0.13", "C", .7, "published2/cylinder.py", lambda model, m: ["BGK" if model == "EIRENE" else model, m, 48, "-", *(["eirene"] if model == "EIRENE" else [])], (6, 9),
-     lambda r: {"T rms": r["rms_and_max_percent"]["boltzmann"]["T"][0], "shear side": r["rms_and_max_percent"]["boltzmann"]["Pt_side"][0]}, timeout=3600)
+case("cylinder", "square cylinder at Mach 5, Kn 0.13", "C", .7, "published2/cylinder.py", lambda model, m: [model, m, 48], (6, 10),
+     lambda r: {"T rms": r["rms_and_max_percent"]["boltzmann"]["T"][0], "shear side": r["rms_and_max_percent"]["boltzmann"]["Pt_side"][0]}, ("ES-BGK",), timeout=3600)            # the solver finds no solution with the others
 
 
 def run(c, model, m):
     """One case on one mesh: {"values": ...} or {"failed": reason}."""
     t = time.time()
     try:
-        p = subprocess.run([sys.executable, str(HERE / c["script"]), *map(str, c["args"](model, m))], capture_output=True, text=True, timeout=c["timeout"], env=dict(os.environ, OMP_NUM_THREADS="1"))
+        p = subprocess.run([sys.executable, str(HERE / (c["script"](model) if callable(c["script"]) else c["script"])), *map(str, c["args"](model, m))], capture_output=True, text=True, timeout=c["timeout"], env=dict(os.environ, OMP_NUM_THREADS="1"))
         r = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {"failed": p.stderr.strip().splitlines()[-1][:160]}
         out = {"failed": r["failed"]} if "failed" in r else {"values": {k: round(float(v), 4) for k, v in c["values"](r).items()}}
     except subprocess.TimeoutExpired:

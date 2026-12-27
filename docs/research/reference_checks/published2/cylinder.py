@@ -2,7 +2,8 @@
 References (cylinder.npz, read_cylinder.py; references2.toml [su]): Su et al., arXiv 1901.01865 (Boltzmann equation) and in the same figures DSMC of Chen et al. 2017 (another group): density, temperature, velocity along
 the line to the stagnation point, normal and shear stress along the surface. Domain as theirs: -2.45 to 8 along the flow, 5.5 to each side of the cylinder; what comes in over its edge is the free stream. No symmetry plane in our solver: both halves.
 Kn = sqrt(pi) / 2 / delta at the free stream. Model "groups": ES-BGK with temperature groups; its hot groups always have the cross section of real D2 (viscosity about ~ T^0.72, not 0.81): density scaled to the same rarefaction in the free stream.
-Arguments: model [m] [D] [S] [eirene]. Run from the root: python3 docs/research/reference_checks/published2/cylinder.py Shakhov 12 96"""
+BGK and Shakhov: Newton's method stops at about 0.95 of the full speed, whatever the steps; only ES-BGK has a solution.
+Arguments: model [m, even] [D] [S] [eirene]. Run from the root: python3 docs/research/reference_checks/published2/cylinder.py Shakhov 12 96"""
 import json
 import sys
 import time
@@ -31,16 +32,16 @@ def run(model, m=12, D=96, S=None, omega=.81, factor=1.0, tol=1e-4):
         c = s["cold"]
         s = {**s, "q": None, "stress": None, "sweeps": s["passes"]}
     else:
-        s, part, step = None, 0, .2                                 # behind the cylinder the collisionless flow is empty: no start for the solver. So first slower gas, up to the full speed in steps that are halved when Newton's method fails
+        s, part, step = None, 0, .1                                 # behind the cylinder the collisionless flow is empty: no start for the solver. So first slower gas, up to the full speed in steps that are halved when Newton's method fails
         while part < 1:
             new = min(part + step, 1)
             gas["gate"]["V"] = np.array([new * SPEED * V1, 0, 0])
             try:
-                s = dvm.solve(None, None, gas, rate=law(omega), absorbance={"gate": 1.0}, D=D, S=S or 32, mesh=g.mesh, tol=tol if new == 1 else 1e-2, start=s, T_wall=T1, T_max=T1 * 10, prandtl=MODELS[model]["prandtl"], es=MODELS[model].get("es", False))
+                s = dvm.solve(None, None, gas, rate=law(omega), absorbance={"gate": 1.0}, D=D, S=S or 32, mesh=g.mesh, tol=tol if new == 1 else 1e-3, start=s, T_wall=T1, T_max=T1 * 10, prandtl=MODELS[model]["prandtl"], es=MODELS[model].get("es", False))
                 part = new
             except RuntimeError:
                 step /= 2
-                if step < .02:
+                if step < .004:
                     raise
     return dict(grid=g, s=s, n=n * scale)
 

@@ -1,4 +1,4 @@
-"""Tables of the runs of the second round from results/*.jsonl: every quantity on every mesh, then what more directions (D), speeds (S) or a larger strip change. Run from the root: python3 docs/research/reference_checks/published2/summary2.py [thermal lid plates beam heated shock cylinder]"""
+"""Tables of the runs of the second round from results/*.jsonl: every quantity on every mesh, then what more directions (D), speeds (S) or a larger strip change. Run from the root: python3 docs/research/reference_checks/published2/summary2.py [thermal lid plates plates_groups beam heated shock cylinder]"""
 import json
 import sys
 from pathlib import Path
@@ -19,6 +19,9 @@ VALUES = {
     "cylinder": {**{f"rms {q}": (lambda r, q=q: F(r, "boltzmann", q)) for q in ("T", "u", "rho")}, "T peak": lambda r: r["T_peak"], "x at T = 3": lambda r: r["x_at_T3"], **{f"{q} %": (lambda r, q=q: F(r, "boltzmann", q)) for q in ("Pn_front", "Pn_side", "Pt_front", "Pt_side")},
                  **{f"{q} DSMC": (lambda r, q=q: F(r, "dsmc", q)) for q in ("T", "u", "rho", "Pt_side")}},
 }
+
+
+VALUES["plates_groups"] = VALUES["plates"]
 
 
 def main(which):
