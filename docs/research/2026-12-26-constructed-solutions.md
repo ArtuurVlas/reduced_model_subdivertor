@@ -165,7 +165,7 @@ Difference between the two codes, and other settings in mine, rms in % for densi
 
 - At Kn 10, 1 and 0.3 the reference is right within its statistical error, as far as these checks can see. For Kn 1 the step and the cells were not varied; both neighbours pass.
 - **At Kn 0.1 the time step matters.** The mean density changes by 0.26 % from step 0.01 to 0.005 and by 0.12 % from 0.005 to 0.0025: first order. The reference uses 0.0025, so about
-  0.12 % can be left. Extrapolating to step zero did not bring it closer to the reviewer's code. Count on 0.15 % at Kn 0.1; the smallest model error there is 0.9 %.
+  0.12 % can be left. Extrapolating to step zero did not bring it closer to the reviewer's code. The reviewer halved the step once more (0.00125, 6 runs): density +0.070 %, temperature -0.063 % (+-0.017), as expected for first order. Count on 0.15 % at Kn 0.1; the smallest model error there is 0.9 %.
 - Not checked: a third method, or published values for this case. Both codes use the same assumptions (Maxwell molecules, even scattering, the same gas outside).
 
 ## What this does not show
