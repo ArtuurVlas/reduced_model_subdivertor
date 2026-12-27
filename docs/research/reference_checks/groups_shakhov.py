@@ -1,7 +1,7 @@
 """Temperature groups with Shakhov instead of ES-BGK in the cold group (group 0), side by side: the table of docs/research/2026-12-27-groups-with-shakhov.md.
 Published benchmarks and gas beam box from published2/results/overview.jsonl (benchmarks.py with "groups" and "groups Shakhov"), real D2 from groups_shakhov.jsonl.
 Where there is no hot gas groups.solve IS dvm.solve with the model of the cold group (groups.py, N == 1), so there the columns ES-BGK and Shakhov of the overview are used.
-Usage: python3 docs/research/reference_checks/groups_shakhov.py | ... collect <run folder>: makes groups_shakhov.jsonl from the output of hot_molecules/{all_models_dsmc,hot_fields,thin_limit}.py"""
+Usage: python3 docs/research/reference_checks/groups_shakhov.py | ... sturdy (dense gas and strong pumping, no reference) | ... collect <run folder>: makes groups_shakhov.jsonl from the output of hot_molecules/{all_models_dsmc,hot_fields,thin_limit}.py"""
 import json
 import re
 import sys
@@ -34,6 +34,29 @@ def collect(folder):
                 out.append(dict(set="whole fields", case=f.stem[2:], model="groups" if v[1] == "es" else "groups Shakhov", pumped=float(v[2]), gate1=float(v[3]), gate2=float(v[4]), density=float(v[5]), density_rms=float(v[6]), T_rms=float(v[7]), seconds=float(v[8])))
     FILE.write_text("".join(json.dumps(r) + "\n" for r in out))
     print(len(out), "runs")
+
+
+def sturdy():
+    """No reference: do both variants find a solution in the sub-divertor (30 mm mesh) where it gets hard: dense gas, a pump that takes 30 % or everything, only cold gas, 12 % at 20000 K, or everything hot and drifting?"""
+    sys.path.insert(0, str(HERE / "published"))
+    import time
+    from common import groups, negative
+    from radiosity.geometry import load_geometry
+    geo = load_geometry(str(HERE.parents[2] / "geometries/jt60sa_subdivertor.toml"))
+    inflow = {"cold": lambda n: {"gate1": [{"n": n, "T": 300.0}], "gate2": [{"n": n, "T": 300.0}]},
+              "12 % of the flux at 20000 K": lambda n: {g: [{"n": .88 * n, "T": 300.0}, {"n": .12 * n * (300 / 20000)**.5, "T": 20000.0}] for g in ("gate1", "gate2")},
+              "all hot, drifting": lambda n: {"gate1": [{"n": n, "T": 1500.0, "V": [-500, -500, 0]}], "gate2": [{"n": n, "T": 1000.0, "V": [300, -500, 0]}]}}
+    for name, gas in inflow.items():
+        for n in (3.6e19, 3.6e20, 1.8e21):
+            for pump in (.3, 1.0):
+                for model, es in (("groups", True), ("groups Shakhov", False)):
+                    t = time.time()
+                    try:
+                        s = groups.solve(geo, .03, gas(n), es=es, zeta_pump=pump)
+                        out = dict(pumped=round(float(s["fractions"]["pumped"]), 5), balance=round(float(s["balance"]), 5), negative=None if es else negative(s))
+                    except RuntimeError as e:
+                        out = dict(failed=str(e)[:120])
+                    print(json.dumps(dict(inflow=name, n=n, pump=pump, model=model, seconds=round(time.time() - t, 1), **out)), flush=True)
 
 
 def nearer(a, b, small=.1):
@@ -74,4 +97,4 @@ def main():
 
 
 if __name__ == "__main__":
-    collect(sys.argv[2]) if sys.argv[1:2] == ["collect"] else main()
+    collect(sys.argv[2]) if sys.argv[1:2] == ["collect"] else sturdy() if sys.argv[1:2] == ["sturdy"] else main()

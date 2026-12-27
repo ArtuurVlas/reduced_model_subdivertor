@@ -3,7 +3,7 @@
 > **Corrected after review, 2026-12-27.** The numbers below are the corrected ones; what was wrong before:
 > 1. EIRENE's rate was taken as 1.37 times that of D2 everywhere, which is its value at 300 K. The factor falls with temperature (1.12 at 600 K). At the real temperatures of the two cases the heat from the hot bar is 8 to 36 % too low, not 9 to 40 %; the centre line above the hot bottom 21 to 35 %, not 24 to 41 %. New runs, same meshes.
 > 2. Section 3 called comparisons within one group of authors "two groups". The plates and the cavity with a hot bottom rest on one group each.
-> 3. The temperature groups were run with the cross section of real D2, 4 to 6 % above the law of the reference. Now run with the law of the reference (section 4.3). The reviewer estimated that this would make the heat 0.4 to 0.9 points worse; run directly it becomes 0 to 0.5 points better.
+> 3. The temperature groups were run with the cross section of real D2, 4 to 6 % above the law of the reference. Now run with the law of the reference: the heat becomes 0.1 to 0.4 points better at Kn 0.5 and 2.5 and 0.1 worse at Kn 0.1. (The reviewer had estimated 0.4 to 0.9 points worse; why it is the other way round: section 4.3.)
 > 4. "groups1.4 finds no solution at Kn 0.1" was wrong: the iteration was stopped too early, with more rounds it settles.
 > 5. The "hot beam" is a solid bar, not a gas beam: now "solid hot bar" everywhere.
 > 6. `benchmarks.py` showed a case that newly failed, but did not count it. Now it does, with exit code 1.
@@ -21,8 +21,8 @@ delta = size x pressure / (viscosity x v0), about 0.89 / Kn. "EIRENE" = BGK with
    Seen against five groups of authors, but never all on one case (section 3).
 2. **Shakhov and ES-BGK are within 6 % on the heat, mostly within 3 %,** in all these cases, up to a temperature ratio of 10.
 3. **Which of the two:** Shakhov is best for two-dimensional fields and for ratios up to 2-4 (heated cavity 0.1-0.8 % on the heat flux, warm cavity 0.2-0.3 % on the temperature); ES-BGK is best for the temperature at ratio 10 (0.7 % against 5 %). In shock waves Shakhov is better. ES-BGK is clearly wrong for the small net force on a hot body (23 to 85 % off), Shakhov 1 to 35 %.
-4. **Temperature groups now have published tests** with really hot gas: between plates at ratio 4 and 10 the heat is right within -0.1 to +3.7 % and the temperature within 0.4 to 2.2 %, no better than plain ES-BGK for heat but much better for the stress (section 4.3). For a shock wave the groups find no solution.
-5. **The references themselves are good:** where two groups did the same case they agree within 0.04-0.7 % on temperature, 0.05-1.2 % on heat flux and 0.2-0.4 % on the density in a shock wave (section 3). Only the cylinder is less certain: 2 % on temperature, 8 % on the stress at its surface.
+4. **Temperature groups now have published tests** with really hot gas: between plates at ratio 4 and 10 the heat is right within -0.4 to +3.4 % and the temperature within 0.5 to 2.3 %, no better than plain ES-BGK for heat but much better for the stress (section 4.3). For a shock wave the groups find no solution. This is not the use they were made for (a few hot molecules in cold gas); that is tested in `2026-12-27-groups-with-shakhov.md`.
+5. **The references themselves are good:** where two groups did the same case they agree within 0.5-0.7 % on temperature, 0.3-1.2 % on heat flux (the hot bar at Kn 0.13: 3 %) and 0.2-0.4 % on the density in a shock wave (section 3). Only the cylinder is less certain: 2 % on temperature, 8 % on the stress at its surface.
 
 ## 2. The cases
 
@@ -103,24 +103,26 @@ At delta 10 our BGK agrees with the BGK of Varoutis within 0.1 % and with Frezzo
 
 ### 4.3 Plates, temperature ratio 4 and 10
 
-Heat against DSMC (against the Boltzmann solution it differs by at most 0.7 points), rms of the temperature.
+Heat against DSMC (against the Boltzmann solution of the same group it differs by at most 0.7 points), rms of the temperature.
 
 | ratio, Kn | BGK | Shakhov | ES-BGK | EIRENE | groups |
 |---|---|---|---|---|---|
-| 4, 0.1 | -22.6 %, T 4.2 | +0.4 %, 0.6 | -0.5 %, 0.5 | -25.6 % | -0.1 %, 0.4 |
-| 4, 0.5 | -10.3 %, T 5.9 | +1.2 %, 2.6 | +1.0 %, 0.5 | -12.6 %, 8.8 | +2.3 %, 2.2 |
-| 4, 2.5 | -2.7 % | +1.0 %, 2.7 | +1.2 %, 3.0 | -3.8 %, 6.8 | +1.8 %, 1.8 |
-| 10, 0.5 | -6.7 %, T 8.5 | +4.9 %, 5.2 | +1.9 %, 0.7 | -3.5 %, 9.6 | +3.7 %, 1.8 |
-| 10, 2.5 | -2.0 %, T 6.5 | +2.2 %, 6.0 | +0.9 %, 2.3 | -1.3 %, 6.8 | +1.9 %, 1.0 |
+| 4, 0.1 | -22.6 %, T 4.2 | +0.4 %, 0.6 | -0.5 %, 0.5 | -25.6 % | -0.4 %, 0.5 |
+| 4, 0.5 | -10.3 %, T 5.9 | +1.2 %, 2.6 | +1.0 %, 0.5 | -12.6 %, 8.8 | +1.9 %, 2.3 |
+| 4, 2.5 | -2.7 % | +1.0 %, 2.7 | +1.2 %, 3.0 | -3.8 %, 6.8 | +1.6 %, 2.0 |
+| 10, 0.5 | -6.7 %, T 8.5 | +4.9 %, 5.2 | +1.9 %, 0.7 | -3.5 %, 9.6 | +3.4 %, 2.1 |
+| 10, 2.5 | -2.0 %, T 6.5 | +2.2 %, 6.0 | +0.9 %, 2.3 | -1.3 %, 6.8 | +1.8 %, 1.2 |
 
 Meshes of 16, 32 and 64 cells, D 96, S 24 and a channel twice as long change this by less than 0.05 points. The normal stress is the weak spot of the relaxation models (10-20 %).
 
-**Groups** (`plates_groups.py`). In the group model whatever a wall sends back is cold gas, so a hot plate cannot be a wall. It is an open gate that takes everything and sends in gas of its own temperature, which is the same in the steady state. Check: with ES-BGK this gives the values of `plates.py` within 0.001 %. The hot groups always use the cross section of real D2; the cold plate is at 100 K, where the viscosity of D2 is closest to the law of the reference (chosen earlier, for the shock wave).
+**Groups** (`plates_groups.py`). In the group model whatever a wall sends back is cold gas, so a hot plate cannot be a wall. It is an open gate that takes everything and sends in gas of its own temperature, which is the same in the steady state. Check: with ES-BGK this gives the values of `plates.py` within 0.001 %. The numbers are on 32 cells.
 
-- Against ES-BGK, on which the groups are built: the normal stress is two to four times better (4-13 % instead of 10-24 %), the temperature better at Kn 2.5 (1.8 and 1.0 % instead of 3.0 and 2.3), but the heat is 1-2 points too high at Kn 0.5 and the temperature at Kn 0.5 worse (2.2 and 1.8 % instead of 0.5 and 0.7).
-- Narrower groups (a factor 1.41 apart instead of 2, model `groups1.4`, 16 cells) improve the temperature everywhere: 1.4, 1.4 % at ratio 4 and 0.7, 0.6 % at ratio 10 (Kn 0.5, 2.5). The heat at ratio 10, Kn 0.5 goes from +3.7 to +2.7 %, at ratio 4, Kn 0.5 from +2.3 to +2.7 %. So part of the error is the width of the groups, not the physics.
-- Mesh: the heat changes by less than 0.02 points from 16 to 64 cells, except at Kn 0.1 (-0.8, -0.2, -0.1 %). There the heat flux is also not the same at every height, which it must be: 5, 2 and 0.8 % spread on 16, 32 and 64 cells, all of it near the hot plate. In dense hot gas the groups need finer cells than ES-BGK (0.04 %).
-- `groups1.4` at Kn 0.1 found no solution ("do not settle: still 1e-03 per round").
+- **Cross section (corrected).** `groups.solve` gives hot gas the cross section of real D2. First we used that, with the cold plate at 100 K (results kept in `plates_groups_d2.jsonl`). The reviewer warned that the collision rate of D2 is 4 to 6.5 % above the law of the reference at 400-1000 K, and estimated that the heat error with the right law would be 0.4 to 0.9 points larger (2.7 and 4.6 % at Kn 0.5).
+  That holds for the rate that the cold group uses (`rate_d2`), but not for the hot groups: their table (`collisions/gas.py`) is 1 to 4 % *below* the law. With the law of the reference in all groups (`molecules` in `published/common.py`, test only) the heat is 0.1 to 0.4 points *better* (+1.9 instead of +2.3, +3.4 instead of +3.7 % at Kn 0.5), 0.1 worse at Kn 0.1, and the temperature 0.1 to 0.3 points worse. The conclusion does not change.
+- Against ES-BGK, on which the groups are built: the normal stress is two to four times better (4-12 % instead of 10-24 %), the temperature better at Kn 2.5 (2.0 and 1.2 % instead of 3.0 and 2.3), but the heat is 0.4-1.5 points higher at Kn 0.5 and 2.5 and the temperature at Kn 0.5 worse (2.3 and 2.1 % instead of 0.5 and 0.7).
+- Narrower groups (a factor 1.41 apart instead of 2, model `groups1.4`, 16 cells) improve the temperature everywhere: 1.6, 1.5 % at ratio 4 and 0.9, 0.6 % at ratio 10 (Kn 0.5, 2.5). The heat at ratio 10, Kn 0.5 goes from +3.3 to +2.3 %, at ratio 4, Kn 0.5 from +1.8 to +2.2 %. So part of the error is the width of the groups, not the physics.
+- Mesh: the heat changes by less than 0.05 points from 16 to 32 cells, except at Kn 0.1 (-0.6, -0.4, -0.3 % on 16, 32, 64 cells). There the heat flux is also not the same at every height, which it must be: 4, 2 and 0.6 % spread on 16, 32 and 64 cells, all of it near the hot plate. In dense hot gas the groups need finer cells than ES-BGK (0.04 %).
+- `groups1.4` at Kn 0.1 stops with "do not settle". **Corrected:** that is not a limit of the model. The stop rule compares with one lucky small change while the solution still drifts (section 6). The reviewer let it go on: heat +1.1 % (16 cells) and +1.3 % (24), temperature 0.8 and 0.7 %.
 
 ### 4.4 Solid hot bar in a cold box
 
