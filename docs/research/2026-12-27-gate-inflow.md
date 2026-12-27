@@ -39,3 +39,11 @@ Check of the filter: count and energy of the printed crossings equal fort.44 for
 - The panels at the ends of the gates must be small (3 mm; 15 mm gives +1.2 / -1.5 at the gates), because skimming gas passes the corners there. More directions: < 0.1 %. Half the molecules: 0.1-0.2 %.
 - The same without any mesh (straight lines to the first hit, then view factors): B +2.3 / +0.2 / -0.4, A +0.9 / +0.3 / -0.5. So the solver is not the cause of what is left.
 - **Pumped +2 % in B stays open.** EIRENE's own noise there is about 1 %.
+
+**2. With D2-D2 collisions, EIRENE's own input [M]** (4 passes of 100 000 particles, the first left out)
+| | EIRENE | even, straight down | measured |
+|---|---|---|---|
+| B | 0.0512+-0.0005 / 0.5012+-0.0012 / 0.4471+-0.0014 | -2.8 / -3.0 / +3.8 | **+0.1 / +0.4 / -0.4** |
+| A | 0.0672+-0.0011 / 0.5424+-0.0024 / 0.3889+-0.0012 | +0.4 / +0.6 / -0.5 | +0.2 / +0.6 / -0.5 |
+- B: what is left is within EIRENE's noise, and halving the sample moves it 0.1-0.3 %. Against the longer runs of 12-26 (0.0506 / 0.5032 / 0.4462): +1.2 / 0.0 / -0.2 %.
+- Density below the gates in B: +3 % (before -3 %; EIRENE's scatter between runs is about 1-2 %).
