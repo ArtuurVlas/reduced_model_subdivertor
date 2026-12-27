@@ -2,7 +2,7 @@
 
 A test variant. No default was changed, nothing in `collisions/` was touched, nothing was tuned. Settings were fixed beforehand and are the same for both variants; every case that was run is listed.
 
-**Advice: Shakhov in the cold group is slightly better, by 0.3-0.5 points on the pumped fraction. Worth having as an option; not as the only choice, because in a few cases next to a vacuum it finds no solution where ES-BGK does. If it is used: Shakhov first, ES-BGK when that fails.**
+**Advice: Shakhov in the cold group is slightly better, by 0.1-0.5 points on the pumped fraction. Worth having as an option; not as the only choice, because in a few cases next to a vacuum it finds no solution where ES-BGK does. If it is used: Shakhov first, ES-BGK when that fails.**
 
 - **For our case (real D2 in the sub-divertor)** its pumped fraction is nearer to the particle simulation in 12 of 14 cases, the same in 1 and worse in 1 (Kn 0.3 with 12 % hot gas, -0.5 instead of -0.3 %). The 11 cases with gas from the gates: mean error 0.8 instead of 1.1 %, largest 1.8 instead of 2.1 %.
   The gain has the right sign on both sides: gas from the gates is pumped a little too much and gas set free below the gates a little too little, and Shakhov makes both smaller (+1.8 to +1.3 %; -1.0 to -0.6 %). So it can not be the known error of the simulation itself, which goes one way only.
@@ -194,7 +194,7 @@ How often each is nearer: published cases with hot gas: no solution 4, ES-BGK 9,
 | Shock waves Mach 2.05, 6.5, 9; square cylinder at Mach 5 | no | no |
 | Plates, ratio 4, Kn 0.1, groups 1.41 apart ("do not settle", the stop rule) | no | no |
 
-The sub-divertor rows have no reference (`groups_shakhov.py sturdy`, 30 mm mesh); where both find a solution the pumped fractions differ by at most 0.7 %.
+The sub-divertor rows were added after the comparison above, and the second try in steps after the first had failed. They have no reference (`groups_shakhov.py sturdy`, 30 mm mesh); where both find a solution the pumped fractions differ by at most 0.7 %.
 Negative distributions with Shakhov: largest share anywhere 0.1 % of the molecules in a cell (dense gas next to a pump that takes everything), mean below 0.02 %.
 
 ## 6. Time
