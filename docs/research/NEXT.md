@@ -23,12 +23,19 @@ State 23:20:
 - **Running: groups with Shakhov instead of ES-BGK in the cold group** (existing option, test only): 2026-12-27-groups-with-shakhov.md on av/benchmarks. Default model to be chosen with the user.
 - **Constructed solutions: reviewed** (24be645 on av/manufactured; findings_manufactured.md): the code solves its equations (second order). Groups that do not settle: stop criterion of the test, not real cases. Best new test: box with cold gas and a hot beam, no source,
   against particles (rms density error at Kn 1 / 0.3 / 0.1: BGK 5.7 / 10 / 10, Shakhov 4.1 / 6.6 / 5.5, ES-BGK 3.2 / 4.8 / 3.1, groups 0.6 / 1.9 / 2.3 %). Being added as benchmark, with a balance per group as check.
-- **Size of each approximation: done** (2de9698), with the reviewer: at most about 1 % of the pumped fraction each. Open: solver against the same model in particles 0.3-0.4 % apart with hot gas.
+- **Size of each approximation: done, reviewed, corrected** (727bd44; findings_exactness.md): all steps together -0.65 % (Kn 1) and -1.2 % (Kn 0.3) of the pumped fraction with hot gas, +1.3 % with cold gas. The gap of 0.3-0.4 % was in the test simulation, not in the solver.
+  Open, low priority: step_dsmc modes 111 and 112 shift the answer, do not use them; two repairs failed (claude_keep/exactness/unfinished). Steps 3 and 4 are only known together.
 - **D atoms and run10 with plate 74: reviewed twice**, note being corrected. Pumped in run10 uncertain by about 5 % because we let the gas enter straight down (cosine), while EIRENE's gas skims across the gates.
 - **run10 loop and swapped card masses: reviewed** (findings_run10.md). Swapping the masses of the two D-D2 cards is the right scaling (rate at T/2 for both), D2 pumped +4.1 +- 1.0 %. Loop -1.9 / -4.3 / +5.1 %: the same without collisions, so the
   hand-over at the gates, not the collision model; with counted first hits about +1.5 / -1.3 / +1.0 %. +2 % in pumping open. Collisions raise pumping by +14 (EIRENE) and +15 % (ours), each on its own input.
 - **Started 2026-12-27: direction and place of the gas at the gates as input**, worktree gate-inflow, branch av/gate-inflow, core 22.
 - **After the benchmarks: direction and place of D and D2 at the gates as input.** Same cause as gate 1 coming out low (2026-12-25-why-gate1-is-low.md). Momentum per triangle is in fort.46.
+State 2026-12-27 08:20 (interactive session ends about 09:10):
+- **Gate inflow measured in EIRENE** (av/gate-inflow, 4dd3cda): run10 with D2-D2, same input: +0.1 / +0.4 / -0.4 % (pumped / gate 1 / gate 2) against -2.8 / -3.0 / +3.8 % with the even inflow. Closed loops finished, being evaluated in 2026-12-27-gate-inflow.md; then the reviewer. Not yet for collisions="real".
+- **Groups with Shakhov in the cold group** (f35ce53 on av/benchmarks): slightly better, but more cases without a solution; with the reviewer (findings_shakhov.md).
+- **Box with a hot beam** as benchmark (65011df on av/manufactured), balance check per group (6d1259c) not reviewed.
+- **Next:** 1. read the last reports, review gate inflow and the balance check. 2. Merge av/benchmarks, av/manufactured, av/atoms, av/gate-inflow into this branch (manufactured and atoms conflict in dgsweep.c and dvm.py), then all tests. 3. Default model for real D2: with the user. 4. Gate inflow for collisions="real" and for D.
+- **Asked the user, no answer yet:** draft for the SOLPS-ITER developers about the masses on the D-D2 cards; default model.
 
 ## FIRST (user, 2026-12-25 about 12:00; goes before the ladder below)
 Stick to the basics: one working model with the core physics, the same settings for every case, nothing tuned. It does not have to be 100 % accurate.
