@@ -78,3 +78,68 @@ def test_es_bgk_keeps_the_viscosity():
     gas = {"gate1": {"n": 1e20, "T": 300.0}, "gate2": {"n": 5e19, "T": 300.0}}
     a, b = (dvm.solve(geo, 0.05, gas, D=24, accelerate=True, prandtl=p, es=p != 1) for p in (1.0, 2 / 3))
     assert b["balance"] == pytest.approx(1, abs=1e-4) and a["fractions"]["pumped"] == pytest.approx(b["fractions"]["pumped"], abs=2e-3)
+
+
+@pytest.fixture
+def published():
+    """The comparisons with published solutions (docs/research/reference_checks/published, references in references.toml there)."""
+    folder = str(ROOT / "docs/research/reference_checks/published")
+    sys.path.insert(0, folder)
+    yield
+    sys.path.remove(folder)
+
+
+def test_channel_without_collisions_is_exact(published):
+    """Exact: share of the gas that gets through a plane channel as long as high, without collisions (Clausing's integral equation)."""
+    from into_vacuum import exact, run
+    assert exact(1.0) == pytest.approx(0.68438, abs=1e-5)
+    assert run(1.0, 0, "BGK", m=8, L=10.0, D=48)["W"] == pytest.approx(exact(1.0), rel=1.5e-3)
+
+
+def test_fields_between_two_reservoirs(published):
+    """Kn 10, pressure and temperature differ: flow and whole fields against the Boltzmann equation and DSMC of hard spheres, Shakhov also against its own published solution (Boltzmann-SI 2026)."""
+    from creep_channel import compare, run
+    r = run("D5", 10, "Shakhov", m=8, D=48)
+    assert r["flow"] == pytest.approx(0.0190452, rel=4e-3) and r["flow"] == pytest.approx(0.01912, rel=8e-3)
+    for d in compare(r).values():
+        assert d["n"][0] < 2e-3 and d["T"][0] < 1e-3 and d["ux"][0] < 0.025
+
+
+def test_fields_in_a_cavity_with_a_moving_lid(published):
+    """Delta 1: density, velocity and temperature against the Boltzmann equation of hard spheres (doi 10.5281/zenodo.25310432), rms in percent of the largest value (velocity: of the lid speed)."""
+    from lid_cavity import compare, run
+    r = run("d1", "BGK", m=16, D=24)
+    d = compare(r, "d1")[0]["blocks"]
+    assert r["error"] < 1e-6 and d["ux"][0] < 0.25 and d["uy"][0] < 0.2 and d["n"][0] < 1.0 and d["T"][0] < 4
+
+
+def test_thermal_creep_between_boxes(published):
+    """600 and 300 K at the same pressure, Kn 0.2: centre line against the Boltzmann equation (arXiv 1905.01385). Shakhov within 3 % for the speed; BGK is known to be too slow."""
+    from box_channel_box import compare, run
+    s, b = (compare(run(m, m=8, D=24)) for m in ("Shakhov", "BGK"))
+    assert s["n Boltzmann"][0] < 0.2 and s["T Boltzmann"][0] < 0.2 and s["speed Boltzmann"][0] < 3
+    assert -20 < b["speed Boltzmann"][2] < -12
+
+
+@pytest.fixture
+def second_round(published):
+    folder = str(ROOT / "docs/research/reference_checks/published2")
+    sys.path.insert(0, folder)
+    yield
+    sys.path.remove(folder)
+
+
+def test_heat_from_a_hot_wall_in_a_closed_box(second_round):
+    """Bottom 600 K, other walls 300 K, Kn 0.3, Maxwell molecules: heat flux up the centre line against DSMC (doi 10.1007/s00161-014-0371-8). BGK is known to carry too little heat."""
+    from heated_cavity import compare, run
+    s, b = (compare(run("030", m, m=20, D=24), "030")[2]["centre"] for m in ("Shakhov", "BGK"))
+    assert s["rms"] < .5 and abs(s["mean"]) < 1 and -16 < b["mean"] < -12
+
+
+def test_heat_between_plates_of_1200_and_300_K(second_round):
+    """Kn 0.5, viscosity ~ T^0.722: heat, density and temperature against DSMC (arXiv 1910.09355), rms in percent. The hot plate as an open gate, once with ES-BGK and once with temperature groups."""
+    from plates import compare
+    from plates_groups import run
+    for model, heat, T in (("ES-BGK", 2, 1), ("groups", 3.5, 3)):
+        d = compare(run("4_05", model, m=16, D=24), "4_05")["dsmc"]
+        assert abs(d["heat_percent"]) < heat and d["T"][0] < T and d["rho"][0] < 1

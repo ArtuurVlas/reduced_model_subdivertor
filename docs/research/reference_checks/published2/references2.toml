@@ -1,0 +1,44 @@
+# Published reference solutions for collisions/, second round, read at the source (2026-12-26). Classes as in ../published/references.toml: all C here (Boltzmann equation, DSMC, measurement), except where said.
+# All numbers were taken from the drawing commands of vector figures (pdf_paths.py, eps_paths.py): exact to the line width, about 0.1 % of the axis.
+# delta = size * p / (viscosity * v0), v0 = sqrt(2 k T0 / m). "unconfined" Kn = sqrt(pi) / 2 / delta.
+
+[su]
+source = "W. Su, P. Wang, Y. Zhang, L. Wu, Implicit Discontinuous Galerkin Method for the Boltzmann Equation, J. Sci. Comput. 82 (2020) 39, doi 10.1007/s10915-020-01139-7; read as arXiv 1901.01865"
+method = "full Boltzmann equation, fast spectral operator, discontinuous Galerkin; argon, viscosity ~ T^0.81 (also 0.5, 0.72, 1). Unconfined Kn, defined after its eq. for the kernel"
+accuracy = "thermal cavity: finite differences on 201 x 201 points, further refinement 'no more than 0.5 %'; the others: agreement with DSMC of other groups in the same figures, no number"
+thermal_cavity = "walls 263-283 K, Kn 0.1, 0.5, 1; lines x, y = 0.1 ... 0.4 -> cavities.npz thermal_su_*"
+lid_cavity = "uniform lid 50 m/s, Kn 1 -> cavities.npz lid_su_* (their DSMC: John, Gu, Emerson, Numer. Heat Transfer B 58 (2010) 287)"
+beam = "solid hot bar (\"beam\" in the paper, not a gas beam) 4 x 2 at 500 K in a box 10 x 8 at 300 K, T0 = 400 K; Kn 0.13, 1.30, 12.96 along the surface; force and heat at Kn 0.2 ... 10 -> beam.npz. DSMC: L. Zhu, Z. Guo, Computers & Fluids 193 (2019) 103613, doi 10.1016/j.compfluid.2017.09.019 (not read itself)"
+cylinder = "square cylinder, Mach 5, Kn 0.13 -> cylinder.npz. DSMC: S. Chen, C. Zhang, L. Zhu, Z. Guo, Science Bulletin 62 (2017) 119, doi 10.1016/j.scib.2016.12.010 (not read itself)"
+shock = "Mach 2.05 and 9 -> hot.npz shock_su_*; measurements: Alsmeyer, J. Fluid Mech. 74 (1976) 497, as drawn there"
+note = "the text gives the temperatures of the bar (\"beam\") and its box the other way round than its own figures and the level of the stress"
+
+[jaiswal]
+source = "S. Jaiswal, A. Alexeenko, J. Hu, A discontinuous Galerkin fast spectral method for the full Boltzmann equation with general collision kernels, J. Comput. Phys. 378 (2019) 178, doi 10.1016/j.jcp.2018.11.001; read as arXiv 1809.10186"
+method = "full Boltzmann equation, discontinuous Galerkin (coarse and fine velocity grid), and own DSMC; argon, viscosity ~ T^0.81, 2.117e-5 Pa s at 273 K, H = 1 mm. Kn = 2 mu / (n m c H) (Cercignani), the same as the unconfined one"
+accuracy = "not stated; from Su et al. 0.5 % (temperature), 1.2 % (heat flux), 6-14 % (velocity, 3e-4 of the thermal speed) on the thermally driven cavity"
+cases = "thermally driven cavity Kn 1, cavity with uniform lid 50 m/s Kn 1 -> cavities.npz *_ja_*"
+
+[hu]
+source = "Z. Hu, Z. Cai, Burnett Spectral Method for High-Speed Rarefied Gas Flows, SIAM J. Sci. Comput. 42 (2020) B1193, doi 10.1137/19m1294010; read as arXiv 1910.09355"
+method = "Boltzmann equation, inverse power law (force ~ r^-10, viscosity ~ T^0.722), Burnett spectral method with M0 = 5, 10, 15 (part of the collision term that is exact), and own DSMC. Kn: free path of variable hard spheres"
+accuracy = "not stated; M15 against its DSMC: heat flux 0.2-0.6 %"
+cases = "plates 273.15 K and 4 or 10 times that, Kn 0.1, 0.5, 2.5; shock waves Mach 6.5 and 9 -> hot.npz"
+note = "the printed force constant (3.47e-113) does not give the stated viscosity; the stated equality with variable hard spheres does (1.948e-5 Pa s at 273.15 K), confirmed by the shock wave at Mach 9 of Su et al. (best stretch of the length 1.01)"
+
+[rana]
+source = "A. S. Rana, A. Mohammadzadeh, H. Struchtrup, A numerical study of the heat transfer through a rarefied gas confined in a microcavity, Continuum Mech. Thermodyn. 27 (2015) 433, doi 10.1007/s00161-014-0371-8; read from the author's page (engr.uvic.ca)"
+method = "DSMC, Maxwell molecules (viscosity ~ T), 200 x 200 cells, results smoothed over neighbouring cells"
+accuracy = "against 300 x 300 cells: heat and mean temperature of the hot wall within 0.2 %"
+cases = "square cavity, bottom 600 K, other walls 300 K, Kn = mu0 / (rho0 sqrt(R T0) L) = 0.05, 0.13, 0.3 at T0 = 273 K; Fig. 9 (heat flux along the bottom), Fig. 10 (centre line) -> heated_cavity.npz"
+
+[ghiroldi]
+source = "G. P. Ghiroldi, L. Gibelli, J. Comput. Phys. 258 (2014) 568, doi 10.1016/j.jcp.2013.10.055; read as arXiv 1303.6825. Definition of the flow G: A. Frezzotti, G. P. Ghiroldi, L. Gibelli, arXiv 1005.5405"
+method = "Boltzmann equation, hard spheres"
+accuracy = "flow 0.6 % (delta 10), 0.66 % (delta 50)"
+cases = "cavity with uniform lid, Table 1: G / Ma = 0.1851 (delta 10), 0.2340 (delta 50) for a slow lid"
+normalisation = "G = (1 / delta) int |u_x| dy at x = 1/2, u in sqrt(2 R T0); divided by the lid speed that is table / sqrt(5/3). Confirmed with the profiles in its own figure Vx: integral times 1.2910 gives the table within 0.4 % at all four lid speeds"
+
+[frezzotti]
+source = "A. Frezzotti, G. P. Ghiroldi, L. Gibelli, arXiv 1005.5405 (2011: Boltzmann, hard spheres, delta 0.1, 1, 10) and arXiv 0903.4044 (2009: BGK, class B), which also quotes S. Varoutis, D. Valougeorgis, F. Sharipov 2008 (BGK and S model, class B)"
+accuracy = "2 % (particles); Varoutis: three digits"

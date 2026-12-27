@@ -1,0 +1,44 @@
+{"set": "hot gas through the gates", "case": "step Kn 1, 0.12 of the flux at 20000 K", "model": "groups", "pumped": 0.1, "gate1": -0.1, "gate2": -0.0, "density": -1.2, "seconds": 7.9}
+{"set": "hot gas through the gates", "case": "jt60sa_subdivertor Kn 1, 0.02 of the flux at 20000 K", "model": "groups", "pumped": 1.9, "gate1": -0.7, "gate2": -0.5, "density": 1.0, "seconds": 13.7}
+{"set": "hot gas through the gates", "case": "jt60sa_subdivertor Kn 3, 0.12 of the flux at 20000 K", "model": "groups", "pumped": 0.7, "gate1": -0.2, "gate2": -0.2, "density": 0.1, "seconds": 9.4}
+{"set": "hot gas through the gates", "case": "jt60sa_subdivertor Kn 1, 0.12 of the flux at 20000 K", "model": "groups", "pumped": 0.8, "gate1": -0.3, "gate2": -0.1, "density": 0.0, "seconds": 18.2}
+{"set": "hot gas through the gates", "case": "jt60sa_subdivertor Kn 0.3, 0.12 of the flux at 20000 K", "model": "groups", "pumped": -0.3, "gate1": 0.3, "gate2": -0.1, "density": -2.0, "seconds": 37.6}
+{"set": "hot gas through the gates", "case": "jt60sa_subdivertor Kn 1, 0.3 of the flux at 3000 K", "model": "groups", "pumped": 0.4, "gate1": -0.2, "gate2": -0.1, "density": -0.6, "seconds": 14.0}
+{"set": "gas set free below the gates", "case": "20000", "model": "groups", "pumped": -1.03, "seconds": 17.0}
+{"set": "gas set free below the gates", "case": "2900", "model": "groups", "pumped": -1.02, "seconds": 9.0}
+{"set": "gas set free below the gates", "case": "measured", "model": "groups", "pumped": -1.08, "seconds": 64.0}
+{"set": "hot gas through the gates", "case": "step Kn 1, 0.12 of the flux at 20000 K", "model": "groups Shakhov", "pumped": 0.0, "gate1": 0.0, "gate2": -0.0, "density": -1.2, "seconds": 7.6}
+{"set": "hot gas through the gates", "case": "jt60sa_subdivertor Kn 1, 0.02 of the flux at 20000 K", "model": "groups Shakhov", "pumped": 1.4, "gate1": -0.5, "gate2": -0.4, "density": 0.7, "seconds": 13.3}
+{"set": "hot gas through the gates", "case": "jt60sa_subdivertor Kn 3, 0.12 of the flux at 20000 K", "model": "groups Shakhov", "pumped": 0.5, "gate1": -0.1, "gate2": -0.2, "density": -0.0, "seconds": 9.4}
+{"set": "hot gas through the gates", "case": "jt60sa_subdivertor Kn 1, 0.12 of the flux at 20000 K", "model": "groups Shakhov", "pumped": 0.5, "gate1": -0.2, "gate2": -0.1, "density": -0.1, "seconds": 18.9}
+{"set": "hot gas through the gates", "case": "jt60sa_subdivertor Kn 0.3, 0.12 of the flux at 20000 K", "model": "groups Shakhov", "pumped": -0.5, "gate1": 0.4, "gate2": -0.1, "density": -2.1, "seconds": 35.9}
+{"set": "hot gas through the gates", "case": "jt60sa_subdivertor Kn 1, 0.3 of the flux at 3000 K", "model": "groups Shakhov", "pumped": 0.2, "gate1": -0.1, "gate2": -0.1, "density": -0.6, "seconds": 13.4}
+{"set": "gas set free below the gates", "case": "20000", "model": "groups Shakhov", "pumped": -0.6, "seconds": 44.0}
+{"set": "gas set free below the gates", "case": "2900", "model": "groups Shakhov", "pumped": -0.62, "seconds": 27.0}
+{"set": "gas set free below the gates", "case": "measured", "model": "groups Shakhov", "pumped": -0.71, "seconds": 77.0}
+{"set": "cold gas through the gates (one gas)", "case": "jt60sa_subdivertor Kn 3, 0 of the flux at 300 K", "model": "groups Shakhov", "pumped": 0.8, "gate1": -0.4, "gate2": -0.1, "density": 0.5, "seconds": 1.5}
+{"set": "cold gas through the gates (one gas)", "case": "jt60sa_subdivertor Kn 3, 0 of the flux at 300 K", "model": "groups", "pumped": 1.1, "gate1": -0.5, "gate2": -0.1, "density": 0.7, "seconds": 1.1}
+{"set": "cold gas through the gates (one gas)", "case": "jt60sa_subdivertor Kn 1, 0 of the flux at 300 K", "model": "groups Shakhov", "pumped": 1.3, "gate1": -0.5, "gate2": -0.3, "density": 0.8, "seconds": 1.3}
+{"set": "cold gas through the gates (one gas)", "case": "jt60sa_subdivertor Kn 1, 0 of the flux at 300 K", "model": "groups", "pumped": 1.8, "gate1": -0.7, "gate2": -0.3, "density": 1.2, "seconds": 1.8}
+{"set": "cold gas through the gates (one gas)", "case": "jt60sa_subdivertor Kn 0.3, 0 of the flux at 300 K", "model": "groups Shakhov", "pumped": 1.3, "gate1": -0.5, "gate2": -0.4, "density": 0.7, "seconds": 1.4}
+{"set": "cold gas through the gates (one gas)", "case": "jt60sa_subdivertor Kn 0.3, 0 of the flux at 300 K", "model": "groups", "pumped": 1.7, "gate1": -0.7, "gate2": -0.6, "density": 1.0, "seconds": 1.7}
+{"set": "cold gas through the gates (one gas)", "case": "jt60sa_subdivertor Kn 0.1, 0 of the flux at 300 K", "model": "groups Shakhov", "pumped": 1.8, "gate1": -0.4, "gate2": -1.2, "density": 1.3, "seconds": 1.5}
+{"set": "cold gas through the gates (one gas)", "case": "jt60sa_subdivertor Kn 0.1, 0 of the flux at 300 K", "model": "groups", "pumped": 2.1, "gate1": -0.4, "gate2": -1.3, "density": 1.5, "seconds": 1.9}
+{"set": "cold gas through the gates (one gas)", "case": "step Kn 0.3, 0 of the flux at 300 K", "model": "groups Shakhov", "pumped": 0.8, "gate1": -0.0, "gate2": -0.5, "density": 0.4, "seconds": 0.3}
+{"set": "cold gas through the gates (one gas)", "case": "step Kn 0.3, 0 of the flux at 300 K", "model": "groups", "pumped": 1.0, "gate1": -0.1, "gate2": -0.6, "density": 0.5, "seconds": 0.3}
+{"set": "whole fields", "case": "allcold_10", "model": "groups", "pumped": 0.9, "gate1": -0.7, "gate2": -0.4, "density": 0.5, "density_rms": 0.6, "T_rms": 0.2, "seconds": 3.9}
+{"set": "whole fields", "case": "allcold_10", "model": "groups Shakhov", "pumped": 0.6, "gate1": -0.5, "gate2": -0.2, "density": 0.3, "density_rms": 0.4, "T_rms": 0.2, "seconds": 3.0}
+{"set": "whole fields", "case": "allhot0_10", "model": "groups", "pumped": 0.3, "gate1": -0.1, "gate2": -0.4, "density": -0.6, "density_rms": 0.9, "T_rms": 1.0, "seconds": 35.0}
+{"set": "whole fields", "case": "allhot0_10", "model": "groups Shakhov", "pumped": -0.0, "gate1": 0.2, "gate2": -0.3, "density": -0.7, "density_rms": 0.8, "T_rms": 0.9, "seconds": 30.1}
+{"set": "whole fields", "case": "allhot_10", "model": "groups", "pumped": 0.4, "gate1": -0.2, "gate2": -0.6, "density": -0.7, "density_rms": 1.1, "T_rms": 1.1, "seconds": 40.6}
+{"set": "whole fields", "case": "allhot_10", "model": "groups Shakhov", "pumped": 0.0, "gate1": 0.3, "gate2": -0.4, "density": -0.9, "density_rms": 1.0, "T_rms": 1.1, "seconds": 33.1}
+{"set": "whole fields", "case": "allhot_15", "model": "groups", "pumped": 0.8, "gate1": -0.4, "gate2": -1.0, "density": -0.5, "density_rms": 1.1, "T_rms": 1.3, "seconds": 17.1}
+{"set": "whole fields", "case": "allhot_15", "model": "groups Shakhov", "pumped": 0.3, "gate1": 0.1, "gate2": -0.8, "density": -0.7, "density_rms": 0.9, "T_rms": 1.2, "seconds": 13.2}
+{"set": "whole fields", "case": "k03_h12", "model": "groups", "pumped": -0.3, "gate1": 0.2, "gate2": -0.0, "density": -1.9, "density_rms": 2.1, "T_rms": 2.6, "seconds": 85.8}
+{"set": "whole fields", "case": "k03_h12", "model": "groups Shakhov", "pumped": -0.5, "gate1": 0.3, "gate2": 0.0, "density": -2.0, "density_rms": 2.1, "T_rms": 2.5, "seconds": 79.9}
+{"set": "whole fields", "case": "k1_3000", "model": "groups", "pumped": 0.1, "gate1": -0.0, "gate2": -0.0, "density": -0.7, "density_rms": 0.9, "T_rms": 1.2, "seconds": 32.1}
+{"set": "whole fields", "case": "k1_3000", "model": "groups Shakhov", "pumped": -0.1, "gate1": 0.1, "gate2": -0.0, "density": -0.7, "density_rms": 0.8, "T_rms": 1.1, "seconds": 29.4}
+{"set": "whole fields", "case": "k1_cold", "model": "groups", "pumped": 1.3, "gate1": -0.5, "gate2": -0.3, "density": 0.9, "density_rms": 1.0, "T_rms": 0.2, "seconds": 3.6}
+{"set": "whole fields", "case": "k1_cold", "model": "groups Shakhov", "pumped": 0.8, "gate1": -0.3, "gate2": -0.2, "density": 0.5, "density_rms": 0.6, "T_rms": 0.2, "seconds": 2.7}
+{"set": "whole fields", "case": "k1_h12", "model": "groups", "pumped": 0.6, "gate1": -0.2, "gate2": -0.2, "density": 0.0, "density_rms": 0.4, "T_rms": 1.0, "seconds": 43.4}
+{"set": "whole fields", "case": "k1_h12", "model": "groups Shakhov", "pumped": 0.3, "gate1": -0.1, "gate2": -0.2, "density": -0.1, "density_rms": 0.3, "T_rms": 0.9, "seconds": 44.5}

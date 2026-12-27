@@ -1,0 +1,36 @@
+{"inflow": "cold", "n": 3.6e+19, "pump": 0.3, "model": "groups", "seconds": 1.5, "pumped": 0.23607, "balance": 0.99988, "negative": null}
+{"inflow": "cold", "n": 3.6e+19, "pump": 0.3, "model": "groups Shakhov", "seconds": 0.7, "pumped": 0.23533, "balance": 0.99991, "negative": [0.0, 0.0]}
+{"inflow": "cold", "n": 3.6e+19, "pump": 1.0, "model": "groups", "seconds": 0.3, "pumped": 0.39102, "balance": 1.00001, "negative": null}
+{"inflow": "cold", "n": 3.6e+19, "pump": 1.0, "model": "groups Shakhov", "seconds": 0.7, "pumped": 0.38924, "balance": 1.00001, "negative": [0.014, 0.0]}
+{"inflow": "cold", "n": 3.6e+20, "pump": 0.3, "model": "groups", "seconds": 0.5, "pumped": 0.27464, "balance": 0.99991, "negative": null}
+{"inflow": "cold", "n": 3.6e+20, "pump": 0.3, "model": "groups Shakhov", "seconds": 0.9, "pumped": 0.27351, "balance": 0.99993, "negative": [0.0, 0.0]}
+{"inflow": "cold", "n": 3.6e+20, "pump": 1.0, "model": "groups", "seconds": 0.7, "pumped": 0.44354, "balance": 1.0, "negative": null}
+{"inflow": "cold", "n": 3.6e+20, "pump": 1.0, "model": "groups Shakhov", "seconds": 1.0, "pumped": 0.44056, "balance": 1.0, "negative": [0.02, 0.0]}
+{"inflow": "cold", "n": 1.8e+21, "pump": 0.3, "model": "groups", "seconds": 0.8, "pumped": 0.31216, "balance": 0.99999, "negative": null}
+{"inflow": "cold", "n": 1.8e+21, "pump": 0.3, "model": "groups Shakhov", "seconds": 1.2, "pumped": 0.31171, "balance": 1.0, "negative": [0.0, 0.0]}
+{"inflow": "cold", "n": 1.8e+21, "pump": 1.0, "model": "groups", "seconds": 1.9, "pumped": 0.5087, "balance": 1.0, "negative": null}
+{"inflow": "cold", "n": 1.8e+21, "pump": 1.0, "model": "groups Shakhov", "seconds": 3.5, "pumped": 0.50753, "balance": 1.00001, "negative": [0.065, 0.0]}
+{"inflow": "12 % of the flux at 20000 K", "n": 3.6e+19, "pump": 0.3, "model": "groups", "seconds": 6.1, "pumped": 0.23655, "balance": 0.99998, "negative": null}
+{"inflow": "12 % of the flux at 20000 K", "n": 3.6e+19, "pump": 0.3, "model": "groups Shakhov", "seconds": 2.4, "pumped": 0.23608, "balance": 1.00002, "negative": [0.0, 0.0]}
+{"inflow": "12 % of the flux at 20000 K", "n": 3.6e+19, "pump": 1.0, "model": "groups", "seconds": 1.6, "pumped": 0.39055, "balance": 1.00003, "negative": null}
+{"inflow": "12 % of the flux at 20000 K", "n": 3.6e+19, "pump": 1.0, "model": "groups Shakhov", "seconds": 1.8, "pumped": 0.38925, "balance": 1.00004, "negative": [0.012, 0.0]}
+{"inflow": "12 % of the flux at 20000 K", "n": 3.6e+20, "pump": 0.3, "model": "groups", "seconds": 10.2, "pumped": 0.27461, "balance": 0.99996, "negative": null}
+{"inflow": "12 % of the flux at 20000 K", "n": 3.6e+20, "pump": 0.3, "model": "groups Shakhov", "seconds": 9.9, "pumped": 0.27386, "balance": 0.99996, "negative": [0.001, 0.0]}
+{"inflow": "12 % of the flux at 20000 K", "n": 3.6e+20, "pump": 1.0, "model": "groups", "seconds": 8.8, "pumped": 0.40907, "balance": 0.99998, "negative": null}
+{"inflow": "12 % of the flux at 20000 K", "n": 3.6e+20, "pump": 1.0, "model": "groups Shakhov", "seconds": 5.3, "pumped": 0.40778, "balance": 0.99997, "negative": [0.001, 0.0]}
+{"inflow": "12 % of the flux at 20000 K", "n": 1.8e+21, "pump": 0.3, "model": "groups", "seconds": 31.7, "pumped": 0.32798, "balance": 0.99956, "negative": null}
+{"inflow": "12 % of the flux at 20000 K", "n": 1.8e+21, "pump": 0.3, "model": "groups Shakhov", "seconds": 28.7, "pumped": 0.32694, "balance": 0.9995, "negative": [0.01, 0.0]}
+{"inflow": "12 % of the flux at 20000 K", "n": 1.8e+21, "pump": 1.0, "model": "groups", "seconds": 19.9, "pumped": 0.41189, "balance": 0.99988, "negative": null}
+{"inflow": "12 % of the flux at 20000 K", "n": 1.8e+21, "pump": 1.0, "model": "groups Shakhov", "seconds": 18.2, "pumped": 0.41113, "balance": 0.99986, "negative": [0.096, 0.002]}
+{"inflow": "all hot, drifting", "n": 3.6e+19, "pump": 0.3, "model": "groups", "seconds": 4.4, "how": "at once", "pumped": 0.32159, "balance": 0.99987, "negative": null}
+{"inflow": "all hot, drifting", "n": 3.6e+19, "pump": 0.3, "model": "groups Shakhov", "seconds": 2.8, "how": "at once", "pumped": 0.32033, "balance": 0.99995, "negative": [0.023, 0.0]}
+{"inflow": "all hot, drifting", "n": 3.6e+19, "pump": 1.0, "model": "groups", "seconds": 1.5, "how": "at once", "pumped": 0.46533, "balance": 1.0, "negative": null}
+{"inflow": "all hot, drifting", "n": 3.6e+19, "pump": 1.0, "model": "groups Shakhov", "seconds": 1.6, "how": "at once", "pumped": 0.46476, "balance": 0.99999, "negative": [0.051, 0.002]}
+{"inflow": "all hot, drifting", "n": 3.6e+20, "pump": 0.3, "model": "groups", "seconds": 36.3, "how": "from thinner gas in steps", "pumped": 0.47016, "balance": 0.99992, "negative": null}
+{"inflow": "all hot, drifting", "n": 3.6e+20, "pump": 0.3, "model": "groups Shakhov", "seconds": 21.4, "how": "from thinner gas in steps", "pumped": 0.4679, "balance": 0.99982, "negative": [0.02, 0.0]}
+{"inflow": "all hot, drifting", "n": 3.6e+20, "pump": 1.0, "model": "groups", "seconds": 20.7, "how": "at once", "pumped": 0.58896, "balance": 1.00103, "negative": null}
+{"inflow": "all hot, drifting", "n": 3.6e+20, "pump": 1.0, "model": "groups Shakhov", "seconds": 26.8, "failed": "Newton step fails at residual 6.8e-03; start from a solution at higher Kn"}
+{"inflow": "all hot, drifting", "n": 1.8e+21, "pump": 0.3, "model": "groups", "seconds": 52.2, "how": "from thinner gas in steps", "pumped": 0.50758, "balance": 0.99937, "negative": null}
+{"inflow": "all hot, drifting", "n": 1.8e+21, "pump": 0.3, "model": "groups Shakhov", "seconds": 36.9, "how": "from thinner gas in steps", "pumped": 0.50619, "balance": 0.99913, "negative": [0.0, 0.0]}
+{"inflow": "all hot, drifting", "n": 1.8e+21, "pump": 1.0, "model": "groups", "seconds": 35.0, "failed": "no start found, also not at 1/4000 of the density: is part of the domain (nearly) empty?"}
+{"inflow": "all hot, drifting", "n": 1.8e+21, "pump": 1.0, "model": "groups Shakhov", "seconds": 22.5, "failed": "no start found, also not at 1/4000 of the density: is part of the domain (nearly) empty?"}
