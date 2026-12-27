@@ -130,7 +130,7 @@ change by less than 5 % of their value, for the opening by up to 25 %. ES-BGK ne
   always the same answer, within 1e-5 in every cell. The reviewer did the same with 17 cases. Tested, not proven.
 
 **The check that was missing.** `groups.solve` now adds up for every group: in + source + made by collisions - lost by collisions - out. Right results close to 5e-4 of what passes through
-(30 cases with groups without a source, tolerance 1e-4; 1e-3 at tolerance 1e-3), false states are 4 to 7 % off. More than 1 % gives a warning, and with an imposed source an error. A second number tells how
+(33 cases with groups without a source, tolerance 1e-4; 1e-3 at tolerance 1e-3), false states are 4 to 7 % off. More than 1 % gives a warning, and with an imposed source an error. A second number tells how
 much of the collisions of a group was in cells cut to zero: right 5e-4 at most, false 60 to 110 %. Imposed cases now stop when the whole gas is steady *and* every group closes.
 
 ## A flow without source
