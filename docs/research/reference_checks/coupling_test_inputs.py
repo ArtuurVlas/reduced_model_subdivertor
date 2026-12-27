@@ -15,6 +15,8 @@ BAFFLE=0.5: the plate across the space (surface 74) half transparent as in run10
 PLASMA=run10 (with RUN10=1): also the plasma, gas puff, lower temperature limits and fixed 10 % reflection of run10. With RATE=1/14.18 this is run10 cut open to a straight slice, without
 the plate, and with D2-D2 collisions only. TORUS=1: the full torus as in the production runs instead of the slice (then RATE=1).
 REPEAT does nothing with PLASMA=run10 without collisions: the fixed reflection does not use ERMIN.
+env RESPOND="time step,iterations" (open_coll, loop_coll): the plasma answers, with so many repeats of the plasma equations per step and the source scaling of ITER (eirene_ank_mods),
+without which up to 74 % of the gas fed in disappears in the plasma equations (Kotov, arXiv 1703.03733). TALLY: steps between two printed balances (resco_reg in run.log).
 env FLIP=1: gates turned round, so wldnm with its energy ewldm counts what comes down and -wldrm what goes up.
 Usage: coupling_test_inputs.py <new folder> <particles per stratum> [open|loop|gate|open_coll|loop_coll] [iterations]; run it with coupling_test_run.csh. The original case is only read."""
 import json, os, shutil, sys, copy
@@ -110,7 +112,10 @@ if mode in ("open_coll", "loop_coll"):
         for key, v in (("'b2mndr_ntim'", sys.argv[4]), ("'b2mndr_dtim'", "1.0e-12")):
             if l.lstrip().startswith(key): t[i] = f"{key}\t'{v}'"; k += 1
     assert k == 2, k
-    (new / "b2mn.dat").write_text("\n".join(t))
+    if os.environ.get("RESPOND"):        # the plasma answers (it was frozen twice: time step and b2news_no_solve); iterations and source scaling keep the particle balance
+        dt, inner = os.environ["RESPOND"].split(","); want = {"b2mndr_dtim": dt, "b2mndt_nstg2": inner, "eirene_ank_mods": "1", "b2mndr_tally": os.environ.get("TALLY", "10"), "b2news_no_solve": "0"}
+        t = [l for l in t if not any(l.lstrip().startswith(f"'{key}'") for key in want)] + [f"'{key}'\t'{v}'" for key, v in want.items()]
+    (new / "b2mn.dat").write_text("\n".join(t) + "\n")
 if flip:        # energy spectrum of the D2 at the gates, printed in run.log every iteration: what comes down counts positive, what goes up negative (escape.F 402)
     for m in find(e, "SPECTRA"):
         zero = {k: 0 if isinstance(v, int) else 0.0 for k, v in m["SPECTRA"][0].items()}
