@@ -14,8 +14,13 @@ T0, N0, KNS, BEAM = 300.0, 1e19, (10.0, 1.0, 0.3, 0.1), (0.1, 8.0, 1.8)
 V0 = np.sqrt(2 * mm.K_B * T0 / mm.M_D2)
 SIDES = ("gateB", "gateR", "gateT", "gateL")
 FINE = dict(dt=0.005, cells=100, particles=400000, warm=2000, steps=20000)
-OTHER = {"dt x 2": dict(FINE, dt=0.01, warm=1000, steps=10000), "cells x 2": dict(FINE, cells=50), "particles / 4": dict(FINE, particles=100000, steps=80000),
-         "all finer": dict(dt=0.0025, cells=200, particles=1600000, warm=4000, steps=20000)}
+DENSE = dict(FINE, dt=0.0025, warm=4000, steps=40000)          # Kn 0.1: the error goes with the time step, 0.4 % at 0.01, 0.12 % at 0.005, about 0.12 % left at 0.0025
+FOR = {10.0: FINE, 1.0: FINE, 0.3: FINE, 0.1: DENSE}
+STEP = {10.0: 0.05, 1.0: 0.05, 0.3: 0.05, 0.1: 0.15}            # what the checks leave possible besides the statistical error, density and temperature [%]; Kn 1 itself not checked
+COARSE, CELLS = dict(FINE, dt=0.01, warm=1000, steps=10000), dict(FINE, cells=50)
+CHECKS = [(0.1, "dt 0.01", COARSE, 4, DENSE), (0.1, "dt 0.005", FINE, 0, DENSE), (0.1, "cells x 2", CELLS, 4, FINE), (0.1, "particles / 4", dict(FINE, particles=100000, steps=80000), 4, FINE),
+          (0.1, "cells / 2, particles x 4", dict(dt=0.0025, cells=200, particles=1600000, warm=4000, steps=20000), 2, DENSE)]
+CHECKS += [(Kn, name, other, 4, FINE) for Kn in (10.0, 0.3) for name, other in (("dt 0.01", COARSE), ("cells x 2", CELLS))]
 
 
 def particles(folder, Kn, seeds, dt, cells, particles, warm, steps):
@@ -89,18 +94,17 @@ if __name__ == "__main__":
     what, arg = sys.argv[1], sys.argv[2:]
     show = lambda v: " / ".join(f"{x:.3f}" for x in v)
     if what in ("run", "store"):
-        found = {Kn: mean(particles(arg[0], Kn, range(1, 7), **FINE)) for Kn in KNS}
+        found = {Kn: mean(particles(arg[0], Kn, range(1, 7), **FOR[Kn])) for Kn in KNS}
         for Kn, (m, e) in found.items():
             print(f"Kn {Kn}: mean n {m[0].mean():.4f}, statistical error [%] n / ux / uy / T:", show(difference(m + e, m)), flush=True)
     if what == "store":
-        STORE.write_text(json.dumps({"case": __doc__.split("Arguments")[0].strip(), "order": "fields[n, ux, uy, T][x][y]", "units": "n0, v0, v0, T0", "particles": {**FINE, "runs": 6},
-                                     "Kn": {str(Kn): {"fields": m.round(6).tolist(), "error": e.round(6).tolist()} for Kn, (m, e) in found.items()}}))
+        STORE.write_text(json.dumps({"case": __doc__.split("Arguments")[0].strip(), "order": "fields[n, ux, uy, T][x][y]", "units": "n0, v0, v0, T0", "runs": 6, "step_error": "density and temperature [%], from the checks, not in error",
+                                     "Kn": {str(Kn): {"fields": m.round(6).tolist(), "error": e.round(6).tolist(), "step_error": STEP[Kn], "particles": FOR[Kn]} for Kn, (m, e) in found.items()}}))
     if what == "checks":
-        for Kn, names in ((0.1, OTHER), (10.0, ["dt x 2", "cells x 2"]), (0.3, ["dt x 2", "cells x 2"])):
-            m, e = mean(particles(arg[0], Kn, range(1, 7), **FINE))
-            for name in names:
-                k, f = mean(particles(arg[0], Kn, range(11, 13 if name == "all finer" else 15), **OTHER[name]))
-                print(f"Kn {Kn}, {name}: rms difference [%] n / ux / uy / T:", show(difference(k, m)), "| expected from chance:", show(difference(m + np.hypot(e, f), m)), "| mean difference n, T:", show(100 * (k - m).mean((1, 2))[[0, 3]] / m.mean((1, 2))[[0, 3]]), flush=True)
+        for Kn, name, other, runs, base in CHECKS:
+            m, e = mean(particles(arg[0], Kn, range(1, 7), **base))
+            k, f = mean(particles(arg[0], Kn, range(11, 11 + runs) if runs else range(1, 7), **other))
+            print(f"Kn {Kn}, {name}: rms difference [%] n / ux / uy / T:", show(difference(k, m)), "| expected from chance:", show(difference(m + np.hypot(e, f), m)), "| mean difference n, T:", show(100 * (k - m).mean((1, 2))[[0, 3]] / m.mean((1, 2))[[0, 3]]), flush=True)
     if what == "compare":                          # particle simulation of the reviewer: 2500 cells x (n, n ux, n uy, n v^2, ..)
         for Kn in KNS:
             m, e = reference(Kn)

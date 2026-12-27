@@ -130,7 +130,7 @@ change by less than 5 % of their value, for the opening by up to 25 %. ES-BGK ne
   always the same answer, within 1e-5 in every cell. The reviewer did the same with 17 cases. Tested, not proven.
 
 **The check that was missing.** `groups.solve` now adds up for every group: in + source + made by collisions - lost by collisions - out. Right results close to 5e-4 of what passes through
-(35 cases without a source, tolerance 1e-4; 1e-3 at tolerance 1e-3), false states are 4 to 7 % off. More than 1 % gives a warning, and with an imposed source an error. A second number tells how
+(30 cases with groups without a source, tolerance 1e-4; 1e-3 at tolerance 1e-3), false states are 4 to 7 % off. More than 1 % gives a warning, and with an imposed source an error. A second number tells how
 much of the collisions of a group was in cells cut to zero: right 5e-4 at most, false 60 to 110 %. Imposed cases now stop when the whole gas is steady *and* every group closes.
 
 ## A flow without source
@@ -145,15 +145,28 @@ There is no exact formula, so the reference is a particle simulation of the Bolt
 | 10 | 0.31 / 0.54 | 0.90 / 1.2 | 0.64 / 0.90 | 0.48 / 0.65 | 0.05 / 0.14 | 0.04 / 0.14 | 0.04 / 0.14 |
 | 1 | 3.3 / 4.9 | 5.7 / 7.3 | 4.1 / 5.6 | 3.2 / 3.9 | 0.61 / 0.62 | 0.39 / 0.42 | 0.26 / 0.25 |
 | 0.3 | 13 / 15 | 9.8 / 13 | 6.6 / 8.9 | 4.8 / 5.4 | 1.9 / 1.9 | 1.2 / 1.5 | 0.53 / 0.61 |
-| 0.1 | 38 / 34 | 10 / 13 | 5.4 / 7.3 | 2.9 / 2.8 | 2.2 / 2.0 | 2.0 / 2.5 | 0.82 / 1.0 |
+| 0.1 | 37 / 34 | 10 / 13 | 5.5 / 7.5 | 3.0 / 2.9 | 2.3 / 2.2 | 2.1 / 2.7 | 0.91 / 1.1 |
 
-- **Groups are better than ES-BGK at every Kn**, but the gain depends on Kn: about 5 to 10 times at Kn 10, 5 to 8 at Kn 1, 2.5 to 4 at Kn 0.3 and 1.1 to 1.5 at Kn 0.1 with groups a factor 2
-  or more wide. Narrower groups (1.41) keep a factor 3 at Kn 0.1.
+- **Groups are better than ES-BGK at every Kn**, but the gain depends on Kn: about 5 to 12 times at Kn 10, 5 to 9 at Kn 1, 2.5 to 4 at Kn 0.3 and 1.1 to 1.5 at Kn 0.1 with groups a factor 2
+  or more wide. Narrower groups (1.41) are still about 3 times better at Kn 0.1.
 - ES-BGK is the best model with one temperature everywhere, BGK the worst. At Kn 10 all three are worse than leaving collisions out; at Kn 1 only BGK and Shakhov; below that never.
 - The errors do not depend on the mesh or the directions of the solver (less than 0.05 percentage points between 672 and 2688 triangles, 24 and 48 directions).
 
 **Is the reference right?** Two independent codes: mine fills strips of gas outside the walls and pairs molecules with a probability, the reviewer's samples the flux and draws a number of pairs.
-@@CHECKS@@
+Difference between the two codes, and other settings in mine, rms in % for density / temperature:
+
+| check | Kn 10 | Kn 1 | Kn 0.3 | Kn 0.1 |
+|---|---|---|---|---|
+| statistical error of the reference | 0.02 / 0.03 | 0.03 / 0.02 | 0.02 / 0.02 | 0.02 / 0.02 |
+| reviewer's code (chance alone: about 0.04) | 0.05 / 0.04 | 0.04 / 0.04 | 0.04 / 0.05 | 0.07 / 0.08 |
+| time step twice as large (chance: 0.04) | 0.04 / 0.04 | not done | 0.04 / 0.04 | **0.13 / 0.15** |
+| cells twice as large (chance: 0.04) | 0.05 / 0.05 | not done | 0.03 / 0.04 | 0.04 / 0.05 |
+| a quarter of the particles (chance: 0.04) | not done | not done | not done | 0.04 / 0.04 |
+
+- At Kn 10, 1 and 0.3 the reference is right within its statistical error, as far as these checks can see. For Kn 1 the step and the cells were not varied; both neighbours pass.
+- **At Kn 0.1 the time step matters.** The mean density changes by 0.26 % from step 0.01 to 0.005 and by 0.12 % from 0.005 to 0.0025: first order. The reference uses 0.0025, so about
+  0.12 % can be left. Extrapolating to step zero did not bring it closer to the reviewer's code. Count on 0.15 % at Kn 0.1; the smallest model error there is 0.9 %.
+- Not checked: a third method, or published values for this case. Both codes use the same assumptions (Maxwell molecules, even scattering, the same gas outside).
 
 ## What this does not show
 - Real D2 molecules do not collide as Maxwell molecules. The size of the model error for D2 can differ.
@@ -165,7 +178,8 @@ There is no exact formula, so the reference is a particle simulation of the Bolt
 - Large pressure ratios are not in these cases. The literature benchmarks remain necessary.
 
 ## Method details
-- Default behaviour of the solver is unchanged: 44 result arrays bit-identical before and after adding the source, and 616 arrays of 35 cases before and after the balance check.
+- Default behaviour of the solver is unchanged: 44 result arrays bit-identical before and after adding the source, and 616 arrays
+  of the cases without a source before and after the balance check.
 - The source is integrated with the element functions. Pautz warns that point values change the observed order.
 - The test is sensitive: a collision rate wrong by 1 % is noticed, and two mistakes in my own test code showed up as errors that did not converge.
 - Code: `collisions/manufactured.py`; new optional argument `imposed` in `collisions/dvm.py`, `groups.py`; tests: `tests/test_manufactured.py`.
