@@ -5,7 +5,9 @@ that goes up; the difference goes back as strata 8, 9 with its strength and temp
   python3 coupling_iterate.py eirene <case> <iterations to leave out>   (matplotlib/3.10.9-gfbf-2026.1 SciPy-bundle/2026.05-gfbf-2026.1)
   python3 coupling_iterate.py model <case>                              (modules of the solver); writes <case>/return.txt for the next round
 Environment COLLISIONS: eirene (default: the collisions of EIRENE itself), real (real D2) or none, for the gas below the gates (collisions/model.py).
-Whole loop: coupling_iterate.sh"""
+INFLOW=measured: the D2 coming down with its measured place, direction and energy (case run with gate_trace.sh; gate_flow.py) instead of evenly and straight down,
+with panels of 3 mm at the ends of the gates (GATE_MESH [m]), 15 mm elsewhere: that gas skims past the corners.
+Whole loop: coupling_iterate.sh; with INFLOW=measured: gate_loop.sh"""
 import glob, json, os, sys
 from functools import partial
 import numpy as np
@@ -44,9 +46,13 @@ def released(p):
 edge = [S[i][1] - S[i][0] for i in gates]; down = [np.array([v[1], -v[0]]) / np.hypot(*v) for v in edge]; down = [n if n[1] < 0 else -n for n in down]        # normal towards the sub-divertor
 parts, info = inflow(case + "/run.log", d["skip"], d["down"], d["energy"], [np.hypot(*v) for v in edge], down, own=d["own"]); gas = {g: [{**m, "n": x * m["n"]} for m in p] for g, p in zip(("gate1", "gate2"), parts)}
 print("D2 coming down: hot share %s, energy share of it %s, T of the cold part %s K" % (*info.T[:2].round(3), info[:, 2].round()))
-choice = os.environ.get("COLLISIONS", "eirene")
+choice = os.environ.get("COLLISIONS", "eirene"); more = {}
+if os.environ.get("INFLOW") == "measured":
+    from gate_flow import arriving
+    more["arriving"] = arriving(case, len(glob.glob(case + "/snap/fort.44.*")) + d["skip"], x)
+ends = np.concatenate([S[i] for i in gates]); fine = float(os.environ.get("GATE_MESH", .003)); size = (lambda p: fine if np.hypot(*(ends - p).T).min() < 1e-6 else .015) if more else .015
 solve = partial(run10_plate.solve, surfaces=S, behind={i: x * max(r, 0) for i, r in zip(walls, d["made"]) if i in behind}, T_wall=812., zeta_pump=.05) if run10 else model.solve
-s = solve(geo, .015, gas, collisions=choice, D=48, S=int(os.environ.get("S", 28)), released=released, tol=1e-6, T_max=float(os.environ.get("T_MAX", 150000)))
+s = solve(geo, size, gas, collisions=choice, D=48, S=int(os.environ.get("S", 28)), released=released, tol=1e-6, T_max=float(os.environ.get("T_MAX", 150000)), **more)
 f = np.array(list(s["fractions"].values())); total = sum(d["made"]) + sum(d["down"]); up = f[1:] * total; own = np.array(d["own"])
 E = np.array([float((g["flux"] * g["energy"]).sum() / g["flux"].sum() / 1.602177e-19) for g in s["gates"].values()])
 spectra = read(case + "/run.log", d["skip"])[0]; Town = np.array([own_temperature(spectra, g, *x) for g, x in zip(gates, zip(d["down"], d["energy"], d["own"]))])
