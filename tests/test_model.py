@@ -41,6 +41,14 @@ def test_every_choice_is_its_solver():
         model.solve(GEO, 0.05, COLD, collisions="bgk")
 
 
+def test_number_of_speeds_gets_to_every_choice():
+    """S was once ignored by "real"."""
+    for c in model.COLLISIONS:
+        few, many = (model.solve(GEO, 0.05, MIX, collisions=c, S=S, **({"ratio": 2.0} if c == "real" else {}), **KW) for S in (12, 28))
+        few, many = (s["cold"] if c == "real" else s for s in (few, many))
+        assert [s["gates"]["gate1"]["flux"].shape[-1] for s in (few, many)] == [12, 28], c
+
+
 @pytest.mark.parametrize("collisions", model.COLLISIONS)
 def test_what_goes_up_is_the_fraction(collisions):
     s = model.solve(GEO, 0.05, MIX, collisions=collisions, tol=1e-6, **KW)
