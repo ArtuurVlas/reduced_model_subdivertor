@@ -1,5 +1,5 @@
 # SOLPS with a plasma that responds (step 2 of the plan)
-State 27 December 2026, 16:15. Work in progress; numbers of the runs that still go on are added when they finish.
+State 27 December 2026, 16:25. Work in progress; numbers of the runs that still go on are added when they finish.
 
 ## 1. First problem: run1-run10 lose particles inside the plasma equations
 Fed in by puff and core must equal pumped once the plasma is steady. In the production runs it does not:
@@ -23,7 +23,7 @@ an ITER case with one pass has a particle error of 91.5 % and a visibly differen
 | 20 | yes | 1e-5 | 103 | mean 63, swings +-400 | 6.9 |
 | 20 | yes | 1e-4 | 83 | mean -43, swings +-600 | 7 |
 
-**Correction, 16:45: a small `resco` is not yet a closed balance.** Averaged over 118 steps of run10 with 20 passes and source scaling (reference_checks/particle_budget.py, real fluxes at the edge of the grid): fed in 2863 A, gone through the pump 1660, unsolved 19,
+**Correction, 16:25: a small `resco` is not yet a closed balance.** Averaged over 118 steps of run10 with 20 passes and source scaling (reference_checks/particle_budget.py, real fluxes at the edge of the grid): fed in 2863 A, gone through the pump 1660, unsolved 19,
 "stored" 1183 +- 86, while the content hardly changes. The loss has moved to the time-step term. Suspect: `b2mndt_var_style 4` takes the time step of a cell from the noisy source of the same step, so a rise and a fall of the density
 do not weigh the same and the mean of (n - n0)/dt is not zero. Being tested with one time step for all cells (`b2mndt_var_style 0`).
 
