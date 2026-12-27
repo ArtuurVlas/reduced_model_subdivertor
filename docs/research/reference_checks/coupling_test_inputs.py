@@ -16,11 +16,12 @@ PLASMA=run10 (with RUN10=1): also the plasma, gas puff, lower temperature limits
 the plate, and with D2-D2 collisions only. TORUS=1: the full torus as in the production runs instead of the slice (then RATE=1).
 REPEAT does nothing with PLASMA=run10 without collisions: the fixed reflection does not use ERMIN.
 env START=<case> (with PLASMA=run10): start from the plasma that case ended with instead of that of run10.
-env RESPOND="time step,iterations" (open_coll, loop_coll): the plasma answers, with so many repeats of the plasma equations per step and the source scaling of ITER (eirene_ank_mods),
-without which up to 74 % of the gas fed in disappears in the plasma equations (Kotov, arXiv 1703.03733). TALLY: steps between two printed balances (resco_reg in run.log).
+env RESPOND="time step,iterations" (open_coll, loop_coll): the plasma answers, with so many repeats of the plasma equations per step (use 20). Particle source not tied to the change of the density
+(b2srst_rf0 0, rf_neut(1) 1e-6, not eirene_mc_linearisation 0: that also changes momentum and heat), running mean of EIRENE's sources over 10 steps, one time step for all cells.
+Without these up to 74 % of the gas fed in disappears in the plasma equations: 2026-12-27-responding-plasma.md. TALLY: steps between two printed balances (resco_reg in run.log).
 env FLIP=1: gates turned round, so wldnm with its energy ewldm counts what comes down and -wldrm what goes up.
 Usage: coupling_test_inputs.py <new folder> <particles per stratum> [open|loop|gate|open_coll|loop_coll] [iterations]; run it with coupling_test_run.csh. The original case is only read."""
-import json, os, shutil, sys, copy
+import json, os, re, shutil, sys, copy
 from pathlib import Path
 R = Path("/data/leuven/380/vsc38070/solps-iter/runs/JT60SA_narrow_Donly"); src = R / "shielded_kn2p5_nocoll"
 new, npts = Path(sys.argv[1]), int(sys.argv[2]); mode = sys.argv[3] if len(sys.argv) > 3 else "first"
@@ -115,8 +116,9 @@ if mode in ("open_coll", "loop_coll"):
             if l.lstrip().startswith(key): t[i] = f"{key}\t'{v}'"; k += 1
     assert k == 2, k
     if os.environ.get("RESPOND"):        # the plasma answers (it was frozen twice: time step and b2news_no_solve); iterations and source scaling keep the particle balance
-        dt, inner = os.environ["RESPOND"].split(","); want = {"b2mndr_dtim": dt, "b2mndt_nstg2": inner, "eirene_ank_mods": "1", "b2mndr_tally": os.environ.get("TALLY", "10"), "b2news_no_solve": "0"}
+        dt, inner = os.environ["RESPOND"].split(","); want = {"b2mndr_dtim": dt, "b2mndt_nstg2": inner, "eirene_ank_mods": "0", "b2mndt_var_style": "0", "b2srst_rf0": "0.0", "eirene_underrelax": "10", "b2mndr_tally": os.environ.get("TALLY", "10"), "b2news_no_solve": "0"}
         t = [l for l in t if not any(l.lstrip().startswith(f"'{key}'") for key in want)] + [f"'{key}'\t'{v}'" for key, v in want.items()]
+        f = new / "b2.neutrals.parameters"; q, k = re.subn(r"(?im)^(\s*rf_neut\s*=\s*)[^,]+,", r"\g<1>1.00E-06,", f.read_text()); assert k == 1, k; f.write_text(q)
     (new / "b2mn.dat").write_text("\n".join(t) + "\n")
 if flip:        # energy spectrum of the D2 at the gates, printed in run.log every iteration: what comes down counts positive, what goes up negative (escape.F 402)
     for m in find(e, "SPECTRA"):

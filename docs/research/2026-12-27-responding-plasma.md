@@ -1,5 +1,5 @@
 # SOLPS with a plasma that responds (step 2 of the plan)
-State 27 December 2026, 16:25. Work in progress; numbers of the runs that still go on are added when they finish.
+State 27 December 2026, 17:50. Work in progress; numbers of the runs that still go on are added when they finish.
 
 ## 1. First problem: run1-run10 lose particles inside the plasma equations
 Fed in by puff and core must equal pumped once the plasma is steady. In the production runs it does not:
@@ -10,31 +10,39 @@ Fed in by puff and core must equal pumped once the plasma is steady. In the prod
 
 The plasma content is flat, so the gas is not stored. The missing amount equals the unsolved remainder of B2.5's ion continuity equation (`resco`; run1 241 of 240 A, run5 813 of 815, run9 1379 of 1358, run10 1162 of 1155).
 It is 0.4 % of the recycling flux (run10: 296,000 A), but as large as the pump (1660 A), which is why it does not stand out.
-Cause: one pass through the plasma equations per call of EIRENE (`b2mndt_nstg2 1`), with under-relaxation 0.15. Known: Kotov, "Particle conservation in numerical models of the tokamak plasma edge" (arXiv 1703.03733):
+The loss has two parts, both tested on copies of run10:
+1. **One pass** through the plasma equations per call of EIRENE (`b2mndt_nstg2 1`), with under-relaxation 0.15: about 1350 A left unsolved. Known: Kotov, "Particle conservation in numerical models of the tokamak plasma edge" (arXiv 1703.03733):
 an ITER case with one pass has a particle error of 91.5 % and a visibly different plasma (density at the separatrix about half); with 20 passes 1.4 %. The same paper has a D-only case where one pass was good enough, so it must be checked per case.
+2. **The particle source depends on the density change of the same step.** To keep the solution stable, B2.5 rewrites a source S as S (2 - n/n0), n0 the density before the step. EIRENE's noise moves the density by some 10 % per step in the target cells, the mean of the noise
+is then no longer zero, and about 1100 A disappears although `resco` is small. Done in two places, both on by default: `rf_neut(1)` = 1 (b2mod_eirene.F) and `b2srst_rf0` = 1 (b2srst.F). Turning off one of them does little. With both on 369,000 A of the source depends on the
+density, with rf_neut off 258,000, with both off 25,000 (recombination and other real sinks).
 
 ## 2. Remedy, tested on copies of run10 (scratch, interactive session, 2 cores)
-| passes per step | source scaling (`eirene_ank_mods`) | time step (s) | steps | missing D+ (A; 2866 fed in) | s per step, 2 cores |
+"Budget" = sources + core - walls - unsolved, "real" = rise of the content of the plasma; they must be equal. Fed in: 2863 A. 20 passes, 1e-4 s steps, one time step for all cells, unless given.
+
+| settings | steps | unsolved (A) | budget (A) | real (A) | difference (A) |
 |---|---|---|---|---|---|
-| 1 (as run10) | no | 1e-5 | 150 | 1210, 1326, 1052 | 2.5 |
-| 1 + second density solve | no | 1e-5 | 150 | 1054, 920, 925 | 2.6 |
-| 5 | no | 1e-5 | 150 | 736, 731, 708 | 3.4 |
-| 10 | yes | 3e-5 | 32 | mean 361 | - |
-| 20 | yes | 1e-5 | 103 | mean 63, swings +-400 | 6.9 |
-| 20 | yes | 1e-4 | 83 | mean -43, swings +-600 | 7 |
+| as run10, but 20 passes | 110 | 20-40 | 1225 | 142 | -1083 |
+| + `rf_neut(1)` 1e-6 | 100 | | 1184 | 214 | -971 |
+| + `b2srst_rf0` 0 | 95 | 5 | 640 | 1078 | +438 |
+| same, 1e-5 s | 97 | 20 | 1098 | 1531 | +433 |
+| same, 4x the particles | 76 | -35 | 403 | 552 | +149 |
+| same, 16x the particles | 46 | -3 | 392 | 454 | +62 |
+| **same, `eirene_underrelax` 10** | 125 | 43 | 201 | 249 | **+47 (1.6 %)** |
+| both off, one pass, 1e-5 s | 250 | 1350 | -19 | 16-170 | not usable |
+| `eirene_mc_linearisation` 0 (+ rf0 0) | 106 | -1529 | 3393 | 3614 | not usable: also changes momentum and heat, coldest cells from 0.2 to 0.8-2 eV |
 
-**Correction, 16:25: a small `resco` is not yet a closed balance.** Averaged over 118 steps of run10 with 20 passes and source scaling (reference_checks/particle_budget.py, real fluxes at the edge of the grid): fed in 2863 A, gone through the pump 1660, unsolved 19,
-"stored" 1183 +- 86, while the content hardly changes. The loss has moved to the time-step term. Suspect: `b2mndt_var_style 4` takes the time step of a cell from the noisy source of the same step, so a rise and a fall of the density
-do not weigh the same and the mean of (n - n0)/dt is not zero. Being tested with one time step for all cells (`b2mndt_var_style 0`).
-
-The swings are the noise of EIRENE's sources from step to step (0.15-0.2 % of the recycling flux); only the mean is a loss. Kotov could not use 20 passes above 1e-6 s in the ITER case (unstable); here 1e-4 s has held for 83 steps so far.
-Source scaling: `doc/Source_Scaling_in_B2.pdf`, not together with `eirene_ionising_core` (0 in these runs).
+What is left with both off comes from the noise too: a sink is taken with the density at which EIRENE computed it, and that density fluctuates. It falls with the number of particles as it should; the running mean over 10 steps does the same for free.
+Standard from now on (`RESPOND` in coupling_test_inputs.py): 20 passes, `rf_neut(1)` 1e-6, `b2srst_rf0` 0, `eirene_underrelax` 10, `b2mndt_var_style` 0. About 7 s per step on 2 cores.
+Checked: small `resco` is not a closed balance; compare budget and content. `b2mndt_var_style` 4 is not the cause (same loss with 0), but with it the content has no single time step, so the check needs 0. `eirene_ank_mods 1` changes nothing here.
+Not looked at yet: `b2srst_rf1..3` and `rf_neut(2..4)` do the same to momentum and heat.
 
 ## 3. Setup
 `coupling_test_inputs.py` has `RESPOND="time step,passes"`. The coupled copies were frozen twice: by the time step of 1e-12 s and by `b2news_no_solve 1` from the shielded case. A responding run needs both removed.
 Inputs are then those of run10 but for these numerics, the straight slice, no plate 74 and D2-D2 collisions only.
 
-Running (no credits): `respond_R2` = this reference with EIRENE alone; `leak/run10_closed` = run10 exactly as it was, with the balance closed. Both 1500 steps of 1e-4 s from run10's plasma; wall fluxes every 2 minutes in `coupling_test/snaps/`.
+Running (no credits), 3500 steps of 1e-4 s: `respond_R3` = this reference with EIRENE alone; `leak/run10_bal` = run10 exactly as it was, with the balance closed. Wall fluxes every 2 minutes in `coupling_test/snaps/`. A file `.quit` in b2mn.exe.dir stops a run and saves its end state.
+`leak/dt5e4`: does a time step of 5e-4 s hold.
 
 Next: E (coupled, EIRENE's collisions, tests the coupling) and S (coupled, standard model) from the end state of the reference. The gas returned at the gates is set from the particle balance: returned = (1 - p)/p x pumped, p from the solver.
 With puff and core fixed, the pumped flux is fixed too; a pumping difference then shows as another neutral pressure and plasma density.
