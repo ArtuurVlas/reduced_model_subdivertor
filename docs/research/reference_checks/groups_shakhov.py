@@ -65,12 +65,17 @@ def sturdy(only=None):
                     print(json.dumps(dict(inflow=name, n=n, pump=pump, model=model, seconds=round(time.time() - t, 1), **out)), flush=True)
 
 
-def nearer(a, b, small=.1):
-    """Which of two differences is nearer to zero."""
+NAMES = {"allcold_10": "all cold, Kn 2.5, 10 mm", "allhot0_10": "all inflow hot, no drift, Kn 2.5, 10 mm", "allhot_10": "all inflow hot and drifting, Kn 2.5, 10 mm", "allhot_15": "the same, 15 mm", "k03_h12": "Kn 0.3, 12 % hot",
+         "k1_3000": "Kn 1, 30 % at 3000 K", "k1_cold": "Kn 1, cold", "k1_h12": "Kn 1, 12 % hot", "20000": "20000 K", "2900": "2900 K", "measured": "measured JT-60SA inflow"}
+NOT_RUN = ("shock wave, Mach 6.5", "shock wave, Mach 9", "square cylinder at Mach 5, Kn 0.13")          # hot gas, but not in the overview for the groups: neither variant finds a solution (groups_shakhov_runs.jsonl)
+
+
+def nearer(a, b, change=0, small=.1):
+    """Which of two differences is nearer to zero. change: of the last mesh step."""
     if a is None or b is None:
         return "-"
-    d = abs(a) - abs(b)
-    return "same" if abs(d) <= small else "Shakhov" if d > 0 else "ES-BGK"
+    d = round(abs(a) - abs(b), 6)
+    return "same" if abs(d) <= small else "not settled" if change > max(abs(a), abs(b)) else "Shakhov" if d > 0 else "ES-BGK"
 
 
 def main():
@@ -79,13 +84,13 @@ def main():
     count = {}
     print("| Case | quantity | groups, ES-BGK | groups, Shakhov | nearer |\n|---|---|---|---|---|")
     for case in dict.fromkeys(r["case"] for r in rows if r["cls"] == "C"):
-        hot = any(k[0] == case and k[1] in ("groups", "groups Shakhov") for k in run)
+        hot = case in NOT_RUN or any(k[0] == case and k[1] in ("groups", "groups Shakhov") for k in run)
         pair = ("groups", "groups Shakhov") if hot else ("ES-BGK", "Shakhov")
         q = dict.fromkeys(q for m in pair for i in (0, 1) for q in run.get((case, m, i), {}).get("values", {})) or {"-": None}
         for i, name in enumerate(q):
             v = [[run.get((case, m, l), {}).get("values", {}).get(name) for l in (0, 1)] for m in pair]
             text = lambda x: "no solution" if x[1] is None else (f"{x[1]:.2f}" if "rms" in name else f"{x[1]:+.2f}") + (f" ({abs(x[1] - x[0]):.2f})" if x[0] is not None else "")
-            w = nearer(v[0][1], v[1][1])
+            w = nearer(v[0][1], v[1][1], max((abs(x[1] - x[0]) for x in v if None not in x), default=0))
             count.setdefault(("hot gas" if hot else "one gas"), {}).setdefault(w, []).append(case)
             print(f"| {(case + ('' if hot else ' *')) if not i else ''} | {name} | {text(v[0])} | {text(v[1])} | {w} |")
     real = [json.loads(l) for l in FILE.read_text().splitlines()]
@@ -96,7 +101,7 @@ def main():
                 if k in a or k in b:
                     w = nearer(a.get(k), b.get(k))
                     count.setdefault("real D2, " + what, {}).setdefault(w, []).append(case)
-                    print(f"| {f'D2, {what}: {case}' if not i else ''} | {name} | {a.get(k, 'no solution')} | {b.get(k, 'no solution')} | {w} |")
+                    print(f"| {f'D2, {what}: ' + NAMES.get(case, case.replace('jt60sa_subdivertor ', '').replace(', 0 of the flux at 300 K', '')) if not i else ''} | {name} | {a.get(k, 'no solution')} | {b.get(k, 'no solution')} | {w} |")
     print()
     for k, v in count.items():
         print(k + ":", ", ".join(f"{w} {len(c)}" for w, c in sorted(v.items())))

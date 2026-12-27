@@ -8,7 +8,7 @@ Class A: exact. B: accurate solution of the same model equation, tests the solve
 "ref" is the accuracy of the published value itself in %, as stated or as the distance between two independent groups or methods (see references.toml, references2.toml, and the two reports).
 --against: a run saved earlier (default: published2/results/overview.jsonl): cells that moved by more than 0.1 are marked with the old value (the runs repeat exactly, so this can be sharper than the numerical error).
 Runs that worked before and now fail, or are missing although they were asked for, are listed and counted, and the exit code is then 1 (otherwise 0, also when cells moved). Nothing is tuned here: a case that gets worse counts as much as one that gets better.
-All cases together take about 45 minutes of one core (every run uses one thread; --jobs runs several at a time)."""
+All cases together take about 65 minutes of one core (every run uses one thread; --jobs runs several at a time)."""
 import argparse
 import json
 import os

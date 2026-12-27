@@ -1,284 +1,394 @@
 {"case": "channel l/h 1 without collisions", "cls": "A", "model": "BGK", "mesh": 4, "level": 0, "seconds": 1.9, "values": {"flow": 0.203}}
-{"case": "channel l/h 1 without collisions", "cls": "A", "model": "BGK", "mesh": 8, "level": 1, "seconds": 2.6, "values": {"flow": 0.0612}}
-{"case": "channel l/h 10 without collisions", "cls": "A", "model": "BGK", "mesh": 4, "level": 0, "seconds": 1.9, "values": {"flow": 0.7661}}
-{"case": "channel l/h 10 without collisions", "cls": "A", "model": "BGK", "mesh": 8, "level": 1, "seconds": 4.0, "values": {"flow": 0.1467}}
-{"case": "long channel, delta 1, BGK", "cls": "B", "model": "BGK", "mesh": 8, "level": 0, "seconds": 1.7, "values": {"flow": 0.2944}}
-{"case": "long channel, delta 1, BGK", "cls": "B", "model": "BGK", "mesh": 16, "level": 1, "seconds": 3.3, "values": {"flow": -0.0149}}
-{"case": "long channel, delta 10, BGK", "cls": "B", "model": "BGK", "mesh": 8, "level": 0, "seconds": 1.7, "values": {"flow": 0.2229}}
-{"case": "long channel, delta 10, BGK", "cls": "B", "model": "BGK", "mesh": 16, "level": 1, "seconds": 2.9, "values": {"flow": 0.1881}}
-{"case": "long channel, delta 1", "cls": "C", "model": "BGK", "mesh": 8, "level": 0, "seconds": 2.3, "values": {"flow": 2.4995}}
-{"case": "long channel, delta 1", "cls": "C", "model": "BGK", "mesh": 16, "level": 1, "seconds": 3.3, "values": {"flow": 2.1834}}
-{"case": "long channel, delta 1", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 0, "seconds": 1.7, "values": {"flow": 3.4936}}
-{"case": "long channel, delta 1", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 1, "seconds": 3.2, "values": {"flow": 3.1802}}
-{"case": "long channel, delta 1", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 0, "seconds": 1.9, "values": {"flow": 7.7817}}
-{"case": "long channel, delta 1", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 1, "seconds": 3.8, "values": {"flow": 7.4357}}
-{"case": "long channel, delta 1", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 0, "seconds": 1.6, "values": {"flow": 2.9975}}
-{"case": "long channel, delta 1", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 1, "seconds": 3.0, "values": {"flow": 2.7107}}
-{"case": "long channel, delta 10", "cls": "C", "model": "BGK", "mesh": 8, "level": 0, "seconds": 1.7, "values": {"flow": 1.4942}}
-{"case": "long channel, delta 10", "cls": "C", "model": "BGK", "mesh": 16, "level": 1, "seconds": 2.9, "values": {"flow": 1.459}}
-{"case": "long channel, delta 10", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 0, "seconds": 1.7, "values": {"flow": 1.9057}}
-{"case": "long channel, delta 10", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 1, "seconds": 3.0, "values": {"flow": 1.8712}}
-{"case": "long channel, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 0, "seconds": 2.0, "values": {"flow": 2.6103}}
-{"case": "long channel, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 1, "seconds": 4.4, "values": {"flow": 2.5689}}
-{"case": "long channel, delta 10", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 0, "seconds": 1.7, "values": {"flow": 23.2894}}
-{"case": "long channel, delta 10", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 1, "seconds": 2.9, "values": {"flow": 23.3308}}
-{"case": "slit into vacuum, delta 10", "cls": "C", "model": "BGK", "mesh": 2, "level": 0, "seconds": 9.5, "values": {"flow": -0.6056}}
-{"case": "slit into vacuum, delta 10", "cls": "C", "model": "BGK", "mesh": 4, "level": 1, "seconds": 17.4, "values": {"flow": 0.253}}
-{"case": "slit into vacuum, delta 10", "cls": "C", "model": "EIRENE", "mesh": 2, "level": 0, "seconds": 22.5, "failed": "Newton step fails at residual 4.5e-03; start from a solution at higher Kn"}
-{"case": "slit into vacuum, delta 10", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 1, "seconds": 30.7, "values": {"flow": 1.9171}}
-{"case": "channel l/h 1 into vacuum, delta 10", "cls": "C", "model": "BGK", "mesh": 2, "level": 0, "seconds": 10.9, "values": {"flow": 2.8465}}
-{"case": "channel l/h 1 into vacuum, delta 10", "cls": "C", "model": "BGK", "mesh": 4, "level": 1, "seconds": 19.8, "values": {"flow": 4.1262}}
-{"case": "channel l/h 1 into vacuum, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 2, "level": 0, "seconds": 11.8, "values": {"flow": 3.3742}}
-{"case": "channel l/h 1 into vacuum, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 1, "seconds": 28.2, "values": {"flow": 4.5698}}
-{"case": "channel l/h 1 into vacuum, delta 10", "cls": "C", "model": "EIRENE", "mesh": 2, "level": 0, "seconds": 10.9, "values": {"flow": 7.3195}}
-{"case": "channel l/h 1 into vacuum, delta 10", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 1, "seconds": 23.6, "values": {"flow": 9.2961}}
-{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "BGK", "mesh": 2, "level": 0, "seconds": 6.6, "values": {"flow": 8.0217}}
-{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "BGK", "mesh": 4, "level": 1, "seconds": 13.8, "values": {"flow": 8.1242}}
-{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "Shakhov", "mesh": 2, "level": 0, "seconds": 7.3, "values": {"flow": 8.3584}}
-{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 1, "seconds": 14.6, "values": {"flow": 8.4609}}
-{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 2, "level": 0, "seconds": 8.3, "values": {"flow": 9.6247}}
-{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 1, "seconds": 18.7, "values": {"flow": 9.6247}}
-{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "EIRENE", "mesh": 2, "level": 0, "seconds": 8.2, "values": {"flow": 20.0697}}
-{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 1, "seconds": 17.5, "values": {"flow": 21.5373}}
-{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 1.6, "values": {"flow": -2.4346}}
-{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 2.5, "values": {"flow": -2.08}}
-{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 1.7, "values": {"flow": -0.9038}}
-{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 2.6, "values": {"flow": -0.5476}}
-{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 1.7, "values": {"flow": -0.2667}}
-{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 2.6, "values": {"flow": 0.0884}}
-{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 0, "seconds": 1.9, "values": {"flow": -3.7427}}
-{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 2.4, "values": {"flow": -3.387}}
-{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 1.9, "values": {"flow": -38.4834}}
-{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 3.7, "values": {"flow": -37.6818}}
-{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 1.8, "values": {"flow": -9.0052}}
-{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 3.9, "values": {"flow": -8.1648}}
-{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 1.9, "values": {"flow": -16.8258}}
-{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 4.3, "values": {"flow": -16.0397}}
-{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 0, "seconds": 1.9, "values": {"flow": -49.2839}}
-{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 3.8, "values": {"flow": -48.4834}}
-{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 3.8, "values": {"flow": 14.9522}}
-{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 6.8, "values": {"flow": 15.1731}}
-{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 4.0, "values": {"flow": 5.2571}}
+{"case": "channel l/h 1 without collisions", "cls": "A", "model": "BGK", "mesh": 8, "level": 1, "seconds": 3.4, "values": {"flow": 0.0612}}
+{"case": "channel l/h 10 without collisions", "cls": "A", "model": "BGK", "mesh": 4, "level": 0, "seconds": 2.7, "values": {"flow": 0.7661}}
+{"case": "channel l/h 10 without collisions", "cls": "A", "model": "BGK", "mesh": 8, "level": 1, "seconds": 4.4, "values": {"flow": 0.1467}}
+{"case": "long channel, delta 1, BGK", "cls": "B", "model": "BGK", "mesh": 8, "level": 0, "seconds": 3.1, "values": {"flow": 0.2944}}
+{"case": "long channel, delta 1, BGK", "cls": "B", "model": "BGK", "mesh": 16, "level": 1, "seconds": 4.5, "values": {"flow": -0.0149}}
+{"case": "long channel, delta 10, BGK", "cls": "B", "model": "BGK", "mesh": 8, "level": 0, "seconds": 2.7, "values": {"flow": 0.2229}}
+{"case": "long channel, delta 10, BGK", "cls": "B", "model": "BGK", "mesh": 16, "level": 1, "seconds": 3.9, "values": {"flow": 0.1881}}
+{"case": "long channel, delta 1", "cls": "C", "model": "BGK", "mesh": 8, "level": 0, "seconds": 3.6, "values": {"flow": 2.4995}}
+{"case": "long channel, delta 1", "cls": "C", "model": "BGK", "mesh": 16, "level": 1, "seconds": 3.8, "values": {"flow": 2.1834}}
+{"case": "long channel, delta 1", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 0, "seconds": 2.2, "values": {"flow": 3.4936}}
+{"case": "long channel, delta 1", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 1, "seconds": 3.4, "values": {"flow": 3.1802}}
+{"case": "long channel, delta 1", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 0, "seconds": 3.4, "values": {"flow": 7.7817}}
+{"case": "long channel, delta 1", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 1, "seconds": 4.9, "values": {"flow": 7.4357}}
+{"case": "long channel, delta 1", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 0, "seconds": 2.7, "values": {"flow": 2.9975}}
+{"case": "long channel, delta 1", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 1, "seconds": 3.8, "values": {"flow": 2.7107}}
+{"case": "long channel, delta 10", "cls": "C", "model": "BGK", "mesh": 8, "level": 0, "seconds": 2.6, "values": {"flow": 1.4942}}
+{"case": "long channel, delta 10", "cls": "C", "model": "BGK", "mesh": 16, "level": 1, "seconds": 3.9, "values": {"flow": 1.459}}
+{"case": "long channel, delta 10", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 0, "seconds": 2.6, "values": {"flow": 1.9057}}
+{"case": "long channel, delta 10", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 1, "seconds": 3.9, "values": {"flow": 1.8712}}
+{"case": "long channel, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 0, "seconds": 3.0, "values": {"flow": 2.6103}}
+{"case": "long channel, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 1, "seconds": 7.0, "values": {"flow": 2.5689}}
+{"case": "long channel, delta 10", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 0, "seconds": 2.9, "values": {"flow": 23.2894}}
+{"case": "long channel, delta 10", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 1, "seconds": 3.4, "values": {"flow": 23.3308}}
+{"case": "slit into vacuum, delta 10", "cls": "C", "model": "BGK", "mesh": 2, "level": 0, "seconds": 16.5, "values": {"flow": -0.6056}}
+{"case": "slit into vacuum, delta 10", "cls": "C", "model": "BGK", "mesh": 4, "level": 1, "seconds": 22.3, "values": {"flow": 0.253}}
+{"case": "slit into vacuum, delta 10", "cls": "C", "model": "EIRENE", "mesh": 2, "level": 0, "seconds": 42.9, "failed": "Newton step fails at residual 4.5e-03; start from a solution at higher Kn"}
+{"case": "slit into vacuum, delta 10", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 1, "seconds": 60.2, "values": {"flow": 1.9171}}
+{"case": "channel l/h 1 into vacuum, delta 10", "cls": "C", "model": "BGK", "mesh": 2, "level": 0, "seconds": 20.2, "values": {"flow": 2.8465}}
+{"case": "channel l/h 1 into vacuum, delta 10", "cls": "C", "model": "BGK", "mesh": 4, "level": 1, "seconds": 19.0, "values": {"flow": 4.1262}}
+{"case": "channel l/h 1 into vacuum, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 2, "level": 0, "seconds": 22.5, "values": {"flow": 3.3742}}
+{"case": "channel l/h 1 into vacuum, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 1, "seconds": 29.4, "values": {"flow": 4.5698}}
+{"case": "channel l/h 1 into vacuum, delta 10", "cls": "C", "model": "EIRENE", "mesh": 2, "level": 0, "seconds": 20.7, "values": {"flow": 7.3195}}
+{"case": "channel l/h 1 into vacuum, delta 10", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 1, "seconds": 46.4, "values": {"flow": 9.2961}}
+{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "BGK", "mesh": 2, "level": 0, "seconds": 12.7, "values": {"flow": 8.0217}}
+{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "BGK", "mesh": 4, "level": 1, "seconds": 27.1, "values": {"flow": 8.1242}}
+{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "Shakhov", "mesh": 2, "level": 0, "seconds": 14.0, "values": {"flow": 8.3584}}
+{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 1, "seconds": 26.4, "values": {"flow": 8.4609}}
+{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 2, "level": 0, "seconds": 15.3, "values": {"flow": 9.6247}}
+{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 1, "seconds": 37.0, "values": {"flow": 9.6247}}
+{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "EIRENE", "mesh": 2, "level": 0, "seconds": 11.3, "values": {"flow": 20.0697}}
+{"case": "channel l/h 10 into vacuum, delta 10", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 1, "seconds": 26.8, "values": {"flow": 21.5373}}
+{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 2.8, "values": {"flow": -2.4346}}
+{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 4.7, "values": {"flow": -2.08}}
+{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 2.8, "values": {"flow": -0.9038}}
+{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 4.7, "values": {"flow": -0.5476}}
+{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 4.1, "values": {"flow": -0.2667}}
+{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 5.8, "values": {"flow": 0.0884}}
+{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 0, "seconds": 2.9, "values": {"flow": -3.7427}}
+{"case": "channel between reservoirs, T ratio 1.21, Kn 10", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 4.6, "values": {"flow": -3.387}}
+{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 3.5, "values": {"flow": -38.4834}}
+{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 7.2, "values": {"flow": -37.6818}}
+{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 3.2, "values": {"flow": -9.0052}}
+{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 7.5, "values": {"flow": -8.1648}}
+{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 3.2, "values": {"flow": -16.8258}}
+{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 8.1, "values": {"flow": -16.0397}}
+{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "groups", "mesh": 4, "level": 0, "seconds": 11.3, "values": {"flow": -30.1787}}
+{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "groups", "mesh": 8, "level": 1, "seconds": 27.1, "values": {"flow": -21.2479}}
+{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 0, "seconds": 3.4, "values": {"flow": -49.2839}}
+{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 7.1, "values": {"flow": -48.4834}}
+{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "groups Shakhov", "mesh": 4, "level": 0, "seconds": 10.1, "values": {"flow": -22.518}}
+{"case": "channel between reservoirs, T ratio 1.96, Kn 1", "cls": "C", "model": "groups Shakhov", "mesh": 8, "level": 1, "seconds": 17.2, "values": {"flow": -13.7726}}
+{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 4.7, "values": {"flow": 14.9522}}
+{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 6.6, "values": {"flow": 15.1731}}
+{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 3.8, "values": {"flow": 5.2571}}
 {"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 7.1, "values": {"flow": 5.4549}}
-{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 3.9, "values": {"flow": 12.7013}}
-{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 7.9, "values": {"flow": 12.9316}}
-{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 0, "seconds": 4.1, "values": {"flow": 40.7886}}
-{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 7.0, "values": {"flow": 41.162}}
-{"case": "the same, T ratio 0.16, Shakhov", "cls": "B", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 3.9, "values": {"flow": -0.8063}}
-{"case": "the same, T ratio 0.16, Shakhov", "cls": "B", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 7.1, "values": {"flow": -0.6199}}
-{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "BGK", "mesh": 10, "level": 0, "seconds": 4.7, "values": {"flow": 1.4093, "T rms": 43.081}}
-{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "BGK", "mesh": 20, "level": 1, "seconds": 19.0, "values": {"flow": 1.4318, "T rms": 42.989}}
-{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "Shakhov", "mesh": 10, "level": 0, "seconds": 4.8, "values": {"flow": 0.4287, "T rms": 5.675}}
-{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 1, "seconds": 19.1, "values": {"flow": 0.4497, "T rms": 4.694}}
-{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "ES-BGK", "mesh": 10, "level": 0, "seconds": 6.0, "values": {"flow": 0.5677, "T rms": 6.386}}
-{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 1, "seconds": 25.4, "values": {"flow": 0.5692, "T rms": 5.399}}
-{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "EIRENE", "mesh": 10, "level": 0, "seconds": 6.1, "values": {"flow": 18.9678, "T rms": 102.533}}
-{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 1, "seconds": 25.0, "values": {"flow": 18.2877, "T rms": 101.657}}
-{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 1.7, "values": {"speed rms": 17.744, "T rms": 0.16}}
-{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 3.0, "values": {"speed rms": 17.949, "T rms": 0.192}}
+{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 4.0, "values": {"flow": 12.7013}}
+{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 11.2, "values": {"flow": 12.9316}}
+{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "groups", "mesh": 4, "level": 0, "seconds": 17.7, "values": {"flow": 16.1556}}
+{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "groups", "mesh": 8, "level": 1, "seconds": 30.9, "values": {"flow": 15.354}}
+{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 0, "seconds": 7.6, "values": {"flow": 40.7886}}
+{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 14.0, "values": {"flow": 41.162}}
+{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "groups Shakhov", "mesh": 4, "level": 0, "seconds": 11.0, "values": {"flow": 8.6906}}
+{"case": "channel between reservoirs, T ratio 0.16, Kn 1", "cls": "C", "model": "groups Shakhov", "mesh": 8, "level": 1, "seconds": 28.3, "values": {"flow": 7.8836}}
+{"case": "the same, T ratio 0.16, Shakhov", "cls": "B", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 7.4, "values": {"flow": -0.8063}}
+{"case": "the same, T ratio 0.16, Shakhov", "cls": "B", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 8.4, "values": {"flow": -0.6199}}
+{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "BGK", "mesh": 10, "level": 0, "seconds": 9.0, "values": {"flow": 1.4093, "T rms": 43.081}}
+{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "BGK", "mesh": 20, "level": 1, "seconds": 26.2, "values": {"flow": 1.4318, "T rms": 42.989}}
+{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "Shakhov", "mesh": 10, "level": 0, "seconds": 9.4, "values": {"flow": 0.4287, "T rms": 5.675}}
+{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 1, "seconds": 25.4, "values": {"flow": 0.4497, "T rms": 4.694}}
+{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "ES-BGK", "mesh": 10, "level": 0, "seconds": 11.6, "values": {"flow": 0.5677, "T rms": 6.386}}
+{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 1, "seconds": 32.3, "values": {"flow": 0.5692, "T rms": 5.399}}
+{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "EIRENE", "mesh": 10, "level": 0, "seconds": 12.1, "values": {"flow": 18.9678, "T rms": 102.533}}
+{"case": "backward-facing step, Kn 0.01", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 1, "seconds": 27.5, "values": {"flow": 18.2877, "T rms": 101.657}}
+{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 3.0, "values": {"speed rms": 17.744, "T rms": 0.16}}
+{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 3.4, "values": {"speed rms": 17.949, "T rms": 0.192}}
 {"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 1.7, "values": {"speed rms": 2.004, "T rms": 0.156}}
-{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 2.9, "values": {"speed rms": 1.645, "T rms": 0.083}}
-{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 1.7, "values": {"speed rms": 6.825, "T rms": 0.17}}
-{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 3.2, "values": {"speed rms": 6.854, "T rms": 0.09}}
-{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "groups", "mesh": 4, "level": 0, "seconds": 6.0, "values": {"speed rms": 24.062, "T rms": 0.347}}
-{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "groups", "mesh": 8, "level": 1, "seconds": 19.5, "values": {"speed rms": 11.038, "T rms": 0.189}}
+{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 3.0, "values": {"speed rms": 1.645, "T rms": 0.083}}
+{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 1.9, "values": {"speed rms": 6.825, "T rms": 0.17}}
+{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 3.4, "values": {"speed rms": 6.854, "T rms": 0.09}}
+{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "groups", "mesh": 4, "level": 0, "seconds": 6.2, "values": {"speed rms": 21.576, "T rms": 0.374}}
+{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "groups", "mesh": 8, "level": 1, "seconds": 20.0, "values": {"speed rms": 10.106, "T rms": 0.2}}
 {"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 0, "seconds": 1.7, "values": {"speed rms": 23.698, "T rms": 0.277}}
-{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 3.0, "values": {"speed rms": 23.874, "T rms": 0.324}}
+{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 2.9, "values": {"speed rms": 23.874, "T rms": 0.324}}
+{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "groups Shakhov", "mesh": 4, "level": 0, "seconds": 5.8, "values": {"speed rms": 19.072, "T rms": 0.394}}
+{"case": "box-channel-box, 600/300 K, Kn 0.2", "cls": "C", "model": "groups Shakhov", "mesh": 8, "level": 1, "seconds": 17.4, "values": {"speed rms": 6.972, "T rms": 0.214}}
 {"case": "cavity, smooth lid, delta 0.1", "cls": "C", "model": "BGK", "mesh": 12, "level": 0, "seconds": 1.6, "values": {"vortex": -0.155, "T rms": 1.14}}
 {"case": "cavity, smooth lid, delta 0.1", "cls": "C", "model": "BGK", "mesh": 24, "level": 1, "seconds": 2.4, "values": {"vortex": 0.1384, "T rms": 0.543}}
-{"case": "cavity, smooth lid, delta 0.1", "cls": "C", "model": "Shakhov", "mesh": 12, "level": 0, "seconds": 1.6, "values": {"vortex": -0.1547, "T rms": 1.068}}
-{"case": "cavity, smooth lid, delta 0.1", "cls": "C", "model": "Shakhov", "mesh": 24, "level": 1, "seconds": 2.3, "values": {"vortex": 0.1377, "T rms": 0.359}}
-{"case": "cavity, smooth lid, delta 0.1", "cls": "C", "model": "ES-BGK", "mesh": 12, "level": 0, "seconds": 1.6, "values": {"vortex": -0.1086, "T rms": 1.05}}
+{"case": "cavity, smooth lid, delta 0.1", "cls": "C", "model": "Shakhov", "mesh": 12, "level": 0, "seconds": 1.7, "values": {"vortex": -0.1547, "T rms": 1.068}}
+{"case": "cavity, smooth lid, delta 0.1", "cls": "C", "model": "Shakhov", "mesh": 24, "level": 1, "seconds": 2.5, "values": {"vortex": 0.1377, "T rms": 0.359}}
+{"case": "cavity, smooth lid, delta 0.1", "cls": "C", "model": "ES-BGK", "mesh": 12, "level": 0, "seconds": 1.7, "values": {"vortex": -0.1086, "T rms": 1.05}}
 {"case": "cavity, smooth lid, delta 0.1", "cls": "C", "model": "ES-BGK", "mesh": 24, "level": 1, "seconds": 2.5, "values": {"vortex": 0.1878, "T rms": 0.287}}
 {"case": "cavity, smooth lid, delta 0.1", "cls": "C", "model": "EIRENE", "mesh": 12, "level": 0, "seconds": 1.6, "values": {"vortex": 0.1141, "T rms": 1.419}}
-{"case": "cavity, smooth lid, delta 0.1", "cls": "C", "model": "EIRENE", "mesh": 24, "level": 1, "seconds": 2.3, "values": {"vortex": 0.3919, "T rms": 1.01}}
-{"case": "cavity, smooth lid, delta 1", "cls": "C", "model": "BGK", "mesh": 12, "level": 0, "seconds": 1.7, "values": {"vortex": 1.24, "T rms": 2.693}}
+{"case": "cavity, smooth lid, delta 0.1", "cls": "C", "model": "EIRENE", "mesh": 24, "level": 1, "seconds": 2.4, "values": {"vortex": 0.3919, "T rms": 1.01}}
+{"case": "cavity, smooth lid, delta 1", "cls": "C", "model": "BGK", "mesh": 12, "level": 0, "seconds": 1.6, "values": {"vortex": 1.24, "T rms": 2.693}}
 {"case": "cavity, smooth lid, delta 1", "cls": "C", "model": "BGK", "mesh": 24, "level": 1, "seconds": 2.5, "values": {"vortex": 1.3163, "T rms": 2.486}}
 {"case": "cavity, smooth lid, delta 1", "cls": "C", "model": "Shakhov", "mesh": 12, "level": 0, "seconds": 1.6, "values": {"vortex": 1.2724, "T rms": 1.592}}
-{"case": "cavity, smooth lid, delta 1", "cls": "C", "model": "Shakhov", "mesh": 24, "level": 1, "seconds": 2.6, "values": {"vortex": 1.3458, "T rms": 1.207}}
+{"case": "cavity, smooth lid, delta 1", "cls": "C", "model": "Shakhov", "mesh": 24, "level": 1, "seconds": 2.5, "values": {"vortex": 1.3458, "T rms": 1.207}}
 {"case": "cavity, smooth lid, delta 1", "cls": "C", "model": "ES-BGK", "mesh": 12, "level": 0, "seconds": 1.7, "values": {"vortex": 1.6438, "T rms": 2.052}}
 {"case": "cavity, smooth lid, delta 1", "cls": "C", "model": "ES-BGK", "mesh": 24, "level": 1, "seconds": 2.7, "values": {"vortex": 1.7422, "T rms": 1.744}}
 {"case": "cavity, smooth lid, delta 1", "cls": "C", "model": "EIRENE", "mesh": 12, "level": 0, "seconds": 1.6, "values": {"vortex": 3.3625, "T rms": 4.475}}
 {"case": "cavity, smooth lid, delta 1", "cls": "C", "model": "EIRENE", "mesh": 24, "level": 1, "seconds": 2.5, "values": {"vortex": 3.3867, "T rms": 4.349}}
 {"case": "cavity, smooth lid, delta 10", "cls": "C", "model": "BGK", "mesh": 12, "level": 0, "seconds": 1.9, "values": {"vortex": 1.7958, "T rms": 1.613}}
-{"case": "cavity, smooth lid, delta 10", "cls": "C", "model": "BGK", "mesh": 24, "level": 1, "seconds": 4.5, "values": {"vortex": 1.5178, "T rms": 1.511}}
+{"case": "cavity, smooth lid, delta 10", "cls": "C", "model": "BGK", "mesh": 24, "level": 1, "seconds": 4.2, "values": {"vortex": 1.5178, "T rms": 1.511}}
 {"case": "cavity, smooth lid, delta 10", "cls": "C", "model": "Shakhov", "mesh": 12, "level": 0, "seconds": 2.1, "values": {"vortex": 1.9568, "T rms": 1.911}}
 {"case": "cavity, smooth lid, delta 10", "cls": "C", "model": "Shakhov", "mesh": 24, "level": 1, "seconds": 4.6, "values": {"vortex": 1.6785, "T rms": 1.787}}
-{"case": "cavity, smooth lid, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 12, "level": 0, "seconds": 2.2, "values": {"vortex": 2.6195, "T rms": 2.264}}
-{"case": "cavity, smooth lid, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 24, "level": 1, "seconds": 5.0, "values": {"vortex": 2.3629, "T rms": 2.042}}
+{"case": "cavity, smooth lid, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 12, "level": 0, "seconds": 2.3, "values": {"vortex": 2.6195, "T rms": 2.264}}
+{"case": "cavity, smooth lid, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 24, "level": 1, "seconds": 4.9, "values": {"vortex": 2.3629, "T rms": 2.042}}
 {"case": "cavity, smooth lid, delta 10", "cls": "C", "model": "EIRENE", "mesh": 12, "level": 0, "seconds": 2.0, "values": {"vortex": 7.5938, "T rms": 4.311}}
 {"case": "cavity, smooth lid, delta 10", "cls": "C", "model": "EIRENE", "mesh": 24, "level": 1, "seconds": 4.2, "values": {"vortex": 7.31, "T rms": 4.205}}
 {"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "BGK", "mesh": 12, "level": 0, "seconds": 1.8, "values": {"vortex": 1.9613, "T rms": 1.552}}
 {"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "BGK", "mesh": 24, "level": 1, "seconds": 3.1, "values": {"vortex": 1.6169, "T rms": 1.407}}
 {"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "Shakhov", "mesh": 12, "level": 0, "seconds": 1.8, "values": {"vortex": 2.0414, "T rms": 0.839}}
-{"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "Shakhov", "mesh": 24, "level": 1, "seconds": 3.2, "values": {"vortex": 1.691, "T rms": 0.609}}
-{"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "ES-BGK", "mesh": 12, "level": 0, "seconds": 1.9, "values": {"vortex": 2.6883, "T rms": 1.02}}
+{"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "Shakhov", "mesh": 24, "level": 1, "seconds": 3.3, "values": {"vortex": 1.691, "T rms": 0.609}}
+{"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "ES-BGK", "mesh": 12, "level": 0, "seconds": 1.8, "values": {"vortex": 2.6883, "T rms": 1.02}}
 {"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "ES-BGK", "mesh": 24, "level": 1, "seconds": 3.5, "values": {"vortex": 2.3546, "T rms": 0.88}}
-{"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "EIRENE", "mesh": 12, "level": 0, "seconds": 1.8, "values": {"vortex": 4.2851, "T rms": 2.14}}
-{"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "EIRENE", "mesh": 24, "level": 1, "seconds": 3.4, "values": {"vortex": 3.9074, "T rms": 2.013}}
+{"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "groups", "mesh": 12, "level": 0, "seconds": 4.8, "values": {"vortex": 1.8842, "T rms": 0.976}}
+{"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "groups", "mesh": 24, "level": 1, "seconds": 9.3, "values": {"vortex": 1.6866, "T rms": 0.74}}
+{"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "EIRENE", "mesh": 12, "level": 0, "seconds": 1.9, "values": {"vortex": 4.2851, "T rms": 2.14}}
+{"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "EIRENE", "mesh": 24, "level": 1, "seconds": 3.5, "values": {"vortex": 3.9074, "T rms": 2.013}}
+{"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "groups Shakhov", "mesh": 12, "level": 0, "seconds": 4.8, "values": {"vortex": 1.5729, "T rms": 0.923}}
+{"case": "cavity, smooth lid, delta 1, Mach 1.1", "cls": "C", "model": "groups Shakhov", "mesh": 24, "level": 1, "seconds": 8.8, "values": {"vortex": 1.3458, "T rms": 0.558}}
 {"case": "cavity, uniform lid, delta 10", "cls": "C", "model": "BGK", "mesh": 16, "level": 0, "seconds": 2.3, "values": {"vortex": 1.23}}
-{"case": "cavity, uniform lid, delta 10", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 7.3, "values": {"vortex": 1.05}}
+{"case": "cavity, uniform lid, delta 10", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 7.4, "values": {"vortex": 1.05}}
 {"case": "cavity, uniform lid, delta 10", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 0, "seconds": 2.5, "values": {"vortex": 1.39}}
-{"case": "cavity, uniform lid, delta 10", "cls": "C", "model": "Shakhov", "mesh": 32, "level": 1, "seconds": 7.5, "values": {"vortex": 1.21}}
+{"case": "cavity, uniform lid, delta 10", "cls": "C", "model": "Shakhov", "mesh": 32, "level": 1, "seconds": 7.7, "values": {"vortex": 1.21}}
 {"case": "cavity, uniform lid, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 0, "seconds": 2.7, "values": {"vortex": 1.45}}
-{"case": "cavity, uniform lid, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 32, "level": 1, "seconds": 8.6, "values": {"vortex": 1.27}}
-{"case": "cavity, uniform lid, delta 10", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 2.3, "values": {"vortex": 7.14}}
-{"case": "cavity, uniform lid, delta 10", "cls": "C", "model": "EIRENE", "mesh": 32, "level": 1, "seconds": 6.7, "values": {"vortex": 6.95}}
-{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "BGK", "mesh": 16, "level": 0, "seconds": 2.3, "values": {"vortex": 0.54}}
-{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 6.5, "values": {"vortex": 0.48}}
-{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 0, "seconds": 2.6, "values": {"vortex": 0.54}}
-{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "Shakhov", "mesh": 32, "level": 1, "seconds": 7.1, "values": {"vortex": 0.48}}
+{"case": "cavity, uniform lid, delta 10", "cls": "C", "model": "ES-BGK", "mesh": 32, "level": 1, "seconds": 8.9, "values": {"vortex": 1.27}}
+{"case": "cavity, uniform lid, delta 10", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 2.4, "values": {"vortex": 7.14}}
+{"case": "cavity, uniform lid, delta 10", "cls": "C", "model": "EIRENE", "mesh": 32, "level": 1, "seconds": 6.9, "values": {"vortex": 6.95}}
+{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "BGK", "mesh": 16, "level": 0, "seconds": 2.4, "values": {"vortex": 0.54}}
+{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 6.6, "values": {"vortex": 0.48}}
+{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 0, "seconds": 2.5, "values": {"vortex": 0.54}}
+{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "Shakhov", "mesh": 32, "level": 1, "seconds": 7.0, "values": {"vortex": 0.48}}
 {"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 0, "seconds": 2.9, "values": {"vortex": 0.58}}
-{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "ES-BGK", "mesh": 32, "level": 1, "seconds": 8.4, "values": {"vortex": 0.52}}
-{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 2.4, "values": {"vortex": 2.9}}
-{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "EIRENE", "mesh": 32, "level": 1, "seconds": 6.7, "values": {"vortex": 2.9}}
-{"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 2.0, "values": {"T rms": 0.89, "q rms": 1.87, "u rms": 9.04}}
-{"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 3.1, "values": {"T rms": 0.87, "q rms": 1.68, "u rms": 9.26}}
-{"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 1.7, "values": {"T rms": 0.41, "q rms": 0.52, "u rms": 2.34}}
-{"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 3.0, "values": {"T rms": 0.22, "q rms": 0.25, "u rms": 2.45}}
-{"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 1.8, "values": {"T rms": 0.44, "q rms": 0.75, "u rms": 3.1}}
+{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "ES-BGK", "mesh": 32, "level": 1, "seconds": 8.5, "values": {"vortex": 0.52}}
+{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 2.5, "values": {"vortex": 2.9}}
+{"case": "cavity, uniform lid, delta 50", "cls": "C", "model": "EIRENE", "mesh": 32, "level": 1, "seconds": 6.8, "values": {"vortex": 2.9}}
+{"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 1.9, "values": {"T rms": 0.89, "q rms": 1.87, "u rms": 9.04}}
+{"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 3.2, "values": {"T rms": 0.87, "q rms": 1.68, "u rms": 9.26}}
+{"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 1.9, "values": {"T rms": 0.41, "q rms": 0.52, "u rms": 2.34}}
+{"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 3.2, "values": {"T rms": 0.22, "q rms": 0.25, "u rms": 2.45}}
+{"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 1.9, "values": {"T rms": 0.44, "q rms": 0.75, "u rms": 3.1}}
 {"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 3.7, "values": {"T rms": 0.29, "q rms": 0.54, "u rms": 3.2}}
-{"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 0, "seconds": 1.7, "values": {"T rms": 1.74, "q rms": 2.98, "u rms": 17.46}}
+{"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 0, "seconds": 1.9, "values": {"T rms": 1.74, "q rms": 2.98, "u rms": 17.46}}
 {"case": "cavity, walls 263-283 K, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 1, "seconds": 3.2, "values": {"T rms": 1.76, "q rms": 2.81, "u rms": 17.73}}
 {"case": "cavity, walls 263-283 K, Kn 0.5", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 1.8, "values": {"T rms": 1.43, "q rms": 3.14, "u rms": 10.8}}
 {"case": "cavity, walls 263-283 K, Kn 0.5", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 3.3, "values": {"T rms": 1.45, "q rms": 2.99, "u rms": 11.01}}
 {"case": "cavity, walls 263-283 K, Kn 0.5", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 1.8, "values": {"T rms": 0.4, "q rms": 0.66, "u rms": 3.45}}
 {"case": "cavity, walls 263-283 K, Kn 0.5", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 3.4, "values": {"T rms": 0.28, "q rms": 0.42, "u rms": 3.6}}
 {"case": "cavity, walls 263-283 K, Kn 0.5", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 1.9, "values": {"T rms": 0.4, "q rms": 0.96, "u rms": 5.52}}
-{"case": "cavity, walls 263-283 K, Kn 0.5", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 3.5, "values": {"T rms": 0.32, "q rms": 0.77, "u rms": 5.66}}
-{"case": "cavity, walls 263-283 K, Kn 0.5", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 0, "seconds": 1.7, "values": {"T rms": 2.66, "q rms": 5.17, "u rms": 18.61}}
+{"case": "cavity, walls 263-283 K, Kn 0.5", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 3.6, "values": {"T rms": 0.32, "q rms": 0.77, "u rms": 5.66}}
+{"case": "cavity, walls 263-283 K, Kn 0.5", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 0, "seconds": 1.8, "values": {"T rms": 2.66, "q rms": 5.17, "u rms": 18.61}}
 {"case": "cavity, walls 263-283 K, Kn 0.5", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 1, "seconds": 3.4, "values": {"T rms": 2.7, "q rms": 5.05, "u rms": 18.89}}
-{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 2.8, "values": {"T rms": 2.4, "q rms": 7.74, "u rms": 4.14}}
-{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 8.8, "values": {"T rms": 2.45, "q rms": 7.69, "u rms": 3.53}}
-{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 2.2, "values": {"T rms": 0.37, "q rms": 1.14, "u rms": 1.8}}
-{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 6.1, "values": {"T rms": 0.31, "q rms": 1.02, "u rms": 1.13}}
-{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 5.0, "values": {"T rms": 0.58, "q rms": 1.54, "u rms": 4.08}}
-{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 13.9, "values": {"T rms": 0.59, "q rms": 1.42, "u rms": 3.48}}
-{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 0, "seconds": 4.0, "values": {"T rms": 3.91, "q rms": 12.41, "u rms": 4.6}}
-{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 1, "seconds": 11.2, "values": {"T rms": 3.97, "q rms": 12.39, "u rms": 4.03}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 5.0, "values": {"heat": -7.76, "q rms": 9.34}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 12.2, "values": {"heat": -8.03, "q rms": 9.25}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 5.6, "values": {"heat": 1.38, "q rms": 0.25}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 11.8, "values": {"heat": 1.11, "q rms": 0.13}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 5.6, "values": {"heat": -0.22, "q rms": 1.69}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 9.5, "values": {"heat": -0.49, "q rms": 1.58}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 0, "seconds": 2.9, "values": {"heat": -14.56, "q rms": 16.09}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 1, "seconds": 7.8, "values": {"heat": -14.84, "q rms": 16.01}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 2.9, "values": {"heat": -10.85, "q rms": 11.68}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 9.2, "values": {"heat": -11.07, "q rms": 11.63}}
+{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 2.2, "values": {"T rms": 2.4, "q rms": 7.74, "u rms": 4.14}}
+{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 6.3, "values": {"T rms": 2.45, "q rms": 7.69, "u rms": 3.53}}
+{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 2.3, "values": {"T rms": 0.37, "q rms": 1.14, "u rms": 1.8}}
+{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 6.3, "values": {"T rms": 0.31, "q rms": 1.02, "u rms": 1.13}}
+{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 2.8, "values": {"T rms": 0.58, "q rms": 1.54, "u rms": 4.08}}
+{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 14.2, "values": {"T rms": 0.59, "q rms": 1.42, "u rms": 3.48}}
+{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 0, "seconds": 2.1, "values": {"T rms": 3.91, "q rms": 12.41, "u rms": 4.6}}
+{"case": "cavity, walls 263-283 K, Kn 0.1", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 1, "seconds": 5.8, "values": {"T rms": 3.97, "q rms": 12.39, "u rms": 4.03}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 2.6, "values": {"heat": -7.76, "q rms": 9.34}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 8.0, "values": {"heat": -8.03, "q rms": 9.25}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 3.1, "values": {"heat": 1.38, "q rms": 0.25}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 8.9, "values": {"heat": 1.11, "q rms": 0.13}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 3.1, "values": {"heat": -0.22, "q rms": 1.69}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 9.8, "values": {"heat": -0.49, "q rms": 1.58}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "groups", "mesh": 20, "level": 0, "seconds": 18.2, "values": {"heat": 0.04, "q rms": 1.14}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "groups", "mesh": 40, "level": 1, "seconds": 109.2, "values": {"heat": -0.0, "q rms": 0.97}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 0, "seconds": 2.9, "values": {"heat": -12.46, "q rms": 14.2}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 1, "seconds": 7.9, "values": {"heat": -12.73, "q rms": 14.11}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "groups Shakhov", "mesh": 20, "level": 0, "seconds": 16.7, "values": {"heat": 0.99, "q rms": 0.38}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.3", "cls": "C", "model": "groups Shakhov", "mesh": 40, "level": 1, "seconds": 94.8, "values": {"heat": 0.95, "q rms": 0.21}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 3.0, "values": {"heat": -10.85, "q rms": 11.68}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 9.1, "values": {"heat": -11.07, "q rms": 11.63}}
 {"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 3.3, "values": {"heat": 2.5, "q rms": 0.68}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 11.0, "values": {"heat": 2.31, "q rms": 0.75}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 6.7, "values": {"heat": 0.95, "q rms": 0.7}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 18.3, "values": {"heat": 0.75, "q rms": 0.61}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 0, "seconds": 3.3, "values": {"heat": -20.41, "q rms": 20.1}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 1, "seconds": 16.4, "values": {"heat": -20.63, "q rms": 20.06}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 5.0, "values": {"heat": -15.44, "q rms": 14.0}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 15.7, "values": {"heat": -15.75, "q rms": 13.99}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 4.4, "values": {"heat": 2.69, "q rms": 0.46}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 20.1, "values": {"heat": 2.39, "q rms": 0.43}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 6.1, "values": {"heat": 1.75, "q rms": 0.25}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 28.5, "values": {"heat": 1.44, "q rms": 0.18}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 0, "seconds": 8.2, "values": {"heat": -27.97, "q rms": 23.2}}
-{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 1, "seconds": 30.0, "values": {"heat": -28.27, "q rms": 23.2}}
-{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "BGK", "mesh": 16, "level": 0, "seconds": 8.2, "values": {"heat": -2.74, "T rms": 4.11}}
-{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 10.5, "values": {"heat": -2.74, "T rms": 4.1}}
-{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 0, "seconds": 6.4, "values": {"heat": 0.96, "T rms": 2.68}}
-{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "Shakhov", "mesh": 32, "level": 1, "seconds": 6.2, "values": {"heat": 0.96, "T rms": 2.69}}
-{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 0, "seconds": 4.8, "values": {"heat": 1.2, "T rms": 2.96}}
-{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "ES-BGK", "mesh": 32, "level": 1, "seconds": 6.5, "values": {"heat": 1.2, "T rms": 2.97}}
-{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "groups", "mesh": 16, "level": 0, "seconds": 6.8, "values": {"heat": 1.79, "T rms": 1.83}}
-{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "groups", "mesh": 32, "level": 1, "seconds": 10.9, "values": {"heat": 1.79, "T rms": 1.84}}
-{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 4.5, "values": {"heat": -3.83, "T rms": 6.76}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 10.4, "values": {"heat": 2.31, "q rms": 0.75}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 3.6, "values": {"heat": 0.95, "q rms": 0.7}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 12.0, "values": {"heat": 0.75, "q rms": 0.61}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "groups", "mesh": 20, "level": 0, "seconds": 19.7, "values": {"heat": 0.79, "q rms": 0.79}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "groups", "mesh": 40, "level": 1, "seconds": 100.8, "values": {"heat": 0.7, "q rms": 0.63}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 0, "seconds": 2.9, "values": {"heat": -17.21, "q rms": 17.53}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 1, "seconds": 12.5, "values": {"heat": -17.42, "q rms": 17.48}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "groups Shakhov", "mesh": 20, "level": 0, "seconds": 17.3, "values": {"heat": 1.99, "q rms": 0.33}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.13", "cls": "C", "model": "groups Shakhov", "mesh": 40, "level": 1, "seconds": 88.3, "values": {"heat": 1.91, "q rms": 0.48}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 4.4, "values": {"heat": -15.44, "q rms": 14.0}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 16.7, "values": {"heat": -15.75, "q rms": 13.99}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 4.3, "values": {"heat": 2.69, "q rms": 0.46}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 16.1, "values": {"heat": 2.39, "q rms": 0.43}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 4.8, "values": {"heat": 1.75, "q rms": 0.25}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 17.9, "values": {"heat": 1.44, "q rms": 0.18}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "groups", "mesh": 20, "level": 0, "seconds": 24.7, "values": {"heat": 1.35, "q rms": 0.7}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "groups", "mesh": 40, "level": 1, "seconds": 120.9, "values": {"heat": 1.2, "q rms": 0.3}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "EIRENE", "mesh": 20, "level": 0, "seconds": 4.5, "values": {"heat": -23.41, "q rms": 20.06}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 1, "seconds": 22.9, "values": {"heat": -23.71, "q rms": 20.05}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "groups Shakhov", "mesh": 20, "level": 0, "seconds": 21.3, "values": {"heat": 2.15, "q rms": 0.51}}
+{"case": "cavity, bottom 600 K, rest 300 K, Kn 0.05", "cls": "C", "model": "groups Shakhov", "mesh": 40, "level": 1, "seconds": 99.8, "values": {"heat": 2.02, "q rms": 0.33}}
+{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "BGK", "mesh": 16, "level": 0, "seconds": 4.2, "values": {"heat": -2.74, "T rms": 4.11}}
+{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 5.5, "values": {"heat": -2.74, "T rms": 4.1}}
+{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 0, "seconds": 4.3, "values": {"heat": 0.96, "T rms": 2.68}}
+{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "Shakhov", "mesh": 32, "level": 1, "seconds": 5.5, "values": {"heat": 0.96, "T rms": 2.69}}
+{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 0, "seconds": 5.0, "values": {"heat": 1.2, "T rms": 2.96}}
+{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "ES-BGK", "mesh": 32, "level": 1, "seconds": 6.4, "values": {"heat": 1.2, "T rms": 2.97}}
+{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "groups", "mesh": 16, "level": 0, "seconds": 6.9, "values": {"heat": 1.6, "T rms": 1.98}}
+{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "groups", "mesh": 32, "level": 1, "seconds": 10.9, "values": {"heat": 1.6, "T rms": 1.98}}
+{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 4.3, "values": {"heat": -3.83, "T rms": 6.76}}
 {"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "EIRENE", "mesh": 32, "level": 1, "seconds": 5.6, "values": {"heat": -3.83, "T rms": 6.76}}
-{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "BGK", "mesh": 16, "level": 0, "seconds": 5.0, "values": {"heat": -10.34, "T rms": 5.9}}
-{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 7.0, "values": {"heat": -10.33, "T rms": 5.9}}
+{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "groups Shakhov", "mesh": 16, "level": 0, "seconds": 6.8, "values": {"heat": 1.56, "T rms": 2.11}}
+{"case": "plates, T ratio 4, Kn 2.5", "cls": "C", "model": "groups Shakhov", "mesh": 32, "level": 1, "seconds": 10.5, "values": {"heat": 1.56, "T rms": 2.11}}
+{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "BGK", "mesh": 16, "level": 0, "seconds": 5.1, "values": {"heat": -10.34, "T rms": 5.9}}
+{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 6.9, "values": {"heat": -10.33, "T rms": 5.9}}
 {"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 0, "seconds": 5.1, "values": {"heat": 1.22, "T rms": 2.52}}
-{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "Shakhov", "mesh": 32, "level": 1, "seconds": 7.2, "values": {"heat": 1.23, "T rms": 2.55}}
-{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 0, "seconds": 5.7, "values": {"heat": 1.0, "T rms": 0.55}}
-{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "ES-BGK", "mesh": 32, "level": 1, "seconds": 8.4, "values": {"heat": 1.01, "T rms": 0.54}}
-{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "groups", "mesh": 16, "level": 0, "seconds": 15.7, "values": {"heat": 2.31, "T rms": 2.14}}
-{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "groups", "mesh": 32, "level": 1, "seconds": 29.5, "values": {"heat": 2.3, "T rms": 2.16}}
-{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 6.0, "values": {"heat": -12.6, "T rms": 8.75}}
+{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "Shakhov", "mesh": 32, "level": 1, "seconds": 7.0, "values": {"heat": 1.23, "T rms": 2.55}}
+{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 0, "seconds": 5.6, "values": {"heat": 1.0, "T rms": 0.55}}
+{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "ES-BGK", "mesh": 32, "level": 1, "seconds": 7.9, "values": {"heat": 1.01, "T rms": 0.54}}
+{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "groups", "mesh": 16, "level": 0, "seconds": 16.5, "values": {"heat": 1.83, "T rms": 2.26}}
+{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "groups", "mesh": 32, "level": 1, "seconds": 29.4, "values": {"heat": 1.87, "T rms": 2.28}}
+{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 5.8, "values": {"heat": -12.6, "T rms": 8.75}}
 {"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "EIRENE", "mesh": 32, "level": 1, "seconds": 8.2, "values": {"heat": -12.59, "T rms": 8.77}}
-{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "BGK", "mesh": 16, "level": 0, "seconds": 7.5, "values": {"heat": -22.67, "T rms": 4.12}}
-{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 11.8, "values": {"heat": -22.63, "T rms": 4.15}}
-{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 0, "seconds": 7.6, "values": {"heat": 0.34, "T rms": 0.48}}
-{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "Shakhov", "mesh": 32, "level": 1, "seconds": 12.2, "values": {"heat": 0.38, "T rms": 0.54}}
-{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 0, "seconds": 7.9, "values": {"heat": -0.54, "T rms": 0.59}}
-{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "ES-BGK", "mesh": 32, "level": 1, "seconds": 12.6, "values": {"heat": -0.5, "T rms": 0.51}}
-{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "groups", "mesh": 16, "level": 0, "seconds": 39.4, "values": {"heat": -0.76, "T rms": 0.54}}
-{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "groups", "mesh": 32, "level": 1, "seconds": 64.7, "values": {"heat": -0.23, "T rms": 0.45}}
-{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 10.2, "values": {"heat": -25.67, "T rms": 6.76}}
-{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "EIRENE", "mesh": 32, "level": 1, "seconds": 16.4, "values": {"heat": -25.61, "T rms": 6.82}}
-{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "BGK", "mesh": 16, "level": 0, "seconds": 7.5, "values": {"heat": -1.96, "T rms": 6.47}}
-{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 9.3, "values": {"heat": -1.96, "T rms": 6.47}}
+{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "groups Shakhov", "mesh": 16, "level": 0, "seconds": 16.0, "values": {"heat": 1.94, "T rms": 2.55}}
+{"case": "plates, T ratio 4, Kn 0.5", "cls": "C", "model": "groups Shakhov", "mesh": 32, "level": 1, "seconds": 28.7, "values": {"heat": 1.98, "T rms": 2.57}}
+{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "BGK", "mesh": 16, "level": 0, "seconds": 7.4, "values": {"heat": -22.67, "T rms": 4.12}}
+{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 11.7, "values": {"heat": -22.63, "T rms": 4.15}}
+{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 0, "seconds": 7.5, "values": {"heat": 0.34, "T rms": 0.48}}
+{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "Shakhov", "mesh": 32, "level": 1, "seconds": 12.0, "values": {"heat": 0.38, "T rms": 0.54}}
+{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 0, "seconds": 7.8, "values": {"heat": -0.54, "T rms": 0.59}}
+{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "ES-BGK", "mesh": 32, "level": 1, "seconds": 12.5, "values": {"heat": -0.5, "T rms": 0.51}}
+{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "groups", "mesh": 16, "level": 0, "seconds": 36.5, "values": {"heat": -0.64, "T rms": 0.56}}
+{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "groups", "mesh": 32, "level": 1, "seconds": 67.6, "values": {"heat": -0.35, "T rms": 0.46}}
+{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 10.0, "values": {"heat": -25.67, "T rms": 6.76}}
+{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "EIRENE", "mesh": 32, "level": 1, "seconds": 15.9, "values": {"heat": -25.61, "T rms": 6.82}}
+{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "groups Shakhov", "mesh": 16, "level": 0, "seconds": 33.1, "values": {"heat": 0.02, "T rms": 0.24}}
+{"case": "plates, T ratio 4, Kn 0.1", "cls": "C", "model": "groups Shakhov", "mesh": 32, "level": 1, "seconds": 63.9, "values": {"heat": 0.32, "T rms": 0.34}}
+{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "BGK", "mesh": 16, "level": 0, "seconds": 7.3, "values": {"heat": -1.96, "T rms": 6.47}}
+{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 9.1, "values": {"heat": -1.96, "T rms": 6.47}}
 {"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 0, "seconds": 7.6, "values": {"heat": 2.19, "T rms": 5.97}}
 {"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "Shakhov", "mesh": 32, "level": 1, "seconds": 9.7, "values": {"heat": 2.19, "T rms": 5.99}}
-{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 0, "seconds": 7.8, "values": {"heat": 0.89, "T rms": 2.26}}
+{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 0, "seconds": 7.6, "values": {"heat": 0.89, "T rms": 2.26}}
 {"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "ES-BGK", "mesh": 32, "level": 1, "seconds": 10.1, "values": {"heat": 0.89, "T rms": 2.27}}
-{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "groups", "mesh": 16, "level": 0, "seconds": 8.2, "values": {"heat": 1.94, "T rms": 1.03}}
-{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "groups", "mesh": 32, "level": 1, "seconds": 13.5, "values": {"heat": 1.94, "T rms": 1.04}}
-{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 7.5, "values": {"heat": -1.28, "T rms": 6.8}}
-{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "EIRENE", "mesh": 32, "level": 1, "seconds": 9.5, "values": {"heat": -1.27, "T rms": 6.81}}
-{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "BGK", "mesh": 16, "level": 0, "seconds": 9.5, "values": {"heat": -6.74, "T rms": 8.41}}
-{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 13.5, "values": {"heat": -6.71, "T rms": 8.44}}
-{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 0, "seconds": 9.1, "values": {"heat": 4.88, "T rms": 5.15}}
-{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "Shakhov", "mesh": 32, "level": 1, "seconds": 12.3, "values": {"heat": 4.91, "T rms": 5.21}}
-{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 0, "seconds": 9.5, "values": {"heat": 1.86, "T rms": 0.68}}
-{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "ES-BGK", "mesh": 32, "level": 1, "seconds": 13.5, "values": {"heat": 1.88, "T rms": 0.69}}
-{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "groups", "mesh": 16, "level": 0, "seconds": 19.8, "values": {"heat": 3.7, "T rms": 1.79}}
-{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "groups", "mesh": 32, "level": 1, "seconds": 36.6, "values": {"heat": 3.69, "T rms": 1.83}}
-{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 10.5, "values": {"heat": -3.56, "T rms": 9.5}}
-{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "EIRENE", "mesh": 32, "level": 1, "seconds": 15.3, "values": {"heat": -3.52, "T rms": 9.55}}
-{"case": "hot beam in a cold box, Kn 0.2", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 2.4, "values": {"heat": -25.59, "force": -32.8}}
-{"case": "hot beam in a cold box, Kn 0.2", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 6.4, "values": {"heat": -24.89, "force": -31.55}}
-{"case": "hot beam in a cold box, Kn 0.2", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 2.6, "values": {"heat": -4.19, "force": -12.17}}
-{"case": "hot beam in a cold box, Kn 0.2", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 6.8, "values": {"heat": -3.4, "force": -10.74}}
-{"case": "hot beam in a cold box, Kn 0.2", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 3.0, "values": {"heat": -4.54, "force": -24.82}}
-{"case": "hot beam in a cold box, Kn 0.2", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 10.5, "values": {"heat": -3.78, "force": -23.21}}
-{"case": "hot beam in a cold box, Kn 0.2", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 0, "seconds": 2.4, "values": {"heat": -40.13, "force": -52.23}}
-{"case": "hot beam in a cold box, Kn 0.2", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 6.4, "values": {"heat": -39.5, "force": -51.12}}
-{"case": "hot beam in a cold box, Kn 1", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 2.7, "values": {"heat": -14.18, "force": -13.81}}
-{"case": "hot beam in a cold box, Kn 1", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 9.4, "values": {"heat": -13.77, "force": -13.27}}
-{"case": "hot beam in a cold box, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 2.8, "values": {"heat": -2.66, "force": -17.82}}
-{"case": "hot beam in a cold box, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 9.9, "values": {"heat": -2.23, "force": -17.34}}
-{"case": "hot beam in a cold box, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 3.7, "values": {"heat": -3.4, "force": -40.78}}
-{"case": "hot beam in a cold box, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 18.6, "values": {"heat": -3.01, "force": -40.23}}
-{"case": "hot beam in a cold box, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 0, "seconds": 2.5, "values": {"heat": -23.61, "force": -25.66}}
-{"case": "hot beam in a cold box, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 8.1, "values": {"heat": -23.18, "force": -25.12}}
-{"case": "hot beam in a cold box, Kn 5", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 2.3, "values": {"heat": -5.26, "force": 25.66}}
-{"case": "hot beam in a cold box, Kn 5", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 5.3, "values": {"heat": -5.0, "force": 26.21}}
-{"case": "hot beam in a cold box, Kn 5", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 2.2, "values": {"heat": -1.03, "force": -7.81}}
-{"case": "hot beam in a cold box, Kn 5", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 5.2, "values": {"heat": -0.77, "force": -7.5}}
-{"case": "hot beam in a cold box, Kn 5", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 2.4, "values": {"heat": -1.78, "force": -33.2}}
-{"case": "hot beam in a cold box, Kn 5", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 6.6, "values": {"heat": -1.53, "force": -32.71}}
-{"case": "hot beam in a cold box, Kn 5", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 0, "seconds": 2.3, "values": {"heat": -9.12, "force": 45.97}}
-{"case": "hot beam in a cold box, Kn 5", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 11.2, "values": {"heat": -8.85, "force": 46.65}}
-{"case": "shock wave, Mach 2.05", "cls": "C", "model": "BGK", "mesh": 40, "level": 0, "seconds": 15.9, "values": {"T rms": 3.9, "n rms": 1.56}}
-{"case": "shock wave, Mach 2.05", "cls": "C", "model": "BGK", "mesh": 60, "level": 1, "seconds": 26.5, "values": {"T rms": 4.02, "n rms": 1.65}}
-{"case": "shock wave, Mach 2.05", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 0, "seconds": 17.6, "values": {"T rms": 0.49, "n rms": 0.22}}
-{"case": "shock wave, Mach 2.05", "cls": "C", "model": "Shakhov", "mesh": 60, "level": 1, "seconds": 12.8, "values": {"T rms": 0.46, "n rms": 0.25}}
-{"case": "shock wave, Mach 2.05", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 0, "seconds": 11.6, "values": {"T rms": 1.61, "n rms": 0.73}}
-{"case": "shock wave, Mach 2.05", "cls": "C", "model": "ES-BGK", "mesh": 60, "level": 1, "seconds": 13.0, "values": {"T rms": 1.64, "n rms": 0.8}}
-{"case": "shock wave, Mach 2.05", "cls": "C", "model": "groups", "mesh": 40, "level": 0, "seconds": 34.7, "failed": "RuntimeError: no start found, also not at 1/4000 of the density: is part of the domain (nearly) empty?"}
-{"case": "shock wave, Mach 2.05", "cls": "C", "model": "groups", "mesh": 60, "level": 1, "seconds": 75.5, "failed": "RuntimeError: no start found, also not at 1/4000 of the density: is part of the domain (nearly) empty?"}
-{"case": "shock wave, Mach 2.05", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 0, "seconds": 10.7, "values": {"T rms": 5.81, "n rms": 2.81}}
-{"case": "shock wave, Mach 2.05", "cls": "C", "model": "EIRENE", "mesh": 60, "level": 1, "seconds": 16.0, "values": {"T rms": 5.97, "n rms": 2.93}}
-{"case": "shock wave, Mach 6.5", "cls": "C", "model": "BGK", "mesh": 40, "level": 0, "seconds": 23.1, "values": {"T rms": 7.66, "n rms": 2.82}}
-{"case": "shock wave, Mach 6.5", "cls": "C", "model": "BGK", "mesh": 60, "level": 1, "seconds": 25.3, "values": {"T rms": 7.79, "n rms": 2.9}}
-{"case": "shock wave, Mach 6.5", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 0, "seconds": 12.8, "values": {"T rms": 3.19, "n rms": 0.96}}
-{"case": "shock wave, Mach 6.5", "cls": "C", "model": "Shakhov", "mesh": 60, "level": 1, "seconds": 20.5, "values": {"T rms": 3.12, "n rms": 0.98}}
-{"case": "shock wave, Mach 6.5", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 0, "seconds": 19.3, "values": {"T rms": 6.09, "n rms": 2.05}}
-{"case": "shock wave, Mach 6.5", "cls": "C", "model": "ES-BGK", "mesh": 60, "level": 1, "seconds": 27.5, "values": {"T rms": 6.11, "n rms": 2.12}}
-{"case": "shock wave, Mach 6.5", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 0, "seconds": 9.2, "values": {"T rms": 4.36, "n rms": 1.41}}
-{"case": "shock wave, Mach 6.5", "cls": "C", "model": "EIRENE", "mesh": 60, "level": 1, "seconds": 14.1, "values": {"T rms": 4.41, "n rms": 1.4}}
-{"case": "shock wave, Mach 9", "cls": "C", "model": "BGK", "mesh": 40, "level": 0, "seconds": 22.0, "values": {"T rms": 8.56, "n rms": 2.97}}
-{"case": "shock wave, Mach 9", "cls": "C", "model": "BGK", "mesh": 60, "level": 1, "seconds": 41.4, "values": {"T rms": 8.67, "n rms": 3.04}}
-{"case": "shock wave, Mach 9", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 0, "seconds": 24.7, "values": {"T rms": 3.42, "n rms": 0.92}}
-{"case": "shock wave, Mach 9", "cls": "C", "model": "Shakhov", "mesh": 60, "level": 1, "seconds": 35.9, "values": {"T rms": 3.35, "n rms": 0.95}}
-{"case": "shock wave, Mach 9", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 0, "seconds": 20.2, "values": {"T rms": 6.69, "n rms": 2.19}}
-{"case": "shock wave, Mach 9", "cls": "C", "model": "ES-BGK", "mesh": 60, "level": 1, "seconds": 29.9, "values": {"T rms": 6.7, "n rms": 2.25}}
-{"case": "shock wave, Mach 9", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 0, "seconds": 12.0, "values": {"T rms": 5.42, "n rms": 2.91}}
-{"case": "shock wave, Mach 9", "cls": "C", "model": "EIRENE", "mesh": 60, "level": 1, "seconds": 17.6, "values": {"T rms": 5.37, "n rms": 2.87}}
-{"case": "square cylinder at Mach 5, Kn 0.13", "cls": "C", "model": "ES-BGK", "mesh": 6, "level": 0, "seconds": 49.4, "values": {"T rms": 3.77, "shear side": 25.83}}
-{"case": "square cylinder at Mach 5, Kn 0.13", "cls": "C", "model": "ES-BGK", "mesh": 10, "level": 1, "seconds": 137.4, "values": {"T rms": 5.09, "shear side": 13.52}}
+{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "groups", "mesh": 16, "level": 0, "seconds": 8.4, "values": {"heat": 1.82, "T rms": 1.22}}
+{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "groups", "mesh": 32, "level": 1, "seconds": 13.7, "values": {"heat": 1.82, "T rms": 1.23}}
+{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 7.4, "values": {"heat": -1.28, "T rms": 6.8}}
+{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "EIRENE", "mesh": 32, "level": 1, "seconds": 9.4, "values": {"heat": -1.27, "T rms": 6.81}}
+{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "groups Shakhov", "mesh": 16, "level": 0, "seconds": 8.3, "values": {"heat": 1.8, "T rms": 1.38}}
+{"case": "plates, T ratio 10, Kn 2.5", "cls": "C", "model": "groups Shakhov", "mesh": 32, "level": 1, "seconds": 13.6, "values": {"heat": 1.8, "T rms": 1.39}}
+{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "BGK", "mesh": 16, "level": 0, "seconds": 9.3, "values": {"heat": -6.74, "T rms": 8.41}}
+{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "BGK", "mesh": 32, "level": 1, "seconds": 13.3, "values": {"heat": -6.71, "T rms": 8.44}}
+{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "Shakhov", "mesh": 16, "level": 0, "seconds": 8.8, "values": {"heat": 4.88, "T rms": 5.15}}
+{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "Shakhov", "mesh": 32, "level": 1, "seconds": 12.1, "values": {"heat": 4.91, "T rms": 5.21}}
+{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "ES-BGK", "mesh": 16, "level": 0, "seconds": 9.4, "values": {"heat": 1.86, "T rms": 0.68}}
+{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "ES-BGK", "mesh": 32, "level": 1, "seconds": 13.4, "values": {"heat": 1.88, "T rms": 0.69}}
+{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "groups", "mesh": 16, "level": 0, "seconds": 19.4, "values": {"heat": 3.31, "T rms": 2.05}}
+{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "groups", "mesh": 32, "level": 1, "seconds": 36.4, "values": {"heat": 3.35, "T rms": 2.08}}
+{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "EIRENE", "mesh": 16, "level": 0, "seconds": 10.8, "values": {"heat": -3.56, "T rms": 9.5}}
+{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "EIRENE", "mesh": 32, "level": 1, "seconds": 15.4, "values": {"heat": -3.52, "T rms": 9.55}}
+{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "groups Shakhov", "mesh": 16, "level": 0, "seconds": 19.6, "values": {"heat": 3.45, "T rms": 2.17}}
+{"case": "plates, T ratio 10, Kn 0.5", "cls": "C", "model": "groups Shakhov", "mesh": 32, "level": 1, "seconds": 37.3, "values": {"heat": 3.49, "T rms": 2.2}}
+{"case": "solid hot bar in a cold box, Kn 0.2", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 2.4, "values": {"heat": -25.59, "force": -32.8}}
+{"case": "solid hot bar in a cold box, Kn 0.2", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 6.3, "values": {"heat": -24.89, "force": -31.55}}
+{"case": "solid hot bar in a cold box, Kn 0.2", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 2.5, "values": {"heat": -4.19, "force": -12.17}}
+{"case": "solid hot bar in a cold box, Kn 0.2", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 6.6, "values": {"heat": -3.4, "force": -10.74}}
+{"case": "solid hot bar in a cold box, Kn 0.2", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 2.9, "values": {"heat": -4.54, "force": -24.82}}
+{"case": "solid hot bar in a cold box, Kn 0.2", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 10.2, "values": {"heat": -3.78, "force": -23.21}}
+{"case": "solid hot bar in a cold box, Kn 0.2", "cls": "C", "model": "groups", "mesh": 4, "level": 0, "seconds": 26.9, "values": {"heat": -3.53, "force": -40.64}}
+{"case": "solid hot bar in a cold box, Kn 0.2", "cls": "C", "model": "groups", "mesh": 8, "level": 1, "seconds": 98.1, "values": {"heat": -3.08, "force": -4.5}}
+{"case": "solid hot bar in a cold box, Kn 0.2", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 0, "seconds": 2.5, "values": {"heat": -36.41, "force": -41.6}}
+{"case": "solid hot bar in a cold box, Kn 0.2", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 6.4, "values": {"heat": -35.76, "force": -40.43}}
+{"case": "solid hot bar in a cold box, Kn 0.2", "cls": "C", "model": "groups Shakhov", "mesh": 4, "level": 0, "seconds": 22.7, "values": {"heat": -3.58, "force": -40.91}}
+{"case": "solid hot bar in a cold box, Kn 0.2", "cls": "C", "model": "groups Shakhov", "mesh": 8, "level": 1, "seconds": 82.2, "values": {"heat": -3.02, "force": -4.64}}
+{"case": "solid hot bar in a cold box, Kn 1", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 2.6, "values": {"heat": -14.18, "force": -13.81}}
+{"case": "solid hot bar in a cold box, Kn 1", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 9.1, "values": {"heat": -13.77, "force": -13.27}}
+{"case": "solid hot bar in a cold box, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 2.7, "values": {"heat": -2.66, "force": -17.82}}
+{"case": "solid hot bar in a cold box, Kn 1", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 9.9, "values": {"heat": -2.23, "force": -17.34}}
+{"case": "solid hot bar in a cold box, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 3.7, "values": {"heat": -3.4, "force": -40.78}}
+{"case": "solid hot bar in a cold box, Kn 1", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 16.6, "values": {"heat": -3.01, "force": -40.23}}
+{"case": "solid hot bar in a cold box, Kn 1", "cls": "C", "model": "groups", "mesh": 4, "level": 0, "seconds": 18.7, "values": {"heat": -2.7, "force": 28.44}}
+{"case": "solid hot bar in a cold box, Kn 1", "cls": "C", "model": "groups", "mesh": 8, "level": 1, "seconds": 80.3, "values": {"heat": -2.71, "force": 24.46}}
+{"case": "solid hot bar in a cold box, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 0, "seconds": 2.5, "values": {"heat": -21.23, "force": -20.47}}
+{"case": "solid hot bar in a cold box, Kn 1", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 8.2, "values": {"heat": -20.8, "force": -19.92}}
+{"case": "solid hot bar in a cold box, Kn 1", "cls": "C", "model": "groups Shakhov", "mesh": 4, "level": 0, "seconds": 14.0, "values": {"heat": -1.87, "force": 21.36}}
+{"case": "solid hot bar in a cold box, Kn 1", "cls": "C", "model": "groups Shakhov", "mesh": 8, "level": 1, "seconds": 59.7, "values": {"heat": -1.85, "force": 17.71}}
+{"case": "solid hot bar in a cold box, Kn 5", "cls": "C", "model": "BGK", "mesh": 4, "level": 0, "seconds": 2.2, "values": {"heat": -5.26, "force": 25.66}}
+{"case": "solid hot bar in a cold box, Kn 5", "cls": "C", "model": "BGK", "mesh": 8, "level": 1, "seconds": 5.2, "values": {"heat": -5.0, "force": 26.21}}
+{"case": "solid hot bar in a cold box, Kn 5", "cls": "C", "model": "Shakhov", "mesh": 4, "level": 0, "seconds": 2.3, "values": {"heat": -1.03, "force": -7.81}}
+{"case": "solid hot bar in a cold box, Kn 5", "cls": "C", "model": "Shakhov", "mesh": 8, "level": 1, "seconds": 5.2, "values": {"heat": -0.77, "force": -7.5}}
+{"case": "solid hot bar in a cold box, Kn 5", "cls": "C", "model": "ES-BGK", "mesh": 4, "level": 0, "seconds": 2.5, "values": {"heat": -1.78, "force": -33.2}}
+{"case": "solid hot bar in a cold box, Kn 5", "cls": "C", "model": "ES-BGK", "mesh": 8, "level": 1, "seconds": 5.8, "values": {"heat": -1.53, "force": -32.71}}
+{"case": "solid hot bar in a cold box, Kn 5", "cls": "C", "model": "groups", "mesh": 4, "level": 0, "seconds": 9.1, "values": {"heat": -1.1, "force": 155.31}}
+{"case": "solid hot bar in a cold box, Kn 5", "cls": "C", "model": "groups", "mesh": 8, "level": 1, "seconds": 28.3, "values": {"heat": -1.12, "force": 151.39}}
+{"case": "solid hot bar in a cold box, Kn 5", "cls": "C", "model": "EIRENE", "mesh": 4, "level": 0, "seconds": 2.4, "values": {"heat": -8.17, "force": 43.41}}
+{"case": "solid hot bar in a cold box, Kn 5", "cls": "C", "model": "EIRENE", "mesh": 8, "level": 1, "seconds": 5.4, "values": {"heat": -7.9, "force": 44.07}}
+{"case": "solid hot bar in a cold box, Kn 5", "cls": "C", "model": "groups Shakhov", "mesh": 4, "level": 0, "seconds": 8.4, "values": {"heat": -0.46, "force": 92.48}}
+{"case": "solid hot bar in a cold box, Kn 5", "cls": "C", "model": "groups Shakhov", "mesh": 8, "level": 1, "seconds": 25.7, "values": {"heat": -0.48, "force": 89.13}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 10.0", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 0.8, "values": {"n rms": 0.907, "T rms": 1.136}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 10.0", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 1.4, "values": {"n rms": 0.907, "T rms": 1.136}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 10.0", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 1.0, "values": {"n rms": 0.645, "T rms": 0.866}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 10.0", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 1.8, "values": {"n rms": 0.646, "T rms": 0.867}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 10.0", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 0.9, "values": {"n rms": 0.487, "T rms": 0.614}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 10.0", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 1.5, "values": {"n rms": 0.487, "T rms": 0.616}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 10.0", "cls": "C", "model": "groups", "mesh": 20, "level": 0, "seconds": 2.3, "values": {"n rms": 0.05, "T rms": 0.073}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 10.0", "cls": "C", "model": "groups", "mesh": 40, "level": 1, "seconds": 5.4, "values": {"n rms": 0.05, "T rms": 0.087}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 10.0", "cls": "C", "model": "groups Shakhov", "mesh": 20, "level": 0, "seconds": 2.4, "values": {"n rms": 0.047, "T rms": 0.075}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 10.0", "cls": "C", "model": "groups Shakhov", "mesh": 40, "level": 1, "seconds": 5.3, "values": {"n rms": 0.047, "T rms": 0.088}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 0.9, "values": {"n rms": 5.705, "T rms": 7.323}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 1.7, "values": {"n rms": 5.706, "T rms": 7.324}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 1.1, "values": {"n rms": 4.086, "T rms": 5.59}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 1.9, "values": {"n rms": 4.089, "T rms": 5.593}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 1.0, "values": {"n rms": 3.183, "T rms": 3.861}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 2.0, "values": {"n rms": 3.184, "T rms": 3.862}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "groups", "mesh": 20, "level": 0, "seconds": 3.4, "values": {"n rms": 0.376, "T rms": 0.364}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "groups", "mesh": 40, "level": 1, "seconds": 10.0, "values": {"n rms": 0.377, "T rms": 0.366}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "groups Shakhov", "mesh": 20, "level": 0, "seconds": 3.6, "values": {"n rms": 0.324, "T rms": 0.313}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "groups Shakhov", "mesh": 40, "level": 1, "seconds": 10.3, "values": {"n rms": 0.324, "T rms": 0.316}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 1.5, "values": {"n rms": 9.762, "T rms": 12.59}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 4.8, "values": {"n rms": 9.767, "T rms": 12.595}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 1.6, "values": {"n rms": 6.568, "T rms": 8.878}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 4.7, "values": {"n rms": 6.576, "T rms": 8.887}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 1.5, "values": {"n rms": 4.815, "T rms": 5.452}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 5.0, "values": {"n rms": 4.818, "T rms": 5.456}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "groups", "mesh": 20, "level": 0, "seconds": 6.3, "values": {"n rms": 1.217, "T rms": 1.454}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "groups", "mesh": 40, "level": 1, "seconds": 24.5, "values": {"n rms": 1.219, "T rms": 1.46}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "groups Shakhov", "mesh": 20, "level": 0, "seconds": 6.5, "values": {"n rms": 1.162, "T rms": 1.387}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "groups Shakhov", "mesh": 40, "level": 1, "seconds": 25.2, "values": {"n rms": 1.165, "T rms": 1.393}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.1", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 1.5, "values": {"n rms": 10.062, "T rms": 12.83}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.1", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 5.1, "values": {"n rms": 10.095, "T rms": 12.855}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.1", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 1.8, "values": {"n rms": 5.456, "T rms": 7.475}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.1", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 5.7, "values": {"n rms": 5.496, "T rms": 7.507}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.1", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 1.6, "values": {"n rms": 3.031, "T rms": 2.935}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.1", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 5.7, "values": {"n rms": 3.055, "T rms": 2.96}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.1", "cls": "C", "model": "groups", "mesh": 20, "level": 0, "seconds": 14.0, "values": {"n rms": 2.058, "T rms": 2.692}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.1", "cls": "C", "model": "groups", "mesh": 40, "level": 1, "seconds": 61.2, "values": {"n rms": 2.115, "T rms": 2.765}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.1", "cls": "C", "model": "groups Shakhov", "mesh": 20, "level": 0, "seconds": 13.3, "values": {"n rms": 2.042, "T rms": 2.685}}
+{"case": "hot gas beam (8 x 300 K) into cold gas, Kn 0.1", "cls": "C", "model": "groups Shakhov", "mesh": 40, "level": 1, "seconds": 57.8, "values": {"n rms": 2.107, "T rms": 2.761}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 0.9, "values": {"n rms": 1.415, "T rms": 1.609}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 1.8, "values": {"n rms": 1.415, "T rms": 1.609}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 1.2, "values": {"n rms": 0.924, "T rms": 1.17}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 1.9, "values": {"n rms": 0.924, "T rms": 1.171}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 0.9, "values": {"n rms": 0.619, "T rms": 0.63}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 2.0, "values": {"n rms": 0.62, "T rms": 0.63}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "groups", "mesh": 20, "level": 0, "seconds": 3.0, "values": {"n rms": 0.179, "T rms": 0.14}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "groups", "mesh": 40, "level": 1, "seconds": 8.1, "values": {"n rms": 0.179, "T rms": 0.141}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "groups Shakhov", "mesh": 20, "level": 0, "seconds": 3.2, "values": {"n rms": 0.143, "T rms": 0.124}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 1.0", "cls": "C", "model": "groups Shakhov", "mesh": 40, "level": 1, "seconds": 7.8, "values": {"n rms": 0.142, "T rms": 0.124}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "BGK", "mesh": 20, "level": 0, "seconds": 1.5, "values": {"n rms": 2.648, "T rms": 2.876}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "BGK", "mesh": 40, "level": 1, "seconds": 4.2, "values": {"n rms": 2.649, "T rms": 2.878}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "Shakhov", "mesh": 20, "level": 0, "seconds": 1.4, "values": {"n rms": 1.529, "T rms": 1.786}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 1, "seconds": 4.0, "values": {"n rms": 1.531, "T rms": 1.788}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "ES-BGK", "mesh": 20, "level": 0, "seconds": 1.3, "values": {"n rms": 0.877, "T rms": 0.76}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 1, "seconds": 4.0, "values": {"n rms": 0.878, "T rms": 0.761}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "groups", "mesh": 20, "level": 0, "seconds": 5.4, "values": {"n rms": 0.45, "T rms": 0.356}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "groups", "mesh": 40, "level": 1, "seconds": 20.9, "values": {"n rms": 0.45, "T rms": 0.359}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "groups Shakhov", "mesh": 20, "level": 0, "seconds": 5.2, "values": {"n rms": 0.364, "T rms": 0.342}}
+{"case": "hot gas beam (3 x 300 K) into cold gas, Kn 0.3", "cls": "C", "model": "groups Shakhov", "mesh": 40, "level": 1, "seconds": 19.6, "values": {"n rms": 0.365, "T rms": 0.345}}
+{"case": "shock wave, Mach 2.05", "cls": "C", "model": "BGK", "mesh": 40, "level": 0, "seconds": 10.3, "values": {"T rms": 3.9, "n rms": 1.56}}
+{"case": "shock wave, Mach 2.05", "cls": "C", "model": "BGK", "mesh": 60, "level": 1, "seconds": 13.9, "values": {"T rms": 4.02, "n rms": 1.65}}
+{"case": "shock wave, Mach 2.05", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 0, "seconds": 8.8, "values": {"T rms": 0.49, "n rms": 0.22}}
+{"case": "shock wave, Mach 2.05", "cls": "C", "model": "Shakhov", "mesh": 60, "level": 1, "seconds": 12.7, "values": {"T rms": 0.46, "n rms": 0.25}}
+{"case": "shock wave, Mach 2.05", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 0, "seconds": 11.5, "values": {"T rms": 1.61, "n rms": 0.73}}
+{"case": "shock wave, Mach 2.05", "cls": "C", "model": "ES-BGK", "mesh": 60, "level": 1, "seconds": 13.4, "values": {"T rms": 1.64, "n rms": 0.8}}
+{"case": "shock wave, Mach 2.05", "cls": "C", "model": "groups", "mesh": 40, "level": 0, "seconds": 33.6, "failed": "RuntimeError: no start found, also not at 1/4000 of the density: is part of the domain (nearly) empty?"}
+{"case": "shock wave, Mach 2.05", "cls": "C", "model": "groups", "mesh": 60, "level": 1, "seconds": 52.4, "failed": "RuntimeError: no start found, also not at 1/4000 of the density: is part of the domain (nearly) empty?"}
+{"case": "shock wave, Mach 2.05", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 0, "seconds": 10.4, "values": {"T rms": 5.81, "n rms": 2.81}}
+{"case": "shock wave, Mach 2.05", "cls": "C", "model": "EIRENE", "mesh": 60, "level": 1, "seconds": 15.5, "values": {"T rms": 5.97, "n rms": 2.93}}
+{"case": "shock wave, Mach 2.05", "cls": "C", "model": "groups Shakhov", "mesh": 40, "level": 0, "seconds": 24.0, "failed": "RuntimeError: no start found, also not at 1/4000 of the density: is part of the domain (nearly) empty?"}
+{"case": "shock wave, Mach 2.05", "cls": "C", "model": "groups Shakhov", "mesh": 60, "level": 1, "seconds": 46.4, "failed": "RuntimeError: no start found, also not at 1/4000 of the density: is part of the domain (nearly) empty?"}
+{"case": "shock wave, Mach 6.5", "cls": "C", "model": "BGK", "mesh": 40, "level": 0, "seconds": 22.6, "values": {"T rms": 7.66, "n rms": 2.82}}
+{"case": "shock wave, Mach 6.5", "cls": "C", "model": "BGK", "mesh": 60, "level": 1, "seconds": 24.5, "values": {"T rms": 7.79, "n rms": 2.9}}
+{"case": "shock wave, Mach 6.5", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 0, "seconds": 12.6, "values": {"T rms": 3.19, "n rms": 0.96}}
+{"case": "shock wave, Mach 6.5", "cls": "C", "model": "Shakhov", "mesh": 60, "level": 1, "seconds": 18.8, "values": {"T rms": 3.12, "n rms": 0.98}}
+{"case": "shock wave, Mach 6.5", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 0, "seconds": 18.1, "values": {"T rms": 6.09, "n rms": 2.05}}
+{"case": "shock wave, Mach 6.5", "cls": "C", "model": "ES-BGK", "mesh": 60, "level": 1, "seconds": 27.1, "values": {"T rms": 6.11, "n rms": 2.12}}
+{"case": "shock wave, Mach 6.5", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 0, "seconds": 9.0, "values": {"T rms": 4.36, "n rms": 1.41}}
+{"case": "shock wave, Mach 6.5", "cls": "C", "model": "EIRENE", "mesh": 60, "level": 1, "seconds": 13.3, "values": {"T rms": 4.41, "n rms": 1.4}}
+{"case": "shock wave, Mach 9", "cls": "C", "model": "BGK", "mesh": 40, "level": 0, "seconds": 21.0, "values": {"T rms": 8.56, "n rms": 2.97}}
+{"case": "shock wave, Mach 9", "cls": "C", "model": "BGK", "mesh": 60, "level": 1, "seconds": 35.5, "values": {"T rms": 8.67, "n rms": 3.04}}
+{"case": "shock wave, Mach 9", "cls": "C", "model": "Shakhov", "mesh": 40, "level": 0, "seconds": 24.2, "values": {"T rms": 3.42, "n rms": 0.92}}
+{"case": "shock wave, Mach 9", "cls": "C", "model": "Shakhov", "mesh": 60, "level": 1, "seconds": 35.8, "values": {"T rms": 3.35, "n rms": 0.95}}
+{"case": "shock wave, Mach 9", "cls": "C", "model": "ES-BGK", "mesh": 40, "level": 0, "seconds": 19.6, "values": {"T rms": 6.69, "n rms": 2.19}}
+{"case": "shock wave, Mach 9", "cls": "C", "model": "ES-BGK", "mesh": 60, "level": 1, "seconds": 29.5, "values": {"T rms": 6.7, "n rms": 2.25}}
+{"case": "shock wave, Mach 9", "cls": "C", "model": "EIRENE", "mesh": 40, "level": 0, "seconds": 11.5, "values": {"T rms": 5.42, "n rms": 2.91}}
+{"case": "shock wave, Mach 9", "cls": "C", "model": "EIRENE", "mesh": 60, "level": 1, "seconds": 16.9, "values": {"T rms": 5.37, "n rms": 2.87}}
+{"case": "square cylinder at Mach 5, Kn 0.13", "cls": "C", "model": "ES-BGK", "mesh": 6, "level": 0, "seconds": 48.3, "values": {"T rms": 3.77, "shear side": 25.83}}
+{"case": "square cylinder at Mach 5, Kn 0.13", "cls": "C", "model": "ES-BGK", "mesh": 10, "level": 1, "seconds": 133.6, "values": {"T rms": 5.09, "shear side": 13.52}}
