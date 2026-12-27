@@ -85,6 +85,18 @@ def test_mesh_and_group_width_do_not_matter(mix):
     np.testing.assert_allclose(values(narrow), values(mix), atol=2e-3)
 
 
+def test_every_group_closes(mix):
+    """in + made by collisions = lost by collisions + out, for every group that has gas"""
+    gap = mix["group_balance"][mix["through"] > 1e-6 * mix["through"].sum()]
+    assert len(gap) > 4 and np.abs(gap).max() < 1e-5 and mix["cut_off"].max() < 1e-3
+
+
+def test_warns_when_a_group_does_not_close(monkeypatch):
+    monkeypatch.setattr(groups, "GAP", 1e-12)
+    with pytest.warns(UserWarning, match="balance does not close.*group 0"):
+        groups.solve(GEO, 0.05, MIX, tol=1e-3, ratio=4.0, **KW)
+
+
 def test_all_inflow_hot():
     """Nothing comes in cold: group 0 only holds what the walls send back."""
     s = groups.solve(GEO, 0.05, {"gate1": {"n": 2e19, "T": 1500.0, "V": (-500.0, -500.0, 0.0)}, "gate2": {"n": 1e19, "T": 1000.0}}, **KW)

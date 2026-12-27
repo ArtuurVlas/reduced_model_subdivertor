@@ -23,6 +23,9 @@ from radiosity.solver import panel_zeta
 from radiosity.walls import panel_temperatures
 
 HEAT = M_D2 / (3 * K_B)         # K per (m/s)^2
+# Largest gap in the balance of a group, and largest part of its collisions that may be cut to zero. Measured: right results up to 5e-4 and 5e-4 (tol 1e-3: 1e-3), wrong ones from 4e-2
+# and 0.8 (docs/research/2026-12-26-constructed-solutions.md).
+GAP, CUT = 1e-2, 2e-2
 
 
 def limits_of(ratio, N):
@@ -110,10 +113,13 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
     """As dvm.solve (accelerate is on). "fractions" are of the whole inflow; "n", "u", "T" of all groups together; "groups": density per group (N, K) [1/m^3];
     "energy": [W/m] lost by the hot groups, given to group 0; "cold": the result of dvm.solve for group 0; "rounds": how often hot groups and group 0 were solved in turn.
     "gates": as dvm.solve, the speeds of all groups one after the other. "hot_up": gate -> what the hot groups bring through it, [1/(m s)] and [W/m].
+    "group_balance": per group what is missing (+) or too much (-) of its molecules, relative to all that come in and are made; a warning if it is more than GAP. "cut_off": per group the part
+    of its collisions in cells where its density came out negative and was set to zero; a warning if it is more than CUT.
     limits: instead of ratio, the lower ends of groups 1, 2, ... in units of the temperature of group 0 (refined: narrow groups where they matter).
     start: an earlier result on the same mesh, also with other groups. With the same ratio its number of groups is kept as a minimum: an inflow that wavers around a limit
     between groups does not make the answer jump (0.1-0.2 %).
-    imposed: for tests with a chosen solution: function of the group number that returns the argument imposed of dvm.solve for that group.
+    imposed: for tests with a chosen solution: function of the group number that returns the argument imposed of dvm.solve for that group. Then it stops when density and temperature of
+    the whole gas change by less than tol in every cell and every group closes; steady without closing is an error.
     S, S_hot: speeds of group 0 and of the others; default: as many as the temperatures ask for (dvm.speeds_needed)."""
     if start is not None and mesh is None:
         mesh = start["mesh"]
@@ -141,12 +147,15 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
     own = np.zeros(mesh.B) if released is None else np.asarray(released(P) if callable(released) else released, float)
     if N == 1:
         s = dvm.solve(geometry, mesh_size, gas, released=released, S=S, tol=tol, start=start and start["cold"], **kw)
-        return {**s, "groups": s["n"][None], "energy": (0.0, 0.0), "cold": s, "rounds": 1, "ratio": ratio, "limits": limits}
+        gap = (s["inflow"] + s["imposed"] - s["leaving"]) / (s["inflow"] + abs(s["imposed"]))
+        return {**s, "groups": s["n"][None], "energy": (0.0, 0.0), "cold": s, "rounds": 1, "ratio": ratio, "limits": limits, "group_balance": np.array([gap]), "cut_off": np.zeros(1), "through": np.array([s["inflow"]])}
 
     part = [{g: [x for x in v if min(number(x["T"] + HEAT * (x["V"]**2).sum()), N - 1) == k] for g, v in gas.items()} for k in range(N)]
     v0, zeta = np.sqrt(2 * K_B * T0 / M_D2), panel_zeta(P, zeta_pump, absorb)
     n0 = max(sum(x["n"] for x in v) for v in gas.values())
     grid, came = [None], [None]
+    given = np.zeros((N, 2))                    # what comes in through the edge, and from an imposed source [n0 v0 m]
+    cut_off = np.zeros(N)                       # part of the collisions of a group in cells where its density came out negative and was set to zero
     middle = np.concatenate([[1.0], limits * width(limits)[1:]**0.5])            # of every group
     out_of = np.stack([P["p1"][:, 1] - P["p0"][:, 1], P["p0"][:, 0] - P["p1"][:, 0]], 1) @ np.stack([mesh.ex, mesh.ey])
     crossing = mesh.w * np.clip(-out_of, 0, None)
@@ -162,9 +171,12 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
         c, q, _ = grid[k]
         extra.append({})
         if imposed is not None:
-            load, ends, given = imposed(k)(mesh, *grid[k][::2], n0, T0, rate)
-            extra[k], zeta = dict(load=load, ends=ends), np.where(given, 1.0, zeta)
+            load, ends, alone = imposed(k)(mesh, *grid[k][::2], n0, T0, rate)
+            extra[k], zeta = dict(load=load, ends=ends), np.where(alone, 1.0, zeta)
         entering += np.einsum("bd,bds,s->", crossing, came[k][..., 0], q * c)
+        given[k, 0] = np.einsum("bd,bds,s->", crossing, came[k][..., 0], q * c)
+        if extra[k]:
+            given[k] += (0 if ends is None else np.einsum("bd,bdes,s->", crossing, ends[:, :, :, 0], q * c) / 2, 0 if load is None else mesh.w * np.einsum("dkis,s->", load[:, :, :, 0], q * c))
         energy_in += np.einsum("bd,bdsk,sk->", crossing, came[k], np.stack([q * c**3, q * c], 1))
     nothing = np.zeros(mesh.B)
     deviator = lambda second, u, variance: second - np.stack([u[:, 0]**2 + variance, u[:, 0] * u[:, 1], u[:, 1]**2 + variance], 1)
@@ -198,6 +210,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
         # Where a beam dies out within a cell, the linear profile undershoots behind it. Cut to zero there, the group would collide more often than the flight gave:
         # keep the total (rebalance, as in neutron transport). Without such cells the factor is 1.
         true, cut = (loss * w) @ m[:, 0], (loss * w) @ n
+        cut_off[k] = (loss * w) @ np.maximum(-m[:, 0], 0) / cut
         n = np.maximum(n * (true / cut if true > 0 else 1), 1e-14)
         cov = deviator(out.mean(1) / n[:, None], x, 0)
         Q = m[:, 4:] / n[:, None] - x * ((x**2).sum(1) + 1.5 * t)[:, None] - 2 * times(cov, x)
@@ -234,6 +247,23 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
         partner = [dict(partner=(loss[0], U, t, np.maximum(num[0] - hit, 0), np.concatenate([L, Q], 1), np.minimum(num[0] / np.maximum(hit, 1e-300), 1))),
                    dict(partner=(loss[0], U, t, num[0], np.concatenate([L, Q], 1)))]
 
+    def balance():
+        """Per group, for the state (n, u, T, dev, flux): (what comes in + imposed source + made by collisions - lost by collisions - what leaves) / (in + |source| + made), and the
+        divisor [1/(m s)]. 0 if the state is a solution, nan for a group with hardly any gas. The densities are those of the state, not of the flight, so a group that was cut to zero shows here."""
+        loss, num, *_ = exchange(n, u, T, limits, dev, flux)
+        lost, made = (loss * n) @ w, num @ w
+        came_in, source, out = given[:, 0] * n0 * v0, given[:, 1] * n0 * v0, hits.sum(1) * n0 * v0
+        came_in[0], source[0], out[0] = s["inflow"], s["imposed"], s["leaving"]
+        through = came_in + np.abs(source) + made
+        some = through > 0.01 * tol * through.sum()
+        return np.where(some, (came_in + source + made - lost - out) / np.maximum(through, 1e-300), np.nan), through
+
+    def wrong():
+        """Groups that do not close, as text; empty if all is well."""
+        gap, _ = balance()
+        return "; ".join(f"group {k} of {N}: {abs(gap[k]):.1%} of its molecules missing or too many, {cut_off[k]:.1%} of its collisions where its density came out negative"
+                         for k in range(N) if gap[k] == gap[k] and max(abs(gap[k]) / GAP, cut_off[k] / CUT) > 1)
+
     def filled(k, num, sec):
         """Is anybody that hot? Not if the collisions bring less than a hundredth of tol there, of the molecules and of their energy."""
         e = sec[..., [0, 2, 3]].sum(2) @ w
@@ -260,7 +290,13 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
         for k in range(1, N):                       # start: the hot gas alone, so that group 0 has what the walls send back, also when all the inflow is hot
             if came[k].any():
                 n[k], u[k], T[k], dev[k], flux[k], hits[k], heat[k] = sweep(k, num[k], mom[k], sec[k], third[k], loss[k])
-    easy = 0
+    def whole():
+        """density, flow and temperature of all groups together"""
+        total = n.sum(0)
+        flow = (n[..., None] * u).sum(0) / total[:, None]
+        return total, flow, (n * (T + HEAT * ((u - flow)**2).sum(2))).sum(0) / total
+
+    easy = false = 0
     for rounds in range(1, outer + 1):
         for form, begin in ((partner[0], s), (partner[-1], s), (partner[-1], None))[rounds < easy:]:
             try:
@@ -279,10 +315,15 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
         # what comes in from outside: without the molecules of hot groups that a wall sends back into group 0
         inflow = s["inflow"] + (entering - ((1 - zeta) * hits.sum(0)).sum()) * n0 * v0
         frac = {o: (f * s["inflow"] + (zeta * hits.sum(0))[P["label"] == ("pump" if o == "pumped" else o)].sum() * n0 * v0) / inflow for o, f in s["fractions"].items()}
-        new = np.array([*frac.values()]) if imposed is None else np.concatenate([n.ravel() / n0, T.ravel() / T0 * (n.ravel() > 1e-9 * n0)])
+        new = np.array([*frac.values()]) if imposed is None else np.concatenate([whole()[0] / n0, whole()[2] / T0])
         history.append(1.0 if old is None else np.abs(new - old).max())
         if rounds > 3 and max(history[-2:]) < tol:
-            break
+            # An imposed source can be negative in places. Then there can be a second, false solution with an empty group, just as steady: only the balance tells.
+            if imposed is None or not wrong():
+                break
+            false += 1
+            if false == 5:
+                raise RuntimeError(f"hot groups: steady, but not a solution ({wrong()})")
         if rounds > 20 and min(history[-11:]) >= min(history[:-11]) and min(history) < 100 * tol:
             if max(history[-11:]) > 10 * tol:
                 raise RuntimeError(f"hot groups and cold gas do not settle: still {max(history[-11:]):.0e} per round; wider groups (ratio) may")
@@ -294,6 +335,9 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
         raise RuntimeError(f"hot groups and cold gas do not settle in {outer} rounds")
     if imposed is None and abs(sum(frac.values()) - 1) > max(3e-3, 10 * tol):
         raise RuntimeError(f"hot groups: the fractions add up to {sum(frac.values()):.4f}")
+    gap, through = balance()
+    if wrong():
+        warnings.warn(f"hot groups: the balance does not close, do not trust this result ({wrong()})")
     ret = {g: dict(r) for g, r in s["gates"].items()}           # what leaves through the gates: group 0, then the hot groups with their own speeds
     loss, num, mom, sec, third = exchange(n, u, T, limits, dev, flux)
     for k in range(1, N):
@@ -311,12 +355,10 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
     unit = 0.5 * M_D2 * v0**3 * n0
     hot_up = {g: ((zeta * hits.sum(0))[r["panels"]].sum() * n0 * v0, (zeta * heat.sum(0))[r["panels"]].sum() * unit) for g, r in ret.items()}
     lost = unit * (energy_in - heat[1:].sum())
-    given = 0.5 * M_D2 * w @ (sec[0][:, [0, 2, 3]].sum(1) - loss[0] * n[0] * (3 * K_B * T[0] / M_D2 + (u[0]**2).sum(1)))
-    all_n = n.sum(0)
-    all_u = (n[..., None] * u).sum(0) / all_n[:, None]
-    all_T = (n * (T + HEAT * ((u - all_u)**2).sum(2))).sum(0) / all_n
+    passed = 0.5 * M_D2 * w @ (sec[0][:, [0, 2, 3]].sum(1) - loss[0] * n[0] * (3 * K_B * T[0] / M_D2 + (u[0]**2).sum(1)))
+    all_n, all_u, all_T = whole()
     return {"fractions": frac, "gates": ret, "hot_up": hot_up, "inflow": inflow, "balance": sum(frac.values()), "entering": entering * n0 * v0, "hits": hits.sum() * n0 * v0, "n": all_n, "u": all_u, "T": all_T,
-            "groups": n, "energy": (lost, given), "cold": s, "mesh": mesh, "rounds": rounds, "passes": passes, "history": history,
+            "groups": n, "energy": (lost, passed), "cold": s, "mesh": mesh, "rounds": rounds, "passes": passes, "history": history, "group_balance": gap, "through": through, "cut_off": cut_off,
             "ratio": ratio, "limits": limits, "size": size, "state": (n, u, T, dev, flux)}
 
 

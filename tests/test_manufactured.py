@@ -6,7 +6,7 @@ import pytest
 
 if shutil.which("gcc") is None:
     pytest.skip("needs gcc", allow_module_level=True)
-from collisions import dvm, manufactured as mm
+from collisions import dvm, groups, manufactured as mm
 from collisions.gas import rate_d2
 from radiosity.mesh import build_mesh
 
@@ -76,6 +76,33 @@ def test_groups_second_order(meshes):
     assert e[1][0] < 1e-3 and e[1][1] < 3e-3 and min(np.log2(np.array(e[0]) / e[1])) > 1.7
 
 
+def hot_beam(mesh, Kn, monkeypatch):
+    """Hot beam that dies out in cold gas (case hot of docs/research/reference_checks/manufactured_boltzmann.py) with the terms of the groups model as source: the source is negative in places."""
+    beam = lambda x, y: 0.1 * np.exp(-x / (0.9 * Kn)) * 0.15 / (0.15 + 0.4 * x) * np.exp(-((y - 0.5) / (0.15 + 0.4 * x))**2)
+    chosen, limits, n0 = [mm.Fixed(lambda x, y: (1 + 0.3 * x,), (0.0, 0.0, 1.0)), mm.Fixed(lambda x, y: (beam(x, y),), (1.8, 0.0, 8.0))], np.array([2.8]), 1e19
+    K = 2 * np.sqrt(2 * dvm.K_B * 300 / dvm.M_D2) / (Kn * n0)
+    monkeypatch.setattr(groups, "pair_rate", lambda T, slip: np.full(np.shape(T), K))
+    monkeypatch.setattr(groups, "self_rate", lambda T: np.full(np.shape(T), K / 2))
+    return mm.solve_groups(chosen, mm.group_terms(chosen, limits), mesh, limits, n0, S=28, S_hot=28, tol=1e-6, rate=K / 2)
+
+
+def test_every_group_closes_with_an_imposed_source(meshes, monkeypatch):
+    s = hot_beam(meshes[1], 0.4, monkeypatch)
+    assert np.abs(s["group_balance"]).max() < 1e-6 and s["cut_off"].max() < 1e-6 and s["rounds"] < 15
+
+
+def test_a_steady_state_that_is_no_solution_is_refused(monkeypatch):
+    """From a cold start the hot group stays empty here, just as steady as the right answer. Without the balance per group it was returned as converged."""
+    P, X, t, _ = build_mesh(mm.square(), 0.25)
+    X, t, P = mm.refine(X, t, P)
+    mesh = dvm.Mesh(X, t, P, 16)
+    with pytest.raises(RuntimeError, match="not a solution .*group 1 of 2"):
+        hot_beam(mesh, 0.2, monkeypatch)
+    monkeypatch.setattr(groups, "GAP", np.inf), monkeypatch.setattr(groups, "CUT", np.inf)
+    s = hot_beam(mesh, 0.2, monkeypatch)
+    assert np.abs(s["group_balance"]).max() > 0.02 and s["cut_off"].max() > 0.5 and s["history"][-1] < 1e-6
+
+
 # the exact collision integral
 
 def velocities(D=24, S=40, top=9.0):
@@ -98,7 +125,6 @@ def test_exact_gain_keeps_a_maxwellian_and_mixes_two_at_rest():
 
 def test_exact_gain_keeps_number_momentum_and_energy_and_groups_exchange_agrees():
     """With all products in one group, the rule of groups.exchange must give the moments of the exact gain: its formulas are exact up to third moments."""
-    from collisions import groups
     a, b = (0.6, -0.2, 1.0), (-0.3, 0.3, 1.8)
     X, Y, w = velocities()
     g, h = mm.gain(a, b, X, Y)
@@ -128,7 +154,6 @@ def test_exact_collision_term_of_bkw_equals_that_of_maxwellians():
 
 def test_exact_products_per_group_have_the_moments_of_groups_exchange():
     """Hot beam in cold gas, Maxwell molecules: every group must gain the number, momentum and energy that the model gives it, and the groups together the exact collision term."""
-    from collisions import groups
     K, limits, both = 1e-16, np.array([2.8]), mm.Fixed(lambda x, y: (1 + 0 * x, 0.1 + 0 * x), (0.0, 0.0, 1.0), (1.8, 0.0, 8.0))
     chosen = [mm.Fixed(lambda x, y, i=i: (both.densities(x, y)[i],), p) for i, p in enumerate(both.same)]
     c, q, ref = dvm.speeds(40, 14.0)

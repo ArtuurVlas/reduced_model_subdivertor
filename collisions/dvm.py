@@ -168,7 +168,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     it follows the density of this solution, so that a change of the density does not have to wait for the next round.
     imposed: for tests with a chosen solution (collisions/manufactured.py): function of (mesh, c, ref, n0, T0, rate) that returns an extra source and extra incoming gas, load and ends as
     in dgsweep.c (each may be None), and a mask (B,) of the panels that send nothing back themselves: there ends is all that comes in. The balance is then not checked.
-    Result "gates": per gate the returning molecules by panel, direction and speed:
+    Result "leaving": molecules that leave for good, "imposed": what load brings, both [1/(m s)]; "gates": per gate the returning molecules by panel, direction and speed:
     flux [1/(m s)] that leaves through the gate, angle [rad] in the plane, in-plane speed [m/s], energy [J] per molecule.
     tol: relative error of the moments (without accelerate: their change in one flight). accelerate: fluid preconditioner (collisions/synthetic.py), used where the gas is dense enough for it."""
     t0 = time.perf_counter()
@@ -346,5 +346,6 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
                   "energy": 0.5 * M_D2 * v0**2 * (c**2 + ez)}
     return {"n": m[:, 0] * n0, "u": u * v0, "T": T0 * (1 + m[:, 3] / m[:, 0] - 2 / 3 * (u**2).sum(1)), "q": m[:, 4:] / 2 * n0 * M_D2 * v0**3, "stress": second.mean(1) * n0 * v0**2,
             "fractions": frac, "gates": ret, "inflow": inflow.sum() * n0 * v0,
+            "leaving": (zeta * arr).sum() * n0 * v0, "imposed": 0.0 if load is None else mesh.w * np.einsum("dkis,s->", load[:, :, :, 0], q * c) * n0 * v0,
             "balance": sum(frac.values()), "mesh": mesh, "x": x, "sweeps": sweeps[0], "gmres": its, "history": history,
             "time_mesh": t1 - t0, "time_solve": time.perf_counter() - t1}
