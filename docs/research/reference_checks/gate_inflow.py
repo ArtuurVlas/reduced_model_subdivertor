@@ -34,9 +34,11 @@ def variant(name):
         if name.startswith("half"): a = {k: v[int(name[-1]) - 1::2] for k, v in a.items()}; a["strength"] *= flow[g]["strength"].sum() / a["strength"].sum()
         out[g] = a
     return out
+fine = float(os.environ.get("GATE_MESH", 0)); ends = np.concatenate([S[i] for i in gates]); size = float(os.environ.get("MESH", .015))        # GATE_MESH: panels at the ends of the gates [m]
+if fine: coarse = size; size = lambda p: fine if np.hypot(*(ends - p).T).min() < 1e-6 else coarse
 print("%s: %d and %d molecules come down in %d passes" % (os.path.basename(case), *(len(a["strength"]) for a in flow.values()), -d["skip"]))
 E = np.array(d["shares"]); print("%-10s pumped %.4f, up %.4f %.4f  +- %s | n %.3g T %.0f K" % ("EIRENE", *E, np.round(d["err"], 4), x * d["n"], d["T"]))
 for name in sys.argv[3:]:
-    s = run10_plate.solve(geo, float(os.environ.get("MESH", .015)), gas, surfaces=S, behind={i: x * max(r, 0) for i, r in zip(d["walls"], d["made"]) if i in behind}, collisions=choice, D=int(os.environ.get("D", 48)), S=int(os.environ.get("S", 28)),
+    s = run10_plate.solve(geo, size, gas, surfaces=S, behind={i: x * max(r, 0) for i, r in zip(d["walls"], d["made"]) if i in behind}, collisions=choice, D=int(os.environ.get("D", 48)), S=int(os.environ.get("S", 28)),
                           released=released, tol=1e-6, T_wall=812., zeta_pump=.05, T_max=150000., **({} if name == "even" else {"arriving": variant(name)}))
-    A = s["mesh"].area; f = np.array([*s["fractions"].values()]); print("%-10s pumped %.4f, up %.4f %.4f | %+.1f %+.1f %+.1f %% | n %.3g T %.0f K | inflow / EIRENE %.5f" % (name, *f, *(100 * (f / E - 1)), np.average(s["n"], weights=A), np.average(s["T"], weights=A * s["n"]), s["inflow"] / x / d["source"]), flush=True)
+    A = s["mesh"].area; f = np.array([*s["fractions"].values()]); print("%-10s pumped %.4f, up %.4f %.4f | %+.1f %+.1f %+.1f %% | n %.3g T %.0f K | inflow / EIRENE %.5f, %d triangles, %.0f s" % (name, *f, *(100 * (f / E - 1)), np.average(s["n"], weights=A), np.average(s["T"], weights=A * s["n"]), s["inflow"] / x / d["source"], len(A), s["time_solve"]), flush=True)

@@ -47,6 +47,7 @@ def build_panels(geometry, mesh_size):
 def build_mesh(geometry, mesh_size):
     """Boundary panels plus a triangle mesh of the gas, from one gmsh model.
 
+    mesh_size: target panel length [m], or a function of a corner (x, y) that gives it there (in between it changes gradually).
     The interior mesh conforms to the panels: its boundary edges are exactly the panels.
     Returns (panels, nodes, triangles, on_boundary): nodes (M, 2) [m], triangles (K, 3)
     node indices, on_boundary (M,) bool.
@@ -83,7 +84,7 @@ def _mesh_polygon(geometry, mesh_size, interior):
     try:
         gmsh.option.setNumber("General.Terminal", 0)        # Suppress gmsh output to the terminal
         gmsh.model.add("polygon")
-        pts = [gmsh.model.geo.addPoint(x, y, 0.0, mesh_size) for x, y in corners]       #plot points
+        pts = [gmsh.model.geo.addPoint(x, y, 0.0, mesh_size((x, y)) if callable(mesh_size) else mesh_size) for x, y in corners]       #plot points
         lines = [gmsh.model.geo.addLine(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]      #draw lines
         if interior:
             surface = gmsh.model.geo.addPlaneSurface([gmsh.model.geo.addCurveLoop(lines)])      # create surface

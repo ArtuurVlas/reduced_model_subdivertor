@@ -175,3 +175,16 @@ def test_jt60sa_mesh_area():
     assert np.allclose(np.roll(panels["p0"], -1, axis=0), panels["p1"], atol=1e-14)
     assert set(panels["label"]) == {"wall", "pump", "gate1", "gate2"}
     assert on_b.sum() == len(panels["length"])        # boundary nodes = panel end points
+
+
+def test_finer_panels_at_chosen_corners():
+    """mesh_size as a function of the corner: fine there, coarse elsewhere, same outline."""
+    from radiosity.geometry import box_geometry
+    from radiosity.mesh import build_mesh
+    box = box_geometry()
+    fine = build_mesh(box, lambda p: 0.005 if tuple(p) == (0.15, 0.5) else 0.05)[0]
+    even = build_mesh(box, 0.05)[0]
+    assert fine["length"].sum() == pytest.approx(even["length"].sum())
+    at = np.hypot(*(fine["p0"] - [0.15, 0.5]).T) < 1e-9
+    assert fine["length"][at][0] < 0.01
+    assert fine["length"].max() > 0.03
