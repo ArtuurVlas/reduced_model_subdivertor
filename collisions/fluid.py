@@ -16,6 +16,7 @@ from scipy.sparse.linalg import splu
 from collisions.moc import RATE_EIRENE
 from radiosity.constants import K_B, M_D2
 from radiosity.gatesource import complete_absorbance
+from radiosity.geometry import refuse_plates
 from radiosity.mesh import build_mesh
 from radiosity.solver import panel_zeta
 
@@ -86,6 +87,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     """gates: label -> {"n": [m^-3], "T": 300}. start: result on the same
     mesh. Returns n, u per triangle, fractions, balance, Picard history, time."""
     t0 = time.perf_counter()
+    refuse_plates(geometry, "fluid.py")
     P, xy, tri, _ = build_mesh(geometry, mesh_size)
     el, label = Elements(xy, tri, P), P["label"]
     tri, area, NV, N2, K, dof, grad, phi, dphi, w, a, b, m, L, nor, edge_v, edge_u, q1, q2 = (el.tri, el.area, el.NV, el.N2, el.K, el.dof, el.grad, el.phi, el.dphi, el.w,

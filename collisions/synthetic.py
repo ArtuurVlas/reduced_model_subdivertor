@@ -18,7 +18,9 @@ from collisions.fluid import CORNER, SLIP, _BARY, _GW, Elements, jump, matrix
 class Accelerator:
     def __init__(self, mesh, zeta, prandtl=1.0):
         self.pr, self.t_jump = prandtl, 1.302 / prandtl      # 1.302 BGK, 1.954 Shakhov
-        self.el, self.zeta = Elements(mesh.xy, mesh.tri, mesh.panels), zeta
+        n = mesh.B if getattr(mesh, "plate", None) is None else mesh.B - 2 * (mesh.panels["label"] == "plate back").sum()
+        self.n, zeta = n, zeta[:n]                  # the fluid does not see plates: only the preconditioner gets worse, not the solution
+        self.el, self.zeta = Elements(mesh.xy, mesh.tri, {k: mesh.panels[k][:n] for k in ("p0", "p1")}), zeta
         assert np.array_equal(self.el.tri, mesh.tri)
 
     def update(self, sig, m):
@@ -87,7 +89,7 @@ class Accelerator:
 
     def __call__(self, z):
         e, K = self.el, self.el.K
-        r, rb = z[:18 * K].reshape(K, 3, 6), z[18 * K:]
+        r, rb = z[:18 * K].reshape(K, 3, 6), z[18 * K:18 * K + self.n]
         N2, NV = e.N2, e.NV
         rq = np.einsum("qi,kix->kqx", _BARY, r) * (e.w * self.sig[:, None])[..., None]           # nu r at the quadrature points
         to_v = lambda f: np.bincount(e.tri.ravel(), np.einsum("kq,qi->ki", f, _BARY).ravel(), NV)
@@ -110,4 +112,4 @@ class Accelerator:
         J = self.gp * (p[e.a] + p[e.b]) + J0
         arr = np.where(self.open, (2 * np.sqrt(np.pi) * J + rb) / np.where(self.open, self.zeta, 1),
                        nb - (1 - jump(1.0) / (2 * np.sqrt(np.pi))) * rb)
-        return z + np.concatenate([d.ravel(), (1 - self.zeta) * arr])
+        return z + np.concatenate([d.ravel(), (1 - self.zeta) * arr, np.zeros(len(z) - 18 * K - self.n)])

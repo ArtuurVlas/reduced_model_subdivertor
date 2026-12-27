@@ -9,12 +9,15 @@ A panel set is a plain dict of numpy arrays (N = number of panels):
     label    (N,)    "wall", "pump" or the gate's name ("gate1", "gate2", ...)
     segment  (N,)    name of the boundary segment the panel belongs to (from the
                      geometry; for the box "pump", "right", "top", "left", "gate1", "gate2")
+    through  (N,)    only with plates: share of the gas arriving at this side of a plate that goes straight on.
+                     Plates come last, first all fronts, then all backs in the same order: every piece is two panels,
+                     label "plate front" or "pump", and "plate back"
     s0, s1   (N,)    arc length along the boundary at panel start / end [m]
 """
 import gmsh
 import numpy as np
 
-from radiosity.geometry import box_geometry
+from radiosity.geometry import box_geometry, refuse_plates
 
 
 def panels_from_segments(p0, p1, label, segment=None):
@@ -41,6 +44,7 @@ def build_panels(geometry, mesh_size):
     mesh_size: target panel length [m]. Panels run counter-clockwise, in the direction
     of their edge, ordered along the boundary from the geometry's first corner.
     """
+    refuse_plates(geometry, "the view factor model")
     return _mesh_polygon(geometry, mesh_size, interior=False)[0]
 
 
@@ -79,6 +83,12 @@ def _mesh_polygon(geometry, mesh_size, interior):
     role = geometry["roles"]
     label_of = {s: "pump" if role[s] == "pump" else s if role[s] == "gate" else "wall"
                 for s in edge_seg}
+    starts, ends, K, plates = corners, np.roll(corners, -1, axis=0), len(corners), geometry.get("plates", [])
+    if plates:
+        starts = np.concatenate([starts, *(x["points"][:-1] for x in plates)])
+        ends = np.concatenate([ends, *(x["points"][1:] for x in plates)])
+        edge_seg = np.concatenate([edge_seg, *([x["name"]] * (len(x["points"]) - 1) for x in plates)])
+        label_of.update({x["name"]: "pump" if x["role"] == "pump" else "plate front" for x in plates})
 
     gmsh.initialize()
     try:
@@ -88,7 +98,16 @@ def _mesh_polygon(geometry, mesh_size, interior):
         lines = [gmsh.model.geo.addLine(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]      #draw lines
         if interior:
             surface = gmsh.model.geo.addPlaneSurface([gmsh.model.geo.addCurveLoop(lines)])      # create surface
+        if plates:
+            key = lambda p: tuple(np.round(p, 9))
+            at = {key(p): t for p, t in zip(corners, pts)}
+            for p in np.concatenate([starts[K:], ends[K:]]):
+                if key(p) not in at:
+                    at[key(p)] = gmsh.model.geo.addPoint(*p, 0.0, mesh_size)
+            lines += [gmsh.model.geo.addLine(at[key(p)], at[key(q)]) for p, q in zip(starts[K:], ends[K:])]
         gmsh.model.geo.synchronize()
+        if plates:
+            gmsh.model.mesh.embed(1, lines[K:], 2, surface)
         for name in dict.fromkeys(edge_seg):                 # one physical group (e.g. inner wall) per segment
             tags = [ln for ln, seg in zip(lines, edge_seg) if seg == name]
             gmsh.model.addPhysicalGroup(1, tags, name=name)
@@ -128,14 +147,22 @@ def _mesh_polygon(geometry, mesh_size, interior):
     lab = np.array([label_of[s] for s in seg])
 
     # Make sure every panel runs in the direction of its edge (counter-clockwise)
-    start = corners[edge]
-    along = np.roll(corners, -1, axis=0)[edge] - start
+    start = starts[edge]
+    along = ends[edge] - start
     flip = np.sum((p1 - p0) * along, axis=1) < 0
     p0[flip], p1[flip] = p1[flip].copy(), p0[flip].copy()
 
     # Order panels along the boundary because gmsh returns them in random order
     order = np.lexsort((np.sum((0.5 * (p0 + p1) - start) * along, axis=1), edge))
-    panels = panels_from_segments(p0[order], p1[order], lab[order], seg[order])
+    p0, p1, lab, seg = p0[order], p1[order], lab[order], seg[order]
+    if plates:
+        k = edge[order] >= K
+        n, front = k.sum(), {x["name"]: x["through"] for x in plates}
+        through = np.array([0.0] * (len(k) - n) + [front[s][0] for s in seg[k]] + [front[s][1] for s in seg[k]])
+        p0, p1, lab, seg = np.concatenate([p0, p1[k]]), np.concatenate([p1, p0[k]]), np.concatenate([lab, ["plate back"] * n]), np.concatenate([seg, seg[k]])
+    panels = panels_from_segments(p0, p1, lab, seg)
+    if plates:
+        panels["through"] = through
     if not interior:
         return panels, None, None, None
     return panels, nodes, triangles, on_boundary

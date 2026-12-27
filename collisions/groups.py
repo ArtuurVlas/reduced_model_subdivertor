@@ -140,6 +140,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
     back = {g: t for g, t in gate_temperatures(P, gas, absorb, T_reflect).items() if np.isfinite(t)}
     kw = dict(kw, rate=rate, prandtl=prandtl, es=es, zeta_pump=zeta_pump, absorbance=absorbance, T_wall=T_wall, T_reflect=back, mesh=mesh, D=D, accelerate=True)
     own = np.zeros(mesh.B) if released is None else np.asarray(released(P) if callable(released) else released, float)
+    dvm.refuse_empty(mesh, gas, own)
     if N == 1:
         s = dvm.solve(geometry, mesh_size, gas, released=released, S=S, tol=tol, start=start and start["cold"], **kw)
         return {**s, "groups": s["n"][None], "energy": (0.0, 0.0), "cold": s, "rounds": 1, "ratio": ratio, "limits": limits}

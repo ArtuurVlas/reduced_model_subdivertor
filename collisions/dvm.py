@@ -58,6 +58,14 @@ class Mesh:
         edge = {(int(t[i]), int(t[(i + 1) % 3])): k for k, t in enumerate(tri) for i in range(3)}
         self.nb = np.array([[edge[v, u] if (v, u) in edge else -1 - panel[key(xy[u]), key(xy[v])]
                              for u, v in ((int(t[i]), int(t[(i + 1) % 3])) for i in range(3))] for t in tri], np.int32)
+        self.plate = self.through = None            # plates (radiosity/geometry.py): their panels lie on edges between two triangles
+        if "through" in panels:
+            self.plate = np.array([[panel.get((key(xy[int(t[i])]), key(xy[int(t[(i + 1) % 3])])), -1) if n >= 0 else -1 for i, n in enumerate(m)] for t, m in zip(tri, self.nb)], np.int32)
+            own, n = np.asarray(panels["through"], float), int((panels["label"] == "plate back").sum())
+            other = np.concatenate([np.zeros(self.B - 2 * n), own[self.B - n:], own[self.B - 2 * n:self.B - n]])
+            self.through = np.ascontiguousarray(np.stack([other, own], 1))           # per panel: share that comes in from the other side, share that goes on to the other side
+            if np.unique(self.plate[self.plate >= 0]).size != 2 * n:
+                raise RuntimeError("the triangles do not follow the plates")
         phi = (np.arange(2 * D) + 0.5) * np.pi / D
         self.ND, self.ex, self.ey, self.w = 2 * D, np.cos(phi), np.sin(phi), 1 / D
         self.order = np.empty((2 * D, self.K), np.int32)
@@ -71,7 +79,8 @@ class Mesh:
                           _p(self.ex), _p(self.ey), ctypes.c_double(self.w), _p(c), _p(q), _p(sig), _p(src), _p(em), _p(shape), _L(int(full)), ctypes.c_double(pr),
                           None if gin is None else _p(gin), None if gout is None else _p(gout), _p(mom), _p(arr), _p(arrE), ctypes.c_double(ref),
                           None if mix is None else _p(mix), None if other is None else _p(other),
-                          None if stress is None else _p(stress), None if stressout is None else _p(stressout), None if gain is None else _p(gain), None if aniso is None else _p(aniso))
+                          None if stress is None else _p(stress), None if stressout is None else _p(stressout), None if gain is None else _p(gain), None if aniso is None else _p(aniso),
+                          None if self.plate is None else _p(self.plate), None if self.plate is None else _p(self.through))
         return mom, arr, arrE
 
 
@@ -190,6 +199,27 @@ def limited(m):
     return m
 
 
+def refuse_empty(mesh, gates, free=0.0):
+    """ValueError if a plate closes off a part of the gas that nothing gets into: with collisions there is no density and temperature to compute there.
+    gates: label -> what comes in; free (B): set free per panel."""
+    if mesh.plate is None:
+        return
+    source = np.isin(mesh.panels["label"], [g for g, v in gates.items() if sum(x["n"] for x in ([v] if isinstance(v, dict) else v)) > 0]) | (np.asarray(free) > 0)
+    side = np.where(mesh.nb < 0, -1 - mesh.nb, mesh.plate)
+    seen = ((side >= 0) & source[side]).any(1)
+    onward = (mesh.nb >= 0) & ((mesh.plate < 0) | (mesh.through[mesh.plate, 1] > 0))
+    new = seen
+    while new.any():
+        reached = np.zeros(mesh.K, bool)
+        reached[mesh.nb[new][onward[new]]] = True
+        new = reached & ~seen
+        seen = seen | new
+    if not seen.all():
+        at = mesh.xy[mesh.tri[~seen]].mean((0, 1))
+        raise ValueError(f"no gas gets to {mesh.area[~seen].sum():.3g} m^2 around ({at[0]:.3f}, {at[1]:.3f}) m: a plate with through = 0 closes it off and nothing comes in there. "
+                         "With collisions that has no solution: give the plate a through above 0 or a gap, or leave that part out of the geometry")
+
+
 def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorbance=None, D=24, S=None, tol=1e-6, outer=30,
           mesh=None, start=None, accelerate=False, T_max=None, prandtl=1.0, T_wall=300.0, T_reflect=None, released=None, partner=None, es=False, arriving=None, _thinner=0):
     """Fields are averages per triangle; "stress": int v_x^2, v_x v_y, v_y^2 of the distribution [m^-3 (m/s)^2].
@@ -281,6 +311,8 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
 
     cold = start is None
     collide = callable(rate) or rate > 0
+    if collide and partner is None:
+        refuse_empty(mesh, gas, free)
     if cold and collide:
         # the collisionless solution has the right temperatures and flow to begin with
         start = solve(geometry, mesh_size, gates, rate=0, zeta_pump=zeta_pump, absorbance=absorbance, D=D, S=S, tol=1e-4, mesh=mesh, T_max=T_max, prandtl=prandtl, T_wall=T_wall, T_reflect=T_reflect, released=released, es=es, arriving=arriving)

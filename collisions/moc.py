@@ -31,6 +31,7 @@ from scipy.sparse.linalg import LinearOperator, gmres
 
 from radiosity.constants import K_B, M_D2
 from radiosity.gatesource import complete_absorbance
+from radiosity.geometry import refuse_plates
 from radiosity.mesh import build_mesh
 from radiosity.solver import panel_zeta
 
@@ -163,6 +164,7 @@ def solve(geometry, mesh_size, gates, *, rate=RATE_EIRENE, zeta_pump=0.3, absorb
     """
     t0 = time.perf_counter()
     if tracks is None:
+        refuse_plates(geometry, "moc.py")
         panels, nodes, triangles, _ = build_mesh(geometry, mesh_size)
         tracks = Tracks(nodes, triangles, panels, D, mesh_size / 8 if d is None else d)
         tracks.panels = panels
