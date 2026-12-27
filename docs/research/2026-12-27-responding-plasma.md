@@ -41,8 +41,9 @@ Not looked at yet: `b2srst_rf1..3` and `rf_neut(2..4)` do the same to momentum a
 `coupling_test_inputs.py` has `RESPOND="time step,passes"`. The coupled copies were frozen twice: by the time step of 1e-12 s and by `b2news_no_solve 1` from the shielded case. A responding run needs both removed.
 Inputs are then those of run10 but for these numerics, the straight slice, no plate 74 and D2-D2 collisions only.
 
-Running (no credits), 3500 steps of 1e-4 s: `respond_R3` = this reference with EIRENE alone; `leak/run10_bal` = run10 exactly as it was, with the balance closed. Wall fluxes every 2 minutes in `coupling_test/snaps/`. A file `.quit` in b2mn.exe.dir stops a run and saves its end state.
-`leak/dt5e4`: does a time step of 5e-4 s hold.
+Balance check on the long runs (balance_check.py): run10 with these settings 32 A difference over 195 steps, the reference 15 A over 165. A time step of 5e-4 s does not hold (2700 A).
 
-Next: E (coupled, EIRENE's collisions, tests the coupling) and S (coupled, standard model) from the end state of the reference. The gas returned at the gates is set from the particle balance: returned = (1 - p)/p x pumped, p from the solver.
+Running since 18:15 (no credits), all from the same plasma (end of `respond_R3`, 188 steps after run10): `respond_R4` = EIRENE alone (reference); `loop_E` = coupled, EIRENE's collisions (tests the coupling);
+`loop_S` = coupled, standard model. The coupled ones go in blocks of 100 steps (plasma_loop.sh). Next to them `leak/run10_bal` = run10 exactly as it was, with the balance closed. Compare only when steady: pumped = fed in and content flat.
+A file `.quit` in b2mn.exe.dir stops a run and saves its end state. Wall fluxes every 2 minutes in `coupling_test/snaps/`.
 With puff and core fixed, the pumped flux is fixed too; a pumping difference then shows as another neutral pressure and plasma density.
