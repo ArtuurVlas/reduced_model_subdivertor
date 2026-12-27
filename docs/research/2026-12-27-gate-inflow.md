@@ -21,7 +21,7 @@ gate_flow.py turns EIRENE's weights into molecules per second with EIRENE's own 
 - Each molecule goes to the panel it crosses, and there to the 3 nearest directions and 3 nearest speeds of the grid, with weights that are exact for 1, cos, sin of the angle and for 1, c, c^2 of the speed. So flux, momentum (both directions) and energy of the input are kept to rounding. No smoothing, no fit, no number to choose.
 - The price: weights can be slightly negative, and the inflow has the noise of the sample. Both average out in the fields; the noise of the shares is checked below by halving the sample.
 - Without the argument nothing changes: old and new code give the same results bit for bit (4 cases with and without collisions). Change in dvm.py: one new function, a few lines elsewhere.
-- Not for collisions="real" yet (refused with an error): collisions/groups.py splits the inflow by temperature and would have to split the molecules by energy.
+- (Later the same day it works with collisions="real" too: 2026-12-27-real-inflow.md.) Not for collisions="real" yet (refused with an error): collisions/groups.py splits the inflow by temperature and would have to split the molecules by energy.
 
 **Test order:** free flight on EIRENE's own input, then with D2-D2 collisions, then the closed loop. Pumped share: +2 % was open before this work and may stay open.
 
