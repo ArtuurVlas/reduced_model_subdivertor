@@ -2,7 +2,12 @@
 
 A test variant. No default was changed, nothing in `collisions/` was touched, nothing was tuned. Settings were fixed beforehand and are the same for both variants; every case that was run is listed.
 
-**Advice: Shakhov in the cold group is slightly better, by 0.1-0.5 points on the pumped fraction. Worth having as an option; not as the only choice, because in a few cases next to a vacuum it finds no solution where ES-BGK does. If it is used: Shakhov first, ES-BGK when that fails.**
+**Advice (changed after the review): keep ES-BGK in the cold group as default, Shakhov as an option. Choose one of the two for a whole series, no automatic change inside it.** Shakhov looks slightly better, by 0.1-0.5 points on the pumped fraction, but in a few cases next to a vacuum it finds no solution where ES-BGK does. Where both solve they differ by 0.1-0.7 % (typically 0.3 %), so changing model halfway gives a step of that size; if Shakhov fails, redo the series with ES-BGK.
+
+**After the review** (27 Dec; findings_shakhov.md of the reviewer; not repeated there: channel at T ratio 1.96, heat counted at the gates, published cases):
+- Code and the repeated numbers are right; the difference between the variants is the same (0.45 points) on three meshes in the cold case at Kn 1.
+- "Nearer in 12 of 14" below is weaker than it looks. Shakhov lowers the pumping in all 11 cases with gas from the gates, and ES-BGK is above the simulation in 10 of them: one common shift, not 12 separate observations. With the known error of the simulation taken off (0.4 / 0.9 / 1.6 % by Kn) Shakhov is nearer in 7 and ES-BGK in 3 (mean error 0.47 against 0.65 %); if the simulation were 1 % low everywhere it would be 4 against 7.
+- What stays: with gas set free below the gates Shakhov moves the other way and is nearer whatever that error is. Those are 3 cases of one geometry.
 
 - **For our case (real D2 in the sub-divertor)** its pumped fraction is nearer to the particle simulation in 12 of 14 cases, the same in 1 and worse in 1 (Kn 0.3 with 12 % hot gas, -0.5 instead of -0.3 %). The 11 cases with gas from the gates: mean error 0.8 instead of 1.1 %, largest 1.8 instead of 2.1 %.
   The gain has the right sign on both sides: gas from the gates is pumped a little too much and gas set free below the gates a little too little, and Shakhov makes both smaller (+1.8 to +1.3 %; -1.0 to -0.6 %). So it can not be the known error of the simulation itself, which goes one way only.
