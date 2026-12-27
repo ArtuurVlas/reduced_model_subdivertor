@@ -1,8 +1,8 @@
 """Our solver on the gas that goes in below the gates in a traced EIRENE run (gate_trace.sh; run10_balance.py first, for alone.json), as run10_same_input.py, with the D2 coming down
   even      evenly along the gate, cosine around straight down (as before)      measured  every molecule with its own place, direction and energy
 and to see what matters:  place  measured place and energy, cosine direction      direction  measured direction and energy, even place      nolink  as measured, but energies dealt out anew: no link between energy and angle
-half1, half2: every other molecule (noise). Usage: gate_inflow.py <case> <none|eirene> <even|measured|...> ...     (env.sh)"""
-import json, os, sys
+half1, half2: every other molecule (noise). Usage: gate_inflow.py <case> <none|eirene|real> <even|measured|...> ...     (env.sh)"""
+import json, os, sys, time
 from functools import partial
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); W = os.path.abspath(HERE + "/../../.."); sys.path[:0] = [W, HERE]
@@ -39,6 +39,7 @@ if fine: coarse = size; size = lambda p: fine if np.hypot(*(ends - p).T).min() <
 print("%s: %d and %d molecules come down in %d passes" % (os.path.basename(case), *(len(a["strength"]) for a in flow.values()), -d["skip"]))
 E = np.array(d["shares"]); print("%-10s pumped %.4f, up %.4f %.4f  +- %s | n %.3g T %.0f K" % ("EIRENE", *E, np.round(d["err"], 4), x * d["n"], d["T"]))
 for name in sys.argv[3:]:
+    t0 = time.time()
     s = run10_plate.solve(geo, size, gas, surfaces=S, behind={i: x * max(r, 0) for i, r in zip(d["walls"], d["made"]) if i in behind}, collisions=choice, D=int(os.environ.get("D", 48)), S=int(os.environ.get("S", 28)),
-                          released=released, tol=1e-6, T_wall=812., zeta_pump=.05, T_max=150000., **({} if name == "even" else {"arriving": variant(name)}))
-    A = s["mesh"].area; f = np.array([*s["fractions"].values()]); print("%-10s pumped %.4f, up %.4f %.4f | %+.1f %+.1f %+.1f %% | n %.3g T %.0f K | inflow / EIRENE %.5f, %d triangles, %.0f s" % (name, *f, *(100 * (f / E - 1)), np.average(s["n"], weights=A), np.average(s["T"], weights=A * s["n"]), s["inflow"] / x / d["source"], len(A), s["time_solve"]), flush=True)
+                          released=released, tol=float(os.environ.get("TOL", 1e-6)), T_wall=812., zeta_pump=.05, T_max=150000., **({} if name == "even" else {"arriving": variant(name)}))
+    A = s["mesh"].area; f = np.array([*s["fractions"].values()]); print("%-10s pumped %.4f, up %.4f %.4f | %+.1f %+.1f %+.1f %% | n %.3g T %.0f K | inflow / EIRENE %.5f, %d triangles, %.0f s" % (name, *f, *(100 * (f / E - 1)), np.average(s["n"], weights=A), np.average(s["T"], weights=A * s["n"]), s["inflow"] / x / d["source"], len(A), time.time() - t0), *(["groups %d, their error %.2g, energy up per D2 %s eV" % (len(s["groups"]), s.get("group_error", np.nan), np.round([(r["flux"] * r["energy"]).sum() / r["flux"].sum() / 1.602e-19 for r in s["gates"].values()], 4))] if "groups" in s else []), flush=True)

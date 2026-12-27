@@ -201,7 +201,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
     own = np.zeros(mesh.B) if released is None else np.asarray(released(P) if callable(released) else released, float)
     dvm.refuse_empty(mesh, gas, own)
     speed = {g: np.hypot(*np.asarray(a["velocity"], float)[:, :2].T) for g, a in (arriving or {}).items()}           # in the plane
-    reach = dvm.speed_quadrature(min(S or 8, 8))[0][-1]                     # the speeds of dvm.solve go at least up to reach sqrt(2 k T_max / m)
+    reach = min(dvm.speed_quadrature(S or 8)[0][-1], 5.5)                   # the speeds of dvm.solve go at least up to reach sqrt(2 k T_max / m)
     if N == 1:
         if arriving:
             need = max(M_D2 / (2 * K_B) * (v.max() / reach)**2 for v in speed.values())
@@ -492,7 +492,8 @@ def choose(geometry, mesh_size, gates, accuracy, *, T_wall=300.0, T_reflect=None
     Measured on rough trial solutions: cells twice as large, 12 directions, tol 1e-3. The error of the groups is nearly the same there as on the fine mesh. Always with all
     three RATIOS: two can agree because the inflow falls in the same group, and say nothing. Only if the narrowest are needed, also with refined groups."""
     kw = {k: v for k, v in kw.items() if k not in ("D", "tol", "S", "S_hot", "start")}
-    panels, nodes, triangles, _ = build_mesh(geometry, 2 * mesh_size)
+    double = (lambda p: 2 * mesh_size(p)) if callable(mesh_size) else 2 * mesh_size
+    panels, nodes, triangles, _ = build_mesh(geometry, double)
     rough = dvm.Mesh(nodes, triangles, panels, 12)
     if released is not None:
         fine = mesh.panels if mesh else build_mesh(geometry, mesh_size)[0]
@@ -504,7 +505,7 @@ def choose(geometry, mesh_size, gates, accuracy, *, T_wall=300.0, T_reflect=None
     def trial(**groups):
         with warnings.catch_warnings(record=True) as said:
             warnings.simplefilter("always")
-            s = solve(geometry, 2 * mesh_size, gates, mesh=rough, tol=1e-3, T_wall=T_wall, T_reflect=T_reflect, released=released, absorbance=absorbance, zeta_pump=zeta_pump,
+            s = solve(geometry, double, gates, mesh=rough, tol=1e-3, T_wall=T_wall, T_reflect=T_reflect, released=released, absorbance=absorbance, zeta_pump=zeta_pump,
                       **groups, **kw)
         for w in said:                  # about this rough trial, not about the result: that is checked by itself
             warnings.warn(f"temperature groups: in a rough trial to choose the groups, so their estimated error is less certain: {str(w.message).replace(', do not trust this result', '')}"

@@ -2,7 +2,8 @@
 import numpy as np
 import pytest
 
-from collisions import dvm, model
+from collisions import dvm, groups, model
+from collisions.gas import rate_d2
 from radiosity.constants import K_B, M_D2
 from radiosity.geometry import box_geometry
 from radiosity.mesh import build_mesh
@@ -98,9 +99,116 @@ def test_refuses_what_cannot_be_right():
         dvm.solve(BOX, 0.05, REST, rate=0, arriving={"gate1": a})
 
 
-@pytest.mark.parametrize("groups", [{}, {"ratio": 2.0}])
-def test_temperature_groups_refuse_it(groups):
-    """They would leave it out without a word."""
-    a = {"place": np.array([[0.1, 0.5]]), "velocity": np.array([[0.0, -500.0, 0.0]]), "strength": np.array([1e20])}
-    with pytest.raises(ValueError, match="temperature groups"):
-        model.solve(BOX, 0.1, {**REST, "gate2": {"n": 1e18, "T": 9000.0}}, collisions="real", D=8, arriving={"gate1": a}, **groups)
+# The standard model: temperature groups (collisions/groups.py, divide)
+COLD_AND_HOT = {"gate1": [{"n": 1e19, "T": 300.0}, {"n": 5e17, "T": 6000.0}], "gate2": {"n": 5e18, "T": 300.0}}
+
+
+def mixed(N, seed=1, V=(0.0, 0.0, 0.0)):
+    """The gas of gate 1 in COLD_AND_HOT, N molecules of each part; V: drift of the hot part."""
+    a, b = (molecules(0.0, 0.15, N, x["T"], v, seed + i) for i, (x, v) in enumerate(zip(COLD_AND_HOT["gate1"], ((0.0, 0.0, 0.0), V))))
+    return {k: np.concatenate([a[k] * 1e19, b[k] * 5e17]) if k == "strength" else np.concatenate([a[k], b[k]]) for k in a}
+
+
+def test_groups_divide_molecules_as_maxwellians():
+    """Every molecule is shared out completely; the parts of the inflow and the temperatures of the gas are found back; gas at the temperature of the walls stays in group 0, its fast molecules too."""
+    a = mixed(20000)
+    E, w = groups.energies(a)
+    part, share, T = groups.divide(E, w, groups.limits_of(4.0, 5), 300.0)               # limits 600, 2400, 9600 K ...
+    assert part.min() >= 0
+    np.testing.assert_allclose(part.sum(1), 1, rtol=1e-12)
+    np.testing.assert_allclose(w @ part / w.sum(), share, atol=1e-5)
+    hot = 0.05 * 20**0.5 / (1 + 0.05 * 20**0.5)
+    np.testing.assert_allclose(share, [1 - hot, 0, hot, 0, 0], atol=0.01)
+    assert T[0] == pytest.approx(300, rel=0.03) and T[2] == pytest.approx(6000, rel=0.03)
+    assert w @ part @ (2 * T) == pytest.approx(w @ E, rel=2e-3)
+    cold = groups.energies(molecules(0.0, 0.15, 20000, 300.0))
+    assert groups.divide(*cold, groups.limits_of(2.0, 5), 300.0)[1][0] > 0.98
+    assert (cold[0] / 2 > 2**0.5 * 300).mean() > 0.2                                    # by their energy alone these would be hot
+
+
+def test_hottest_gas():
+    """Never more than there is, and no hot gas in cold gas."""
+    for seed in range(5):
+        assert 290 < groups.hottest(molecules(0.0, 0.15, 5000, 300.0, seed=seed)) < 330
+    assert 2000 < groups.hottest(mixed(5000)) < 6000
+    assert groups.hottest(molecules(0.0, 0.15, 5000, 3000.0)) == pytest.approx(3000, rel=0.05)
+
+
+def test_groups_keep_flux_momentum_and_energy_exactly(monkeypatch):
+    """What the groups let in, summed, is what the molecules bring: caught on its way to the solvers."""
+    a = mixed(2000, V=(2500.0, -500.0, 300.0))
+    a["velocity"][0] = [20000.0, -3000.0, 0.0]                                          # one far faster than all others
+    real, seen, total = dvm.incoming, [], np.zeros(4)
+    def incoming(mesh, gas, c, ref, n0, T0, arriving=None, q=None):
+        out = real(mesh, gas, c, ref, n0, T0, arriving, q)
+        seen.append((mesh, c, q, n0, np.sqrt(2 * K_B * T0 / M_D2), out[1]))
+        return out
+    class Enough(Exception):
+        pass
+    def solve(geometry, mesh_size, gas, *, arriving, mesh, T_max, **kw):
+        c, q, ref = dvm.speeds(8, T_max / 300.0)
+        incoming(mesh, gas, c, ref, 1e19, 300.0, arriving, q)
+        raise Enough
+    monkeypatch.setattr(dvm, "incoming", incoming)
+    monkeypatch.setattr(dvm, "solve", solve)
+    with pytest.raises(Enough):
+        groups.solve(BOX, 0.05, COLD_AND_HOT, D=16, arriving={"gate1": a})
+    assert len(seen) > 4
+    for mesh, c, q, n0, v0, gin in seen:
+        P = mesh.panels
+        k = P["label"] == "gate1"
+        N = np.stack([P["p1"][:, 1] - P["p0"][:, 1], P["p0"][:, 0] - P["p1"][:, 0]], 1)
+        flux = (mesh.w * np.clip(-(N @ np.stack([mesh.ex, mesh.ey])), 0, None)[:, :, None, None] * gin * (q * c)[:, None])[k].sum(0) * n0 * v0
+        total += [flux[..., 0].sum(), *(np.einsum("ds,di,s->i", flux[..., 0], np.stack([mesh.ex, mesh.ey], 1), c) * v0), (flux[..., 0].sum(0) @ c**2 + flux[..., 1].sum()) * v0**2]
+    w, v = a["strength"], a["velocity"]
+    np.testing.assert_allclose(total, [w.sum(), w @ v[:, 0], w @ v[:, 1], w @ (v**2).sum(1)], rtol=1e-11)
+
+
+@pytest.mark.parametrize("dense", [0.3, 1.0, 3.0])
+def test_groups_give_the_answer_of_the_maxwellians(dense):
+    """Free path over room size from 2 to 0.2. The limits are 3 to 4 times the noise of one sample."""
+    gas = {g: [{**x, "n": x["n"] * dense} for x in (v if isinstance(v, list) else [v])] for g, v in COLD_AND_HOT.items()}
+    a = mixed(50000)
+    a["strength"] = a["strength"] * dense
+    one, two = (groups.solve(BOX, 0.05, gas, D=24, **k) for k in ({}, dict(arriving={"gate1": a})))
+    assert two["balance"] == pytest.approx(1, abs=2e-4) and np.nanmax(np.abs(two["group_balance"])) < 1e-3
+    assert two["energy"][1] == pytest.approx(two["energy"][0], rel=5e-3)
+    assert two["inflow"] == pytest.approx(one["inflow"], rel=2e-3)
+    for k in one["fractions"]:
+        assert two["fractions"][k] == pytest.approx(one["fractions"][k], abs=1.5e-3)
+    for k in ("n", "T"):
+        assert np.average(two[k], weights=one["mesh"].area) == pytest.approx(np.average(one[k], weights=one["mesh"].area), rel=0.006)
+    for g in one["gates"]:                                                              # and what goes up, with its energy
+        number, energy = (s["gates"][g]["flux"].sum() for s in (one, two)), ((s["gates"][g]["flux"] * s["gates"][g]["energy"]).sum() for s in (one, two))
+        assert np.divide(*number) == pytest.approx(1, abs=5e-3) and np.divide(*energy) == pytest.approx(1, abs=1.2e-2)
+        assert two["hot_up"][g][0] > 0
+
+
+def test_groups_with_cold_molecules_are_dvm():
+    a = molecules(0.0, 0.15, 20000, 300.0)
+    a["strength"] = a["strength"] * 2e19
+    kw = dict(D=16, S=16, tol=1e-5, arriving={"gate1": a})
+    one, two = groups.solve(BOX, 0.05, REST, **kw), dvm.solve(BOX, 0.05, REST, rate=rate_d2, prandtl=2 / 3, es=True, accelerate=True, **kw)
+    assert len(one["groups"]) == 1
+    np.testing.assert_allclose([*one["fractions"].values()], [*two["fractions"].values()], atol=1e-9)
+    few = groups.solve(BOX, 0.05, REST, **{**kw, "S": None})                            # 8 speeds, chosen by itself, high enough for the fastest molecule
+    np.testing.assert_allclose([*few["fractions"].values()], [*one["fractions"].values()], atol=2e-4)
+
+
+def test_hot_molecules_are_seen_although_the_maxwellians_say_cold():
+    a = mixed(20000)
+    one, two = (groups.solve(BOX, 0.05, {**COLD_AND_HOT, "gate1": g}, D=16, arriving={"gate1": a}) for g in (COLD_AND_HOT["gate1"], {"n": 1e19, "T": 300.0}))
+    assert len(two["groups"]) > 1
+    np.testing.assert_allclose([*two["fractions"].values()], [*one["fractions"].values()], atol=1e-3)
+
+
+def test_standard_model_chooses_groups_and_starts_again():
+    """Trials on the rough mesh, then a start from the earlier result with another sample: same groups, few rounds; twice as many molecules per second: chosen again."""
+    one = model.solve(BOX, 0.05, COLD_AND_HOT, D=16, arriving={"gate1": mixed(20000)})
+    assert len(one["groups"]) > 1 and one["group_error"] < 0.02
+    two = model.solve(BOX, 0.05, COLD_AND_HOT, D=16, arriving={"gate1": mixed(20000, seed=7)}, start=one)
+    assert two["chosen"] is one["chosen"] and two["rounds"] <= 6
+    np.testing.assert_allclose([*two["fractions"].values()], [*one["fractions"].values()], atol=4e-3)
+    more = mixed(20000)
+    more["strength"] = more["strength"] * 2
+    assert model.solve(BOX, 0.05, COLD_AND_HOT, D=16, arriving={"gate1": more}, start=one)["chosen"] is not one["chosen"]
