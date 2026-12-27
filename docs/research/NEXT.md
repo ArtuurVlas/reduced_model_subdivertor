@@ -31,9 +31,10 @@ State 23:20:
 - **Started 2026-12-27: direction and place of the gas at the gates as input**, worktree gate-inflow, branch av/gate-inflow, core 22.
 - **After the benchmarks: direction and place of D and D2 at the gates as input.** Same cause as gate 1 coming out low (2026-12-25-why-gate1-is-low.md). Momentum per triangle is in fort.46.
 State 2026-12-27 08:20 (interactive session ends about 09:10):
-- **Gate inflow measured in EIRENE** (av/gate-inflow, 4dd3cda): run10 with D2-D2, same input: +0.1 / +0.4 / -0.4 % (pumped / gate 1 / gate 2) against -2.8 / -3.0 / +3.8 % with the even inflow. Closed loops finished, being evaluated in 2026-12-27-gate-inflow.md; then the reviewer. Not yet for collisions="real".
+- **Gate inflow measured in EIRENE** (av/gate-inflow, 4dd3cda): run10 with D2-D2, same input: +0.1 / +0.4 / -0.4 % (pumped / gate 1 / gate 2) against -2.8 / -3.0 / +3.8 % with the even inflow. Closed loop, run10 plasma: +1.4 / +0.6 / -0.8 % (was -1.9 / -4.3 / +5.1); test plasma -0.1 / +0.2 / -0.1 % (d6a6882, note finished). With the reviewer. Open: pumped +1.4 % in the loop and +2.1 % in free flight, not from the solver; clue: 5-9 % more D2 on the walls next to the pump than in EIRENE. Not yet for collisions="real".
 - **Groups with Shakhov in the cold group** (f35ce53 on av/benchmarks): reviewed (findings_shakhov.md), note corrected. Outcome: an option, ES-BGK stays the default, one model for a whole series.
 - **Box with a hot beam** as benchmark (65011df on av/manufactured), balance check per group (6d1259c) not reviewed.
+- **tests/test_box_regression.py: 2 of 3 fail in this Python environment** (numpy 1.26.4), also on the commit that made the test (06fc459), so not from later changes. Differences 1e-13 to 1e-12 relative, pumped fraction 1e-15. Replace "bit identical" by a tolerance of about 1e-11.
 - **Next:** 1. read the last reports, review gate inflow and the balance check. 2. Merge av/benchmarks, av/manufactured, av/atoms, av/gate-inflow into this branch (manufactured and atoms conflict in dgsweep.c and dvm.py), then all tests. 3. Default model for real D2: with the user. 4. Gate inflow for collisions="real" and for D.
 - **Asked the user, no answer yet:** draft for the SOLPS-ITER developers about the masses on the D-D2 cards; default model.
 
