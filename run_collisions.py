@@ -1,36 +1,42 @@
-"""Run a case file with collisions between the molecules (collisions/dvm.py), next to the result without them.
+"""Run a case file with collisions between the molecules (collisions/model.py), next to the result without them.
 
-Usage:  python run_collisions.py [case.toml] [--prandtl 0.6667] [--directions 48] [--speeds 12] [--save]
+Usage:  python run_collisions.py [case.toml] [--collisions real|eirene] [--directions 48] [--speeds 12] [--save]
+real (default): the standard model, ES-BGK with the measured viscosity of D2 and temperature groups. eirene: as EIRENE does, to compare with it (the default before version 2).
 Same case files as run.py; its [run] and [montecarlo] parts are not used.
 --save writes summary.txt, fields.png and result.npz (fields per triangle, returning molecules per gate) to a new results folder.
 """
 import argparse
 import sys
+import time
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from collisions.dvm import solve
+from collisions import model
 from radiosity.constants import K_B
 from run import HERE, CaseError, load_case, new_results_dir
 
 
-def run(case, prandtl=1.0, directions=48, speeds=12):
-    """(without collisions, with collisions, summary)"""
+def run(case, collisions="real", directions=48, speeds=None):
+    """(without collisions, with collisions, summary). speeds: default 12, for "real" as many as the temperatures ask for"""
     gates = {g: v for g, v in case["gates"].items() if len(v)}
-    kw = dict(zeta_pump=case["zeta"], absorbance=case["absorbance"], T_wall=case["T_wall"], T_reflect=case["T_reflect"], D=directions, S=speeds)
-    free = solve(case["geometry"], case["mesh_size"], gates, rate=0, **kw)
-    full = solve(case["geometry"], case["mesh_size"], gates, mesh=free["mesh"], start=free, accelerate=True, prandtl=prandtl, **kw)
+    kw = dict(zeta_pump=case["zeta"], absorbance=case["absorbance"], T_wall=case["T_wall"], T_reflect=case["T_reflect"], D=directions)
+    t0 = time.perf_counter()
+    free = model.solve(case["geometry"], case["mesh_size"], gates, collisions="none", S=speeds or 12, **kw)
+    t1 = time.perf_counter()
+    full = model.solve(case["geometry"], case["mesh_size"], gates, collisions=collisions, mesh=free["mesh"], S=speeds if collisions == "real" else speeds or 12, **kw)
+    t2 = time.perf_counter()
+    name = f"standard model (ES-BGK, viscosity of D2), {len(full['groups'])} temperature group(s)" if collisions == "real" else "BGK with EIRENE's rate"
     area = full["mesh"].area
-    lines = [f"{len(area)} triangles, {2 * directions} directions, {speeds} speeds, {'BGK' if prandtl == 1 else f'Shakhov, Pr {prandtl:.3f}'}",
+    lines = [f"{len(area)} triangles, {2 * directions} directions, {name}",
              f"{'':28}{'no collisions':>15}{'collisions':>15}"]
     for k in full["fractions"]:
         lines.append(f"{'fraction ' + k:28}{free['fractions'][k]:15.4f}{full['fractions'][k]:15.4f}")
     for name, f in (("mean density [m^-3]", lambda s: s["n"]), ("mean pressure [Pa]", lambda s: s["n"] * K_B * s["T"]), ("mean temperature [K]", lambda s: s["T"])):
         lines.append(f"{name:28}{np.average(f(free), weights=area):15.4g}{np.average(f(full), weights=area):15.4g}")
     lines.append(f"{'particle balance - 1':28}{free['balance'] - 1:15.1e}{full['balance'] - 1:15.1e}")
-    lines.append(f"{'time [s]':28}{free['time_solve']:15.1f}{full['time_solve']:15.1f}")
+    lines.append(f"{'time [s]':28}{t1 - t0:15.1f}{t2 - t1:15.1f}")
     return free, full, "\n".join(lines)
 
 
@@ -46,12 +52,12 @@ def figure(s):
 def main(argv=None, root=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("case", nargs="?", default=HERE / "case.toml")
-    ap.add_argument("--prandtl", type=float, default=1.0, help="1 = BGK (as EIRENE), 0.6667 = Shakhov (right heat conduction)")
+    ap.add_argument("--collisions", choices=("real", "eirene"), default="real", help="real: standard model; eirene: as EIRENE, to compare with it")
     ap.add_argument("--directions", type=int, default=48, help="over half a turn")
-    ap.add_argument("--speeds", type=int, default=12)
+    ap.add_argument("--speeds", type=int, default=None, help="default 12; standard model: chosen from the temperatures")
     ap.add_argument("--save", action="store_true")
     a = ap.parse_args(argv)
-    _, full, text = run(load_case(Path(a.case)), a.prandtl, a.directions, a.speeds)
+    _, full, text = run(load_case(Path(a.case)), a.collisions, a.directions, a.speeds)
     print(text)
     if not a.save:
         return None
@@ -62,7 +68,7 @@ def main(argv=None, root=None):
     fig.savefig(d / "fields.png", dpi=120)
     plt.close(fig)
     gates = {f"{g}_{k}": v for g, r in full["gates"].items() for k, v in r.items()}
-    np.savez_compressed(d / "result.npz", nodes=full["mesh"].xy, triangles=full["mesh"].tri, n=full["n"], u=full["u"], T=full["T"], q=full["q"], **gates)
+    np.savez_compressed(d / "result.npz", nodes=full["mesh"].xy, triangles=full["mesh"].tri, n=full["n"], u=full["u"], T=full["T"], **({"q": full["q"]} if "q" in full else {}), **gates)
     print(f"saved to {d}")
     return d
 

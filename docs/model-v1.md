@@ -1,4 +1,6 @@
 # Model version 1 (27 December 2026)
+**Followed by version 2 (`docs/model-v2.md`).** This page describes the state at the tags below.
+
 Tag **`model-v1`**, and **`model-v1.1`** with the same solver, this page corrected after review and a sharper test. The first version of the sub-divertor model with collisions that is good enough to build on. A fixed point to go back to, not the final model.
 
 ## Go back to it

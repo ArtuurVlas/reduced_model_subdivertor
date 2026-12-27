@@ -1,0 +1,34 @@
+{
+ "measured": {
+  "pumped": 0.23186452636628088,
+  "gate1": 0.4216611333256617,
+  "gate2": 0.3464613068343261,
+  "mean density": 8.155140713712016e+18,
+  "mean temperature": 363.21921316416257,
+  "groups": 4
+ },
+ "measured, dense": {
+  "pumped": 0.26403651542893225,
+  "gate1": 0.39990980300444445,
+  "gate2": 0.336076589459229,
+  "mean density": 7.807653593041854e+19,
+  "mean temperature": 413.2463161502962,
+  "groups": 6
+ },
+ "measured, warm walls and partly absorbing gate": {
+  "pumped": 0.30979329211475987,
+  "gate1": 0.31498282584006254,
+  "gate2": 0.3752398200830978,
+  "mean density": 6.910337750789765e+18,
+  "mean temperature": 810.0946511234397,
+  "groups": 3
+ },
+ "measured at gate 1 only": {
+  "pumped": 0.21878590151874297,
+  "gate1": 0.3805994010773309,
+  "gate2": 0.40060041538465113,
+  "mean density": 9.315958533305485e+18,
+  "mean temperature": 344.0533986166979,
+  "groups": 4
+ }
+}

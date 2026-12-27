@@ -42,7 +42,10 @@ State 2026-12-27 08:20 (interactive session ends about 09:10):
 - **Continuum end closed (27 Dec, user asked for it):** lid-driven cavity against Navier-Stokes, 2026-12-27-continuum-cavity.md, in benchmarks.py and the tests. Not reviewed.
 - **Draft report on the H-H2 card masses:** 2026-12-27-draft-report-H-H2-card-masses.md, sent to the user, who sends it.
 - **Version 1 fixed (27 Dec 11:35, user's wish: a state to go back to):** tag model-v1 (19ff6de), docs/model-v1.md, stored answers in tests/test_version1.py; branch and tag pushed to GitHub. New work on branches from this tag; run test_version1.py after every change of the solver.
-- **User said yes (27 Dec), running:** measured inflow for the standard model (worktree real-inflow, av/real-inflow) and the size of the rotation of D2 (worktree rotation, av/rotation); reviewer on the cavity, the switch of the standard model and version 1 (reviewer/findings_v1.md).
+- **Version 1 reviewed (findings_v1.md), corrected as model-v1.1 (4fc0250), same solver.**
+- **Version 2 (27 Dec):** tag model-v2, docs/model-v2.md: measured inflow for the standard model, reviewed (findings_real_inflow.md). Inflow of run10 against particle simulation: pumped -1.2 %, gates 0.1 %. Known limit: fast narrow beams in dense gas (groups sort products by temperature only).
+- **Running (user said yes 27 Dec):** size of the rotation of D2 (worktree rotation, av/rotation). Then to the reviewer.
+- **Next:** closed loop with the standard model on run10 (frozen plasma); speed of the groups (166 s against 5 s); then prepare the SOLPS run with a plasma that responds and ask.
 - **Work plan, agreed with the user (27 Dec):** 1. D2 only, fixed plasma: version 1, plus the measured inflow for the standard model. 2. The same with a plasma that responds (SOLPS run: prepare it, then ask with script, partition, nodes, cores, walltime). 3. D atoms at the same quality, then helium or neon if the user needs them. Another machine: open.
 - **Later:** gate inflow for D. Only if longer EIRENE runs show it: pumped excess in the run10 loop.
 

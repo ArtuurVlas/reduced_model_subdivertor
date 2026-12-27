@@ -30,6 +30,16 @@ def test_saved_result(tmp_path):
     assert (d / "fields.png").exists() and "fraction pumped" in (d / "summary.txt").read_text()
 
 
+def test_the_model_can_be_chosen(tmp_path, capsys):
+    pumped = {}
+    for name in ("real", "eirene"):
+        run_collisions.main([_case(tmp_path), "--collisions", name, *FAST])
+        out = capsys.readouterr().out
+        assert ("standard model" in out) == (name == "real")
+        pumped[name] = float(next(x for x in out.splitlines() if x.startswith("fraction pumped")).split()[-1])
+    assert pumped["real"] != pumped["eirene"]
+
+
 def test_hot_walls_heat_the_gas(tmp_path, capsys):
     run_collisions.main([_case(tmp_path, wall=("T_wall = 300.0", "T_wall = 800.0")), *FAST])
     line = next(x for x in capsys.readouterr().out.splitlines() if x.startswith("mean temperature"))
