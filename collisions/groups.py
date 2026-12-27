@@ -262,7 +262,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
         """Groups that do not close, as text; empty if all is well."""
         gap, _ = balance()
         return "; ".join(f"group {k} of {N}: {abs(gap[k]):.1%} of its molecules missing or too many, {cut_off[k]:.1%} of its collisions where its density came out negative"
-                         for k in range(N) if gap[k] == gap[k] and max(abs(gap[k]) / GAP, cut_off[k] / CUT) > 1)
+                         for k in range(N) if abs(gap[k]) > GAP)
 
     def filled(k, num, sec):
         """Is anybody that hot? Not if the collisions bring less than a hundredth of tol there, of the molecules and of their energy."""
@@ -338,6 +338,8 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
     gap, through = balance()
     if wrong():
         warnings.warn(f"hot groups: the balance does not close, do not trust this result ({wrong()})")
+    elif (cut_off[gap == gap] > CUT).any():
+        warnings.warn(f"hot groups: the density of group {np.nanargmax(np.where(gap == gap, cut_off, np.nan))} of {N} came out negative in places and was set to zero there, with {cut_off[gap == gap].max():.1%} of its collisions")
     ret = {g: dict(r) for g, r in s["gates"].items()}           # what leaves through the gates: group 0, then the hot groups with their own speeds
     loss, num, mom, sec, third = exchange(n, u, T, limits, dev, flux)
     for k in range(1, N):

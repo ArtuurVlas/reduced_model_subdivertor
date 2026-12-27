@@ -98,8 +98,9 @@ def test_a_steady_state_that_is_no_solution_is_refused(monkeypatch):
     mesh = dvm.Mesh(X, t, P, 16)
     with pytest.raises(RuntimeError, match="not a solution .*group 1 of 2"):
         hot_beam(mesh, 0.2, monkeypatch)
-    monkeypatch.setattr(groups, "GAP", np.inf), monkeypatch.setattr(groups, "CUT", np.inf)
-    s = hot_beam(mesh, 0.2, monkeypatch)
+    monkeypatch.setattr(groups, "GAP", np.inf)
+    with pytest.warns(UserWarning, match="group 1 of 2 came out negative"):
+        s = hot_beam(mesh, 0.2, monkeypatch)
     assert np.abs(s["group_balance"]).max() > 0.02 and s["cut_off"].max() > 0.5 and s["history"][-1] < 1e-6
 
 
