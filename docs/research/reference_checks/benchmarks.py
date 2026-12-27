@@ -73,14 +73,14 @@ for c, kn in (("su1", 1), ("su05", .5), ("su01", .1)):
     case("warm", f"cavity, walls 263-283 K, Kn {kn}", "C", .5, "published2/thermal_cavity.py", new(c), (20, 40), lambda r: {"T rms": r["rms_and_max_percent"]["fdm"]["T"][0], "q rms": r["rms_and_max_percent"]["fdm"]["qy"][0], "u rms": r["rms_and_max_percent"]["fdm"]["ux"][0]})
 for c, kn in (("030", .3), ("013", .13), ("005", .05)):
     case("hot", f"cavity, bottom 600 K, rest 300 K, Kn {kn}", "C", .2, lambda model: f"published2/{'hot_walls_groups' if model in GROUPS else 'heated_cavity'}.py", lambda model, m, c=c: ["cavity", c, model, m, 48] if model in GROUPS else new(c)(model, m), (20, 40),
-         lambda r: {"heat": r["percent"]["bottom"]["mean"], "q rms": r["percent"]["centre"]["rms"]}, ALL)
+         lambda r: {"heat": r["gates"]["percent"]["heat"] if "gates" in r else r["percent"]["bottom"]["mean"], "q rms": r["percent"]["centre"]["rms"]}, ALL)
 for c in ("4_25", "4_05", "4_01", "10_25", "10_05"):
     ratio, kn = c.split("_")
     case("plates", f"plates, T ratio {ratio}, Kn {float(kn) / 10:g}", "C", .6, lambda model: f"published2/plates{'_groups' * (model in GROUPS)}.py", lambda model, m, c=c: [c, model, m, 48] if model in GROUPS else new(c, extra=(32,))(model, m), (16, 32),
          lambda r: {"heat": r["rms_and_max_percent"]["dsmc"]["heat_percent"], "T rms": r["rms_and_max_percent"]["dsmc"]["T"][0]}, ALL)
 for kn in ("0.2", "1", "5"):
     case("bar", f"solid hot bar in a cold box, Kn {kn}", "C", 1, lambda model: f"published2/{'hot_walls_groups' if model in GROUPS else 'beam'}.py", lambda model, m, kn=kn: ["bar", f"{kn}_0.81", model, m, 48] if model in GROUPS else new(f"{kn}_0.81")(model, m), (4, 8),
-         lambda r: {"heat": r["percent"]["heat"], "force": r["percent"]["force_x"]}, ALL)
+         lambda r: (lambda p: {"heat": p["heat"], "force": p["force_x"]})(r["gates"]["percent"] if "gates" in r else r["percent"]), ALL)
 for beam, kn in (("8", "10.0"), ("8", "1.0"), ("8", "0.3"), ("8", "0.1"), ("3", "1.0"), ("3", "0.3")):
     case("gas", f"hot gas beam ({beam} x 300 K) into cold gas, Kn {kn}", "C", .1, "gas_beam_box.py", lambda model, m, a=(beam, kn): [*a, model, m], (20, 40), lambda r: {f"{q} rms": r["rms_max_mean_percent"][q][0] for q in ("n", "T")}, tuple(m for m in ALL if m != "EIRENE"))
 for c, mach in (("su205", 2.05), ("hu65", 6.5), ("hu90", 9)):
