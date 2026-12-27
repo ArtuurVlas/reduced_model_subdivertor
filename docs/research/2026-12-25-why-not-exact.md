@@ -1,4 +1,4 @@
-# Where the collision model stops being exact (2026-12-25)
+# Where the collision model stops being exact (2026-12-25, sizes measured 2026-12-26)
 
 **Short answer.** The derivation shows it without any simulation. Three steps lose exactness for good:
 1. **One collision rate per pair of groups.** In reality fast pairs collide more often than slow ones.
@@ -6,6 +6,7 @@
 3. **Collisions inside a group are a relaxation, not collisions.** For the cold gas (group 0) this stays, however many groups there are. In a cold gas it is the only collision term.
 
 Narrower groups repair none of the three completely, because groups divide the gas by *temperature*, not by speed or direction. So the model goes to a limit close to the exact solution, but not to the exact solution.
+**How much it costs** (JT-60SA sub-divertor, pumped fraction): +1.3 % in cold gas at Kn 1, -0.65 % with a wide mix of temperatures at Kn 1, -1.2 % at Kn 0.3. No single step is larger than about 1 %.
 No law of physics forbids an exact match. It needs the collision integral on the full distribution, which is far too expensive here (last section).
 
 The exact solution here is the Boltzmann equation with the cross section table of `collisions/gas.py`, scattering evenly in all directions. The particle simulation solves that equation.
@@ -63,7 +64,7 @@ The target is an ES-BGK Gaussian in group 0 (`dvm.py:223`) and a Maxwellian with
 | Narrow beam | 1.00 | 0.33 |
 
   ES-BGK gets stress and heat flux right by having **three times fewer** collisions, each of which wipes out everything. Gas that enters through a gate as a beam then flies about three times too far before it is scattered.
-- **Exact only if** the gas is a Maxwellian, or in the two limits. In dense gas only stress and heat flux matter. In very thin gas there are no collisions. In between (Kn about 1) the error is largest.
+- **Exact only if** the gas is a Maxwellian, or in the two limits. In dense gas only stress and heat flux matter. In very thin gas there are no collisions. In between (Kn about 1) the error should be largest; here it was measured in cold gas at Kn 1 only.
   Gross and Jackson said the same of such models in 1959: right for the fluid properties, with their main defects towards free molecular flow.
 
 ### Does "converges to particle simulation as the ratio goes to 1" follow?
@@ -72,16 +73,52 @@ It does **not** follow for a room with walls and gates, for real D2, or for grou
 Measured in the room (wide mix, Kn 1): the pumped fraction goes 0.2695, 0.2704, 0.2708 with ratio 2, 1.41, 1.19. The exact value is 0.2722.
 
 ## How large is every step?
-<!--T-->
-**Provisional (23:30): the last runs, with a shorter time step, are still going.** Change in %, each step on top of the one before. Real D2 cross section, JT-60SA sub-divertor, groups a factor 1.41 apart.
+**Every step is at most about 1 %.** In cold gas the relaxation inside the group (step 5) is nearly everything. With hot gas the products from a few moments (step 3) matter most.
+Measured with a particle simulation in which the steps are switched on one after the other. Change in %, each step on top of the one before (so the sizes depend a little on the order).
+JT-60SA sub-divertor, cross section of `gas.py`, groups a factor 1.41 apart. "Wide mix": the flux shared equally by gas of 300, 1000, 3000 and 10 000 K.
 
-| Step | Cold gas, Kn 1: pumped | Wide mix, Kn 1: pumped | Wide mix, Kn 0.3: pumped | Wide mix, Kn 0.3: mean density / temperature |
-|---|---|---|---|---|
-| 2. One rate per pair of groups | +0.16 +- 0.04 | 0.0 +- 0.1 | -0.4 +- 0.05 | +0.2 / -0.4 |
-| 5. Relaxation inside a group | **+1.1 +- 0.05** | -0.2 +- 0.1 | 0.0 +- 0.05 | -0.2 / 0.0 |
-| 3. Products from a few moments | does not exist | **-0.5 +- 0.1** | **-1.0 +- 0.2** | -1.6 / +1.1 |
-| 4. One Gaussian per group | does not exist | -0.1 +- 0.1 | -0.3 +- 0.1 | -0.7 / +0.6 |
-<!--/T-->
+**Pumped fraction**
+
+| Step | Cold gas, Kn 1 | Wide mix, Kn 1 | Wide mix, Kn 0.3 |
+|---|---|---|---|
+| 2. One rate per pair of groups | +0.16 +- 0.04 | 0.0 +- 0.05 | -0.4 +- 0.05 |
+| 5. Relaxation inside a group | **+1.1 +- 0.05** | -0.2 +- 0.05 | 0.0 +- 0.05 |
+| 3. Products from a few moments | does not exist | **-0.5 +- 0.1** | **-0.95 +- 0.1** |
+| 4. One Gaussian per group | does not exist | -0.15 +- 0.1 | -0.35 +- 0.15 |
+| Sum: the model, in particles | +1.3 +- 0.05 | -0.9 +- 0.15 | -1.5 +- 0.2 |
+| **Our solver against the exact simulation** | **+1.3 +- 0.05** | **-0.65 +- 0.1** | **-1.2 +- 0.2** |
+| Not explained (solver minus sum) | 0.0 | +0.3 +- 0.15 | +0.4 +- 0.2 |
+
+**The rest: gate 1 / gate 2 / mean density / mean temperature.** Fractions within about 0.1, density and temperature within about 0.2.
+
+| Step | Cold gas, Kn 1 | Wide mix, Kn 1 | Wide mix, Kn 0.3 |
+|---|---|---|---|
+| 2 | -0.1 / 0.0 / +0.1 / 0.0 | 0.0 / -0.1 / 0.0 / -0.1 | +0.2 / +0.1 / +0.2 / -0.4 |
+| 5 | -0.5 / -0.2 / +0.7 / 0.0 | 0.0 / +0.1 / -0.3 / +0.1 | 0.0 / 0.0 / -0.2 / 0.0 |
+| 3 | - | +0.5 / -0.2 / -0.6 / +0.1 | +0.75 / +0.15 / -1.6 / +1.1 |
+| 4 | - | +0.1 / 0.0 / -0.1 / +0.2 | +0.3 / +0.1 / -0.7 / +0.6 |
+| Our solver | -0.5 / -0.3 / +0.9 / 0.0 | +0.45 / 0.0 / -1.25 / +1.1 | +0.9 / +0.3 / -2.3 / +2.0 |
+
+**What matters**
+- **The two effects have opposite signs.** Cold gas alone is pumped too well, gas with a hot part too little. In a real case with a little hot gas they partly cancel, which is luck.
+- **Step 5 does not simply add up.** It is +1.1 % in cold gas but at most 0.2 % in the wide mix. Why was not looked into.
+- **Is it worth removing? Not now.** The cross section itself is known only within 25 % to a factor 2 between 1 and 100 eV, and EIRENE's own collision model is 2-5 % off against the same simulation (2026-12-25-model-comparison.md).
+  If anything, step 5 in the cold gas: it is the largest single step, concerns one group only, and has a published remedy (more decay rates, last section). Step 3 needs the full distribution of both partners, so nearly the full collision integral.
+- **Another test gives the same order:** a box without gates with a hot beam, against the particle simulation of a reviewer. Rms density error 0.6 % at Kn 1 and 1.9 % at Kn 0.3; here 1.3 and 2.4 %.
+  There narrower groups help much at Kn 0.3 (1.9, 1.2, 0.65 % for a factor 2.8, 2, 1.5). Here they helped little at Kn 1 (0.2695, 0.2704, 0.2708).
+
+**How far to trust it**
+- Error bars: statistics, and the spread between two cell sizes (12 and 7 mm), time steps (a factor 2 to 4) and random numbers. The cold case rests on one long run per step, with a shorter one on 7 mm cells that agrees within 0.2 %.
+- **Steps 2, 3 and 5 stand clear of the numerical error where they are 0.2 % or more. Step 4 only barely**, and at Kn 1 not at all.
+- **The sum does not close with hot gas.** The solver and the same model in particles differ by 0.3-0.4 % in the pumped fraction and 0.7-0.9 % in temperature. In cold gas they agree within 0.05 %.
+  Tested: a finer mesh, twice the directions and more speeds in the solver change the pumped fraction by 0.05 % at most. The density per group comes closer with a shorter time step in the particles (5 % off, then 2 %), the totals do not. The cause is open.
+- The exact simulation at Kn 0.3 still shifts by 0.2 % between the two longest time steps; below that no change was seen (0.3356, 0.3364, 0.3360 +- 0.0003 for a time step of 0.5, 0.25 and 0.1). All steps shift with it, so their sizes do not.
+
+**Corrected on 2026-12-26: the first runs had two mistakes, and their numbers for steps 3 and 5 with hot gas are void.**
+1. The relaxation came after the pair collisions but used the moments from before them. That lost a little energy in every step, and it added up. This was the "time step problem" at Kn 0.3 (0.3318 against 0.3341). In the right order: 0.3353 at the time step that gave 0.3318.
+2. Groups with fewer than 30 molecules counted in a cell used old moments. In step 3 that lost 7 % of the incoming energy in a test. Now such pairs, and second collisions within one time step, are done as real collisions.
+   They carry 2-9 % of the colliding energy at Kn 1 and 6-24 % at Kn 0.3, less with a shorter time step. So step 3 may be slightly larger than the table says.
+Void: all of `new/`, and in `out/` all `broad_*` runs with modes other than 000 or 100 (so also the comparisons with them in `det.txt`). Valid: `final/` (except the file named WRONG), 110 in `fixed/`, and in `out/` 000 and 100, for cold gas also 110.
 
 ## Shared with the particle simulation: right against it is not right for real D2
 - **Scattering evenly in all directions.** Real fast molecules are deflected less. The table is chosen to give the right viscosity (up to 0.75 eV) or momentum transfer (above 1.3 eV).
@@ -99,4 +136,4 @@ None of these was measured here.
 
 The papers of 1959, 2013 and 2014 were only read as abstract or search result. The one of 2004 was read (note of 2026-12-24 on hot molecules).
 
-Scripts: `reference_checks/hot_molecules/step_dsmc.py` and `step_dsmc.c` (particle simulation in which steps 2, 3 and 5 can be switched on one by one). Results: `/scratch/leuven/380/vsc38070/claude_keep/exactness/`.
+Scripts: `reference_checks/hot_molecules/step_dsmc.py` and `step_dsmc.c` (particle simulation in which steps 2, 5, 3 and 4 can be switched on one after the other: modes 000, 100, 110, 111, 112). Results: `/scratch/leuven/380/vsc38070/claude_keep/exactness/` (`log_final.txt`, `final/`; `steps.py` makes the differences).
