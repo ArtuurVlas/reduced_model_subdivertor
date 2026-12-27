@@ -36,24 +36,30 @@ def collect(folder):
     print(len(out), "runs")
 
 
-def sturdy():
+def sturdy(only=None):
     """No reference: do both variants find a solution in the sub-divertor (30 mm mesh) where it gets hard: dense gas, a pump that takes 30 % or everything, only cold gas, 12 % at 20000 K, or everything hot and drifting?"""
     sys.path.insert(0, str(HERE / "published"))
     import time
-    from common import groups, negative
+    from common import groups, negative, steady
     from radiosity.geometry import load_geometry
     geo = load_geometry(str(HERE.parents[2] / "geometries/jt60sa_subdivertor.toml"))
     inflow = {"cold": lambda n: {"gate1": [{"n": n, "T": 300.0}], "gate2": [{"n": n, "T": 300.0}]},
               "12 % of the flux at 20000 K": lambda n: {g: [{"n": .88 * n, "T": 300.0}, {"n": .12 * n * (300 / 20000)**.5, "T": 20000.0}] for g in ("gate1", "gate2")},
               "all hot, drifting": lambda n: {"gate1": [{"n": n, "T": 1500.0, "V": [-500, -500, 0]}], "gate2": [{"n": n, "T": 1000.0, "V": [300, -500, 0]}]}}
     for name, gas in inflow.items():
+        if only and not name.startswith(only):
+            continue
         for n in (3.6e19, 3.6e20, 1.8e21):
             for pump in (.3, 1.0):
                 for model, es in (("groups", True), ("groups Shakhov", False)):
                     t = time.time()
+                    solve = lambda part, start: groups.solve(geo, .03, gas(n * part), es=es, zeta_pump=pump, start=start)
                     try:
-                        s = groups.solve(geo, .03, gas(n), es=es, zeta_pump=pump)
-                        out = dict(pumped=round(float(s["fractions"]["pumped"]), 5), balance=round(float(s["balance"]), 5), negative=None if es else negative(s))
+                        try:
+                            s, how = solve(1, None), "at once"
+                        except RuntimeError:
+                            s, how = steady(solve), "from thinner gas in steps"
+                        out = dict(how=how, pumped=round(float(s["fractions"]["pumped"]), 5), balance=round(float(s["balance"]), 5), negative=None if es else negative(s))
                     except RuntimeError as e:
                         out = dict(failed=str(e)[:120])
                     print(json.dumps(dict(inflow=name, n=n, pump=pump, model=model, seconds=round(time.time() - t, 1), **out)), flush=True)
@@ -97,4 +103,4 @@ def main():
 
 
 if __name__ == "__main__":
-    collect(sys.argv[2]) if sys.argv[1:2] == ["collect"] else sturdy() if sys.argv[1:2] == ["sturdy"] else main()
+    collect(sys.argv[2]) if sys.argv[1:2] == ["collect"] else sturdy(*sys.argv[2:]) if sys.argv[1:2] == ["sturdy"] else main()
