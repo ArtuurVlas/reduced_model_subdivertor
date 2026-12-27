@@ -33,9 +33,11 @@ State 23:20:
 State 2026-12-27 08:20 (interactive session ends about 09:10):
 - **Gate inflow measured in EIRENE** (av/gate-inflow, 4dd3cda): run10 with D2-D2, same input: +0.1 / +0.4 / -0.4 % (pumped / gate 1 / gate 2) against -2.8 / -3.0 / +3.8 % with the even inflow. Closed loop, run10 plasma: +1.4 / +0.6 / -0.8 % (was -1.9 / -4.3 / +5.1); test plasma -0.1 / +0.2 / -0.1 % (d6a6882, note finished). With the reviewer. Open: pumped +1.4 % in the loop and +2.1 % in free flight, not from the solver; clue: 5-9 % more D2 on the walls next to the pump than in EIRENE. Not yet for collisions="real".
 - **Groups with Shakhov in the cold group** (f35ce53 on av/benchmarks): reviewed (findings_shakhov.md), note corrected. Outcome: an option, ES-BGK stays the default, one model for a whole series.
-- **Box with a hot beam** as benchmark (65011df on av/manufactured), balance check per group (6d1259c) not reviewed.
-- **tests/test_box_regression.py: 2 of 3 fail in this Python environment** (numpy 1.26.4), also on the commit that made the test (06fc459), so not from later changes. Differences 1e-13 to 1e-12 relative, pumped fraction 1e-15. Replace "bit identical" by a tolerance of about 1e-11.
-- **Next:** 1. read the last reports, review gate inflow and the balance check. 2. Merge av/benchmarks, av/manufactured, av/atoms, av/gate-inflow into this branch (manufactured and atoms conflict in dgsweep.c and dvm.py), then all tests. 3. Default model for real D2: with the user. 4. Gate inflow for collisions="real" and for D.
+- **Box with a hot beam** as benchmark (65011df on av/manufactured), final 8ff2ee2; balance check per group (6d1259c) with the reviewer.
+- **Merged 2026-12-27 08:24 into this branch:** av/benchmarks (4caafb4), av/gate-inflow (d6a6882), av/atoms (108cb1a), av/manufactured (8ff2ee2); state before: tag before-merge-1227. Corrections from here on go on this branch, not on the four.
+  Found in the merge: the temperature groups left out the measured inflow (arriving) without a word; now refused (137673c). Groups with plates: balance per group closes to 5e-5.
+  tests/test_box_regression.py failed since it was made in this environment: rounding (1e-12) and another numbering of the nodes by gmsh; now compared to rounding, node by node.
+- **Next:** 1. findings_box.md and findings_gate_inflow.md of the reviewer, corrections here. 2. Default model for real D2: with the user (advice: groups with ES-BGK). 3. Gate inflow for collisions="real" (split over the groups by energy) and for D. 4. Pumped +1.4 % in the run10 loop: D2 on the walls next to the pump, 5-9 % more than EIRENE. 5. benchmarks.py on the merged code (65 min on one core).
 - **Asked the user, no answer yet:** draft for the SOLPS-ITER developers about the masses on the D-D2 cards; default model.
 
 ## FIRST (user, 2026-12-25 about 12:00; goes before the ladder below)
