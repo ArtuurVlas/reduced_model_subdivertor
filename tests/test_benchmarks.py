@@ -147,7 +147,8 @@ def test_heat_between_plates_of_1200_and_300_K(second_round):
 
 
 def test_dense_gas_becomes_navier_stokes():
-    """Lid-driven cavity, Re 100, against the table of Marchi et al. 2009 (1024 x 1024 cells): slip and compression fall with the lid speed, and what is left without them is the error of the mesh."""
+    """Lid-driven cavity, Re 100, against the table of Marchi et al. 2009 (1024 x 1024 cells): slip and compression fall with the lid speed, and what is left without them is the error of the mesh.
+    Too coarse to see a viscosity that is wrong by a few percent; tests/test_version1.py does."""
     script, r = ROOT / "docs/research/reference_checks/published2/continuum_cavity.py", {}
     runs = {U: subprocess.Popen([sys.executable, str(script), "100", str(U), "ES-BGK", "24", "24"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) for U in (0.2, 0.1)}
     for U, p in runs.items():

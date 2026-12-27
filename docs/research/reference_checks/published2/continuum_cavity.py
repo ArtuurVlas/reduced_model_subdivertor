@@ -1,4 +1,4 @@
-"""The continuum end: square cavity with a lid at uniform speed against the incompressible Navier-Stokes solution of Marchi, Suero & Araki 2009 (1024 x 1024 cells, stated error below 1e-4 of the lid speed;
+"""The continuum end: square cavity with a lid at uniform speed against the incompressible Navier-Stokes solution of Marchi, Suero & Araki 2009 (1024 x 1024 cells, stated error below 4e-6 of the lid speed;
 continuum_cavity.json), u on the vertical and v on the horizontal centre line, 15 points each.
 A gas is never exactly that: Re = 2 delta U / v0, so at a given Re a slower lid means a denser gas, less slip (Kn = 0.886 / delta) and less compression (Mach^2). Both must go to zero with U: the
 difference from the table has to fall with the mesh AND with U. No number is fitted. Table class: "NS" (exact for Kn -> 0, Mach -> 0).
