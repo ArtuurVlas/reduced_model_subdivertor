@@ -1,0 +1,34 @@
+{
+ "0.1": {
+  "Q_t": {
+   "mean": 0.05631,
+   "walls": 0.05545,
+   "highest_at_walls": 0.05555,
+   "lowest_at_walls": 0.05531,
+   "points": 40
+  },
+  "Q_r,v": {
+   "mean": 0.02352,
+   "walls": 0.02395,
+   "highest_at_walls": 0.02466,
+   "lowest_at_walls": 0.02326,
+   "points": 80
+  }
+ },
+ "1.0": {
+  "Q_t": {
+   "mean": 0.16133,
+   "walls": 0.1612,
+   "highest_at_walls": 0.16123,
+   "lowest_at_walls": 0.16116,
+   "points": 33
+  },
+  "Q_r,v": {
+   "mean": 0.07627,
+   "walls": 0.07629,
+   "highest_at_walls": 0.07668,
+   "lowest_at_walls": 0.07601,
+   "points": 67
+  }
+ }
+}
