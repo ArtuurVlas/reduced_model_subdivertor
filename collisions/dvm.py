@@ -171,7 +171,15 @@ def incoming(mesh, gas, c, ref, n0, T0, arriving=None, q=None):
             f = x["n"] / n0 / t * np.exp(ref * c**2 - ((c - along)**2 + U[0]**2 + U[1]**2 - along**2) / t)
             gin[label == g] += np.stack([f, (t / 2 + U[2]**2) * f], -1)
     for g, a in (arriving or {}).items():
-        gin[label == g] = measured(mesh, label == g, a, c, q, n0, v0)
+        # the groups ask for the same again in every round: remembered with the mesh, by content
+        parts = [np.ascontiguousarray(x, float) for x in (a["place"], a["velocity"], a["strength"], c, q, (n0, v0))]
+        key = (g, *(x.shape for x in parts), hashlib.blake2b(b"".join(x.tobytes() for x in parts)).digest())
+        known = mesh.__dict__.setdefault("known_inflow", {})
+        if key not in known:
+            while len(known) >= 64:
+                del known[next(iter(known))]
+            known[key] = measured(mesh, label == g, a, c, q, n0, v0)
+        gin[label == g] = known[key]
     return n_in, gin
 
 

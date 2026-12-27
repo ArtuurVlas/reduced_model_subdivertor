@@ -9,7 +9,7 @@ from collisions.coupling import match, read_surfaces
 from radiosity.constants import K_B, M_D2
 from radiosity.geometry import load_geometry
 from radiosity.solver import run_model
-GAPS = ("gate_gap1", "gate_gap2"); POCKET = range(55, 69); W = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + "/../../..")
+GAPS = ("gate_gap1", "gate_gap2"); POCKET = range(55, 69); KNOWN = []; W = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + "/../../..")
 
 
 def pocket(surfaces, size=.004):
@@ -26,7 +26,10 @@ def pocket(surfaces, size=.004):
 def solve(geometry, mesh_size, gates, *, released, surfaces, behind=None, tol_gaps=1e-5, T_wall=812., **kw):
     """As collisions.model.solve. released: function of the panels, without what is set free behind the plate: behind = {surface number: 1/(m s)}; surfaces: collisions.coupling.read_surfaces.
     Fractions are of what really comes in (gates, released, behind); "into_gaps": what goes into the two gaps, same unit."""
-    place, table = pocket(surfaces); into, s = np.zeros(2), None; fixed = behind or {}; v = np.sqrt(2 * K_B * T_wall / M_D2)
+    place, table = KNOWN[0] if KNOWN and KNOWN[1] is surfaces else pocket(surfaces); KNOWN[:] = [(place, table), surfaces]; into, s = np.zeros(2), None; fixed = behind or {}; v = np.sqrt(2 * K_B * T_wall / M_D2)
+    if kw.get("collisions", "real") == "real" and "start" not in kw:         # first guess of the flow through the gaps: without collisions. From nothing, the groups would be chosen twice
+        s = solve(geometry, mesh_size, gates, released=released, surfaces=surfaces, behind=behind, tol_gaps=1e-3, T_wall=T_wall, **{**{k: x for k, x in kw.items() if k not in ("ratio", "limits", "accuracy", "S_hot")}, "collisions": "none"})
+        into = s["into_gaps"] * s["inflow"]
     for _ in range(15):
         source = [*zip(GAPS, into), *fixed.items()]
         front, *open_ = (sum(r * table[k][i] for k, r in source) if source else 0. for i in range(3))
