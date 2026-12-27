@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from collisions import dvm
+from collisions import dvm, model
 from radiosity.constants import K_B, M_D2
 from radiosity.geometry import box_geometry
 from radiosity.mesh import build_mesh
@@ -96,3 +96,11 @@ def test_refuses_what_cannot_be_right():
     a["velocity"] = np.array([[0.0, -1e6, 0.0]])
     with pytest.raises(ValueError, match="T_max"):
         dvm.solve(BOX, 0.05, REST, rate=0, arriving={"gate1": a})
+
+
+@pytest.mark.parametrize("groups", [{}, {"ratio": 2.0}])
+def test_temperature_groups_refuse_it(groups):
+    """They would leave it out without a word."""
+    a = {"place": np.array([[0.1, 0.5]]), "velocity": np.array([[0.0, -500.0, 0.0]]), "strength": np.array([1e20])}
+    with pytest.raises(ValueError, match="temperature groups"):
+        model.solve(BOX, 0.1, {**REST, "gate2": {"n": 1e18, "T": 9000.0}}, collisions="real", D=8, arriving={"gate1": a}, **groups)

@@ -123,6 +123,8 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
     imposed: for tests with a chosen solution: function of the group number that returns the argument imposed of dvm.solve for that group. Then it stops when density and temperature of
     the whole gas change by less than tol in every cell and every group closes; steady without closing is an error.
     S, S_hot: speeds of group 0 and of the others; default: as many as the temperatures ask for (dvm.speeds_needed)."""
+    if kw.get("arriving"):
+        raise ValueError("arriving: the temperature groups can not take gas molecule by molecule yet (it would have to be split over the groups by energy); use collisions = \"eirene\" or \"none\"")
     if start is not None and mesh is None:
         mesh = start["mesh"]
     if mesh is None:
