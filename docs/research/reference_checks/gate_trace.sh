@@ -20,5 +20,5 @@ for d in (Path(sys.argv[1]), Path(sys.argv[1]) / "b2mn.exe.dir"):
 P
 # Unit 6 of EIRENE goes to a named pipe with buffering (FORT6, FORT_BUFFERED of the Intel library); line by line through mpirun it is many times slower.
 mkfifo "$N/pipe"; sed 's/^setenv OMP_NUM_THREADS.*/setenv OMP_NUM_THREADS 1\nsetenv FORT_BUFFERED true\nsetenv FORT6 $CASE\/pipe/; s/^time mpirun.*/$CASE\/gate_trace $CASE\/gate.bin < $CASE\/pipe > $CASE\/run.log \&\ntime mpirun -np 1 $exe >\& $CASE\/run.err\nwait/' "$H/coupling_test_run.csh" > "$N/run.csh"; grep -q gate.bin "$N/run.csh" || exit 1
-(CASE=$N exec taskset -c 22 tcsh "$N/run.csh") > "$N/run.txt" 2>&1 & p=$!
+(CASE=$N exec taskset -c ${CORE:-22} tcsh "$N/run.csh") > "$N/run.txt" 2>&1 & p=$!
 bash "$H/coupling_snapshots.sh" "$N" $p; wait $p; ls -la "$N/gate.bin"; tail -2 "$N/run.txt"; tail -1 "$N/run.log"

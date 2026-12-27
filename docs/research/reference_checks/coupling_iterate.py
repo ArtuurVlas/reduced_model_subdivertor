@@ -52,7 +52,7 @@ if os.environ.get("INFLOW") == "measured":
     more["arriving"] = arriving(case, len(glob.glob(case + "/snap/fort.44.*")) + d["skip"], x)
 ends = np.concatenate([S[i] for i in gates]); fine = float(os.environ.get("GATE_MESH", .003)); size = (lambda p: fine if np.hypot(*(ends - p).T).min() < 1e-6 else .015) if more else .015
 solve = partial(run10_plate.solve, surfaces=S, behind={i: x * max(r, 0) for i, r in zip(walls, d["made"]) if i in behind}, T_wall=812., zeta_pump=.05) if run10 else model.solve
-s = solve(geo, size, gas, collisions=choice, D=48, S=int(os.environ.get("S", 28)), released=released, tol=1e-6, T_max=float(os.environ.get("T_MAX", 150000)), **more)
+s = solve(geo, size, gas, collisions=choice, D=48, S=int(os.environ.get("S", 28)), released=released, tol=float(os.environ.get("TOL", 1e-6)), T_max=float(os.environ.get("T_MAX", 150000)), **more)
 f = np.array(list(s["fractions"].values())); total = sum(d["made"]) + sum(d["down"]); up = f[1:] * total; own = np.array(d["own"])
 E = np.array([float((g["flux"] * g["energy"]).sum() / g["flux"].sum() / 1.602177e-19) for g in s["gates"].values()])
 spectra = read(case + "/run.log", d["skip"])[0]; Town = np.array([own_temperature(spectra, g, *x) for g, x in zip(gates, zip(d["down"], d["energy"], d["own"]))])
