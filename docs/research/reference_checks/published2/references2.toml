@@ -42,3 +42,11 @@ normalisation = "G = (1 / delta) int |u_x| dy at x = 1/2, u in sqrt(2 R T0); div
 [frezzotti]
 source = "A. Frezzotti, G. P. Ghiroldi, L. Gibelli, arXiv 1005.5405 (2011: Boltzmann, hard spheres, delta 0.1, 1, 10) and arXiv 0903.4044 (2009: BGK, class B), which also quotes S. Varoutis, D. Valougeorgis, F. Sharipov 2008 (BGK and S model, class B)"
 accuracy = "2 % (particles); Varoutis: three digits"
+
+[continuum_cavity]
+class = "NS"
+source = "C. H. Marchi, R. Suero, L. K. Araki, The lid-driven square cavity flow: numerical solution with a 1024 x 1024 grid, J. Braz. Soc. Mech. Sci. Eng. 31 (2009) 186, doi 10.1590/S1678-58782009000300004 (open access, read itself)"
+method = "incompressible Navier-Stokes, finite volumes, 1024 x 1024 cells and Richardson extrapolation"
+accuracy = "stated in its Table 7, below 4e-6 of the lid speed on the two centre lines; agrees with Botella & Peyret 1998 (spectral)"
+cases = "square cavity with uniform lid, Re 10, 100, 400, 1000: Table 6, u on the vertical and v on the horizontal centre line, 15 points each -> continuum_cavity.json"
+note = "limit of the kinetic solution for Kn -> 0 and Mach -> 0 at fixed Re = 2 delta U / v0"

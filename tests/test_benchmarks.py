@@ -1,4 +1,5 @@
 """dvm.py against published numbers and in another geometry: guards against a model that is only right for the JT-60SA sub-divertor."""
+import json
 import re
 import shutil
 import subprocess
@@ -143,3 +144,19 @@ def test_heat_between_plates_of_1200_and_300_K(second_round):
     for model, heat, T in (("ES-BGK", 2, 1), ("groups", 3.5, 3)):
         d = compare(run("4_05", model, m=16, D=24), "4_05")["dsmc"]
         assert abs(d["heat_percent"]) < heat and d["T"][0] < T and d["rho"][0] < 1
+
+
+def test_dense_gas_becomes_navier_stokes():
+    """Lid-driven cavity, Re 100, against the table of Marchi et al. 2009 (1024 x 1024 cells): slip and compression fall with the lid speed, and what is left without them is the error of the mesh."""
+    script, r = ROOT / "docs/research/reference_checks/published2/continuum_cavity.py", {}
+    runs = {U: subprocess.Popen([sys.executable, str(script), "100", str(U), "ES-BGK", "24", "24"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) for U in (0.2, 0.1)}
+    for U, p in runs.items():
+        out = p.communicate()[0]
+        assert p.returncode == 0
+        r[U] = json.loads(out)
+    table = json.loads(script.with_suffix(".json").read_text())["100"]
+    exact = np.array(table["u(1/2,y)"] + table["v(x,1/2)"])
+    a, b = (np.array(r[U]["u"] + r[U]["v"]) for U in (0.2, 0.1))
+    rms = lambda x: 100 * np.sqrt(((x - exact)**2).mean())
+    assert rms(b) < 0.4 and rms(b) < 0.7 * rms(a)
+    assert rms(2 * b - a) < 0.35

@@ -4,7 +4,7 @@
 
 Every cell: difference from the published value on the fine mesh in %, in brackets how much it changed from the coarse to the fine mesh (percentage points): our own numerical error is below that.
 Signed: one number (flow, heat, force, peak). "rms": root mean square over the published points, in % of the spread or the largest value (see the script of the case).
-Class A: exact. B: accurate solution of the same model equation, tests the solver, only that model can agree. C: Boltzmann equation, DSMC or measurement, tests the physics.
+Class NS: Navier-Stokes, the limit for a dense gas; what is left at Kn 0.0009 is mostly slip (it falls with Kn, see continuum_cavity.py). Class A: exact. B: accurate solution of the same model equation, tests the solver, only that model can agree. C: Boltzmann equation, DSMC or measurement, tests the physics.
 "ref" is the accuracy of the published value itself in %, as stated or as the distance between two independent groups or methods (see references.toml, references2.toml, and the two reports).
 --against: a run saved earlier (default: published2/results/overview.jsonl): cells that moved by more than 0.1 are marked with the old value (the runs repeat exactly, so this can be sharper than the numerical error).
 Runs that worked before and now fail, or are missing although they were asked for, are listed and counted, and the exit code is then 1 (otherwise 0, also when cells moved). Nothing is tuned here: a case that gets worse counts as much as one that gets better.
@@ -17,6 +17,8 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import numpy as np
 
 HERE = Path(__file__).resolve().parent
 MODELS = ("BGK", "Shakhov", "ES-BGK", "groups", "EIRENE")          # groups: temperature groups, ES-BGK in the cold one, only where there is hot gas (elsewhere the same as ES-BGK); EIRENE: BGK with EIRENE's rate: constant, 1.37 times that of real D2 at 300 K; hot bar and hot bottom: raised by its factor at the real temperature
@@ -69,6 +71,8 @@ for c, d in (("d01", "0.1"), ("d1", 1), ("d10", 10), ("f2", "1, Mach 1.1")):
     case("lid", f"cavity, smooth lid, delta {d}", "C", .1, "published/lid_cavity.py", old(c), (12, 24), lambda r: {"vortex": percent(r["vortex"], r["vortex_reference"]), "T rms": r["rms_and_max_percent"]["blocks"]["T"][0]}, ALL if c == "f2" else THREE)
 for c, who, ref in (("u10", "Ghiroldi 2014", .6), ("u50", "Ghiroldi 2014", .7)):
     case("lid", f"cavity, uniform lid, delta {c[1:]}", "C", ref, "published2/uniform_lid.py", new(c), (16, 32), lambda r, who=who: {"vortex": r["G_percent"][who]})
+for Re, U in ((100, .05), (400, .05)):
+    case("continuum", f"cavity, Navier-Stokes, Re {Re}, Kn {np.sqrt(np.pi) * U / Re:.4f}", "NS", .001, "published2/continuum_cavity.py", lambda model, m, Re=Re, U=U: [Re, U, model, m, 24], (24, 48), lambda r: {"u, v rms": r["percent_of_lid"]["rms"]}, THREE[:3])
 for c, kn in (("su1", 1), ("su05", .5), ("su01", .1)):
     case("warm", f"cavity, walls 263-283 K, Kn {kn}", "C", .5, "published2/thermal_cavity.py", new(c), (20, 40), lambda r: {"T rms": r["rms_and_max_percent"]["fdm"]["T"][0], "q rms": r["rms_and_max_percent"]["fdm"]["qy"][0], "u rms": r["rms_and_max_percent"]["fdm"]["ux"][0]})
 for c, kn in (("030", .3), ("013", .13), ("005", .05)):
@@ -114,7 +118,7 @@ def table(results, before=None, models=MODELS, asked=None):
         return (b, None if a is None else abs(b - a)) if b is not None else (None, None)
     print(f"{'':46s} {'':10s} {'ref':>4s} " + "".join(f"{m:>17s}" for m in models))
     changed = 0
-    for cls, title in (("A", "A  exact"), ("B", "B  same model equation: tests the solver"), ("C", "C  Boltzmann equation, DSMC, measurement: tests the physics")):
+    for cls, title in (("NS", "NS Navier-Stokes: the limit for a dense gas"), ("A", "A  exact"), ("B", "B  same model equation: tests the solver"), ("C", "C  Boltzmann equation, DSMC, measurement: tests the physics")):
         print(title)
         for c in CASES:
             rows = [r for (label, _, _), r in now.items() if label == c["label"]]
