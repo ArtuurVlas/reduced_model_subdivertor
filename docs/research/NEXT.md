@@ -32,7 +32,7 @@ State 23:20:
 - **After the benchmarks: direction and place of D and D2 at the gates as input.** Same cause as gate 1 coming out low (2026-12-25-why-gate1-is-low.md). Momentum per triangle is in fort.46.
 State 2026-12-27 08:20 (interactive session ends about 09:10):
 - **Gate inflow measured in EIRENE** (av/gate-inflow, 4dd3cda): run10 with D2-D2, same input: +0.1 / +0.4 / -0.4 % (pumped / gate 1 / gate 2) against -2.8 / -3.0 / +3.8 % with the even inflow. Closed loops finished, being evaluated in 2026-12-27-gate-inflow.md; then the reviewer. Not yet for collisions="real".
-- **Groups with Shakhov in the cold group** (f35ce53 on av/benchmarks): slightly better, but more cases without a solution; with the reviewer (findings_shakhov.md).
+- **Groups with Shakhov in the cold group** (f35ce53 on av/benchmarks): reviewed (findings_shakhov.md), note corrected. Outcome: an option, ES-BGK stays the default, one model for a whole series.
 - **Box with a hot beam** as benchmark (65011df on av/manufactured), balance check per group (6d1259c) not reviewed.
 - **Next:** 1. read the last reports, review gate inflow and the balance check. 2. Merge av/benchmarks, av/manufactured, av/atoms, av/gate-inflow into this branch (manufactured and atoms conflict in dgsweep.c and dvm.py), then all tests. 3. Default model for real D2: with the user. 4. Gate inflow for collisions="real" and for D.
 - **Asked the user, no answer yet:** draft for the SOLPS-ITER developers about the masses on the D-D2 cards; default model.
