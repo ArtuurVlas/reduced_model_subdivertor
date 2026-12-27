@@ -1,15 +1,15 @@
 """The measured inflow of run10 (every molecule that EIRENE sends down through the gates) in our solver and in particle simulation with real pair collisions, everything else the same:
 shape of run10 with its walls at 812 K, plate that pumps 5 %, D2 set free at the walls. Left out in both: the gaps beside the plate (closed here, walls) and what is set free behind it.
-So this tests the collisions, not run10 itself. Cross section of collisions/gas.py in both (self_rate in the solver, as real_inflow_dsmc.py).
+So this tests the collisions, not run10 itself. Cross section of collisions/gas.py in both (self_rate in the solver, as real_inflow_dsmc.py); eirene: BGK with the collision rate of EIRENE instead.
 Usage (env.sh, GATE_MESH=.003): run10_inflow_dsmc.py <traced case> sim <molecules> <time step s> <time s> <seed> <strength factor> <file.npz>
-                                run10_inflow_dsmc.py <traced case> solve <standard|S28|narrow|one|even> <strength factor> <file.npz> ..."""
+                                run10_inflow_dsmc.py <traced case> solve <standard|S28|narrow|one|even|eirene> <strength factor> <file.npz> ..."""
 import ctypes, os, subprocess, sys, tempfile, time
 import numpy as np
 case, what, *arg = sys.argv[1:]; sys.argv = [sys.argv[0], case, "real"]
 from gate_inflow import W, flow, gas, geo, released, size
 from real_inflow_dsmc import reference
 from collisions import dvm, groups
-from collisions.gas import self_rate, speed_rate
+from collisions.gas import rate_eirene, self_rate, speed_rate
 from radiosity.constants import K_B, M_D2
 from radiosity.mesh import build_mesh
 from radiosity.solver import panel_zeta
@@ -48,7 +48,8 @@ def simulate(NP, dt, span, seed, factor, out):
 def solve(name, factor, files):
     ref, e = reference(files); many = lambda v: [{**m, "n": m["n"] * factor} for m in v]; g = {**{k: many(v) for k, v in gas.items()}, **{k: {"n": 1e6, "T": TW} for k in GAPS}}; t0 = time.time()
     kw = dict(D=48, tol=1e-5, T_wall=TW, zeta_pump=ZETA, absorbance=shut, released=lambda P: factor * released(P), rate=self_rate, **({} if name == "even" else {"arriving": {k: {**a, "strength": factor * a["strength"]} for k, a in flow.items()}}))
-    if name == "one": s = dvm.solve(geo, size, g, S=28, T_max=1.5e5, prandtl=2 / 3, es=True, accelerate=True, **kw)
+    if name == "eirene": s = dvm.solve(geo, size, g, S=28, T_max=1.5e5, accelerate=True, **{**kw, "rate": rate_eirene})
+    elif name == "one": s = dvm.solve(geo, size, g, S=28, T_max=1.5e5, prandtl=2 / 3, es=True, accelerate=True, **kw)
     else: s = groups.solve_within(geo, size, g, **kw) if name in ("standard", "even") else groups.solve_within(geo, size, g, S=28, **kw) if name == "S28" else groups.solve(geo, size, g, ratio=2**.5, **kw)
     A = s["mesh"].area; x = np.array([s["fractions"]["pumped"], s["fractions"]["gate1"], s["fractions"]["gate2"], np.average(s["n"], weights=A), np.average(s["T"], weights=A * s["n"]), *((s["gates"][k]["flux"] * s["gates"][k]["energy"]).sum() for k in flow)])
     np.set_printoptions(linewidth=200, suppress=True, precision=2); print("%-9s x %g: pumped, up gate 1, gate 2, mean n, mean T, energy up gate 1, gate 2: %s, in %% of the simulation" % (name, factor, 100 * (x / ref - 1)), "+-", 100 * e / ref, "| %s, %.0f s, groups %s, estimated error %.2g, sum %.5f" % (x[:3].round(5), time.time() - t0, len(s["groups"]) if "groups" in s else 1, s.get("group_error", np.nan), x[:3].sum()), flush=True)

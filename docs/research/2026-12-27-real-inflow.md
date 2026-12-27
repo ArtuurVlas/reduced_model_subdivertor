@@ -85,16 +85,31 @@ So this tests the collisions, not run10 itself. Same cross section in both. Mean
 | **run10: standard (7 groups)** | -1.2 | +0.1 | +0.1 | -1.4 | +0.8 | -0.5 | -2.1 |
 | groups a factor 1.41 apart (22) | -1.1 | +0.2 | -0.1 | -1.2 | +0.4 | -0.2 | -2.2 |
 | one gas, no groups | +4.1 | +1.1 | -1.6 | +2.9 | +0.7 | -0.3 | 0.0 |
+| BGK with EIRENE's rate | +6.1 | +1.4 | -2.2 | +3.4 | +1.5 | +4.5 | +5.2 |
 | standard, even inflow | -4.1 | -3.1 | +3.8 | -6.4 | +0.2 | -8.3 | -7.8 |
 | **3 x denser: standard (7 groups)** | -1.1 | 0.0 | +0.1 | -2.0 | +1.7 | -1.2 | -3.6 |
 | groups a factor 1.41 apart (22) | -1.1 | +0.2 | -0.1 | -1.4 | +0.6 | -1.0 | -4.0 |
 | one gas, no groups | +7.8 | +2.2 | -3.4 | +6.2 | +0.5 | +0.4 | -2.1 |
+| BGK with EIRENE's rate | +11.3 | +2.5 | -4.1 | +7.4 | +1.8 | +9.0 | +7.1 |
 | standard, even inflow | -1.9 | -2.9 | +3.5 | -4.4 | +1.4 | -14.2 | -17.9 |
 
 - Statistical error of the simulation: 0.03 % for the pumped gas (0.13 % at 3 x), at most 0.04 % for the rest (3 runs). Half the time step: pumped +0.2 %, the rest at most 0.04 % (one run each). The size of the cells was not varied.
 - The -1.2 % does not shrink with narrower groups or more speeds (`S=28`): it is the collision model, not its resolution. The estimated error (0.5 and 1.1 %) covers the groups only.
 - The hot gas of run10 comes in from many directions (mean direction 0.54-0.79 per range of speed; 0.67 is a cosine, near 1 a beam), so the bad cases under Limits do not apply to it.
 - Script run10_inflow_dsmc.py; output claude_keep/run10_dsmc.
+
+**(g) Closed loop with EIRENE, plasma of run10, frozen** (gate_loop.sh with COLLISIONS=real; EIRENE with its own collisions above the gates, the standard model below; 3 rounds from the settled loop with EIRENE's collisions).
+| | pumped / gate 1 / gate 2 | pumped [1/s] |
+|---|---|---|
+| EIRENE's collisions below the gates, rounds 2-5 | 0.0513 / 0.5061 / 0.4426 | 3.96e21 |
+| standard model, round 1 | 0.0477 / 0.4999 / 0.4524 | 3.67e21 |
+| round 2 | 0.0479 / 0.5000 / 0.4521 | 3.72e21 |
+| round 3 | 0.0476 / 0.4958 / 0.4566 | 3.69e21 |
+| EIRENE alone | 0.0506 / 0.5032 / 0.4462 | |
+
+- The loop is stable. The pumped share is 6.9 % lower than with EIRENE's collisions in the same loop, the pumped flow 6.4 % (rounds 2-3; error about 1 %). The gates still moved by 1 % in round 3.
+- This fits (f), where both models have the same input: BGK with EIRENE's rate +6.1 %, the standard model -1.2 % from the simulation, 7 % apart. Of the +6.1 %, 4.1 % is left with the right viscosity but still one gas: most of it comes from giving hot and cold molecules one temperature, the rest from the rate.
+- So in this case EIRENE's collisions pump too much D2, by about 6 %. That rests on our cross section of D2 (collisions/gas.py), on one plasma, and on the plasma not responding.
 
 ## Limits
 - **Fast, narrow beams in dense gas** (found by the reviewer with an independent particle simulation in a box; also in model-v1, so due to the groups, not to this inflow). A beam with 20 % of the flux of gate 1, 20 degrees from straight in,
@@ -110,7 +125,6 @@ So this tests the collisions, not run10 itself. Same cross section in both. Mean
 - **Speeds:** with the default 8 speeds of group 0 a cold beam (300 K) of 6000 m/s or more loses up to 0.3 % of its molecules without a word; above that there is an error message. Use `S=28` then.
 - **Hot gas that `hottest` misses** (gates says cold) costs at most 0.26 % of the pumped gas when 1-5 % of the flux is hot, 0.7 % when 20 % is (at 910 K). Kn 1 and 0.3.
 - The Maxwellians of the rule are at rest and one per gate and group. A beam, or gas that changes along the gate, is divided less sharply than possible; nothing is lost by that. Case (d) has both.
-- No closed loop with EIRENE was run with the standard model.
 - When the molecules are cold to the eye of `hottest` and `gates` says cold too, there are no groups, also if a trace of hot gas is there.
 - `mesh_size` as a function of place made the choice of groups fail (also in model-v1); repaired.
 
