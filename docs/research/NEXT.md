@@ -37,7 +37,8 @@ State 2026-12-27 08:20 (interactive session ends about 09:10):
 - **Merged 2026-12-27 08:24 into this branch:** av/benchmarks (4caafb4), av/gate-inflow (d6a6882), av/atoms (108cb1a), av/manufactured (8ff2ee2); state before: tag before-merge-1227. Corrections from here on go on this branch, not on the four.
   Found in the merge: the temperature groups left out the measured inflow (arriving) without a word; now refused (137673c). Groups with plates: balance per group closes to 5e-5.
   tests/test_box_regression.py failed since it was made in this environment: rounding (1e-12) and another numbering of the nodes by gmsh; now compared to rounding, node by node.
-- **Next:** 1. Default model for real D2: with the user (advice: groups with ES-BGK). 2. Gate inflow for collisions="real" (split over the groups by energy) and for D. 3. Published benchmarks on the merged code: claude_keep/merge_check/ (log.txt, merged.jsonl), compare with the baseline. 4. Only if longer EIRENE runs show it: pumped excess in the run10 loop.
+- **Checks on the merged code (27 Dec 08:46):** all normal tests and the 11 slow ones pass; benchmarks.py, 45 cases, 350 runs: no cell moved by more than 0.1, no run newly fails (claude_keep/merge_check/).
+- **Next:** 1. Default model for real D2: with the user (advice: groups with ES-BGK). 2. Gate inflow for collisions="real" (split over the groups by energy) and for D. 3. Only if longer EIRENE runs show it: pumped excess in the run10 loop.
 - **Asked the user, no answer yet:** draft for the SOLPS-ITER developers about the masses on the D-D2 cards; default model.
 
 ## FIRST (user, 2026-12-25 about 12:00; goes before the ladder below)
