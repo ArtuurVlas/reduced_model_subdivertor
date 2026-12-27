@@ -8,10 +8,10 @@ method = "full Boltzmann equation, fast spectral operator, discontinuous Galerki
 accuracy = "thermal cavity: finite differences on 201 x 201 points, further refinement 'no more than 0.5 %'; the others: agreement with DSMC of other groups in the same figures, no number"
 thermal_cavity = "walls 263-283 K, Kn 0.1, 0.5, 1; lines x, y = 0.1 ... 0.4 -> cavities.npz thermal_su_*"
 lid_cavity = "uniform lid 50 m/s, Kn 1 -> cavities.npz lid_su_* (their DSMC: John, Gu, Emerson, Numer. Heat Transfer B 58 (2010) 287)"
-beam = "beam 4 x 2 at 500 K in a box 10 x 8 at 300 K, T0 = 400 K; Kn 0.13, 1.30, 12.96 along the surface; force and heat at Kn 0.2 ... 10 -> beam.npz. DSMC: L. Zhu, Z. Guo, Computers & Fluids 193 (2019) 103613, doi 10.1016/j.compfluid.2017.09.019 (not read itself)"
+beam = "solid hot bar (\"beam\" in the paper, not a gas beam) 4 x 2 at 500 K in a box 10 x 8 at 300 K, T0 = 400 K; Kn 0.13, 1.30, 12.96 along the surface; force and heat at Kn 0.2 ... 10 -> beam.npz. DSMC: L. Zhu, Z. Guo, Computers & Fluids 193 (2019) 103613, doi 10.1016/j.compfluid.2017.09.019 (not read itself)"
 cylinder = "square cylinder, Mach 5, Kn 0.13 -> cylinder.npz. DSMC: S. Chen, C. Zhang, L. Zhu, Z. Guo, Science Bulletin 62 (2017) 119, doi 10.1016/j.scib.2016.12.010 (not read itself)"
 shock = "Mach 2.05 and 9 -> hot.npz shock_su_*; measurements: Alsmeyer, J. Fluid Mech. 74 (1976) 497, as drawn there"
-note = "the text gives the temperatures of the beam and its box the other way round than its own figures and the level of the stress"
+note = "the text gives the temperatures of the bar (\"beam\") and its box the other way round than its own figures and the level of the stress"
 
 [jaiswal]
 source = "S. Jaiswal, A. Alexeenko, J. Hu, A discontinuous Galerkin fast spectral method for the full Boltzmann equation with general collision kernels, J. Comput. Phys. 378 (2019) 178, doi 10.1016/j.jcp.2018.11.001; read as arXiv 1809.10186"

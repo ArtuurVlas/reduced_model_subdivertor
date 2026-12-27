@@ -1,11 +1,11 @@
 """Solid hot bar (4 x 2, 500 K; the paper says "beam", it is not a gas beam) in a cold closed box (10 x 8, 300 K), 1 from its left and lower wall; argon, viscosity ~ T^0.81 (also ^0.5, ^1). Normal stress and heat flux along the surface of the bar, force on it and heat from it.
 References (beam.npz, read_beam.py; references2.toml [su]): Su et al., arXiv 1901.01865: Boltzmann equation; the DSMC of Zhu & Guo 2017 (another group) in the same figure, for the surface at Kn 0.13, 1.30, 12.96.
-Kn = sqrt(pi) / 2 / delta, with the unit of length and T0 = 400 K. The text of the paper has the two temperatures the other way round (beam 300 K in a box of 500 K), its figures of the temperature and the sign of the heat have the beam hot;
+Kn = sqrt(pi) / 2 / delta, with the unit of length and T0 = 400 K. The text of the paper has the two temperatures the other way round (300 K in a box of 500 K), its figures of the temperature and the sign of the heat have the bar hot;
 the level of the normal stress tells the same: 0.88 n0 k T0 needs a mean temperature near 350 K.
 Closed box as in thermal_cavity.py: one panel of the box wall is an open gate at the wall temperature, inflow scaled to the mean density.
 Values at the surface: straight line through the two layers of cells next to it. Units n0 k T0 and that times v0 = sqrt(2 k T0 / m).
 eirene: BGK with the rate raised by EIRENE's factor at the real temperature (common.law_eirene; before 2026-12-27 a constant rate, 1.37 times too high at 400 K).
-Arguments: case (Kn_exponent: 0.13_0.81, 2_1.0, ...) model [m cells per unit near the beam] [D] [S] [eirene]. Run from the root: python3 docs/research/reference_checks/published2/beam.py 1.30_0.81 Shakhov 8 48"""
+Arguments: case (Kn_exponent: 0.13_0.81, 2_1.0, ...) model [m cells per unit near the bar] [D] [S] [eirene]. Run from the root: python3 docs/research/reference_checks/published2/beam.py 1.30_0.81 Shakhov 8 48"""
 import json
 import sys
 import time
@@ -49,7 +49,7 @@ def run(case, model, m=8, D=48, S=None, eirene=False, tol=1e-6):
 
 
 def surface(r):
-    """Along the beam from the upper left corner: down the left side, along the bottom, up the right side, back along the top. (distance, width, normal stress, shear stress, heat flux into the gas, |heat flux|, side)."""
+    """Along the bar from the upper left corner: down the left side, along the bottom, up the right side, back along the top. (distance, width, normal stress, shear stress, heat flux into the gas, |heat flux|, side)."""
     g, s = r["grid"], r["s"]
     a, k, u, p0 = g.mesh.area, g.first, s["u"], r["target"] * K_B * T1
     cell = lambda f: (f[k] * a[k] + f[k + 1] * a[k + 1]) / (a[k] + a[k + 1])
@@ -72,7 +72,7 @@ def surface(r):
 
 
 def totals(f):
-    """Force on the beam (minus the integral of stress times outward normal) and heat into the gas."""
+    """Force on the bar (minus the integral of stress times outward normal) and heat into the gas."""
     d, e, p, t, q, _, side = f
     I = lambda v, k: float((v * e)[side == k].sum())
     return -(I(p, 2) - I(p, 0) + I(t, 3) - I(t, 1)), -(I(p, 3) - I(p, 1) + I(t, 2) - I(t, 0)), float((q * e).sum())
@@ -100,7 +100,7 @@ def compare(r, case):
                     m = f[6] == k
                     b[side == k] = np.interp(d[side == k], f[0, m], f[row, m])
                 b = b - v
-                scale = v.max() - v.min() if q == "P" else v.max()                         # stress: of its variation along the beam, the level is set by the mean density
+                scale = v.max() - v.min() if q == "P" else v.max()                         # stress: of its variation along the bar, the level is set by the mean density
                 out.setdefault("surface " + who, {})[q] = [round(100 * float(np.sqrt((b**2).mean()) / scale), 2), round(100 * float(np.abs(b).max() / scale), 2), round(100 * float(np.sqrt((b[near > .2]**2).mean()) / scale), 2)]
                 if q == "P":
                     out["surface " + who]["P_level"] = round(100 * float(b.mean() / v.mean()), 3)

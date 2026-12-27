@@ -1,6 +1,6 @@
 # Published reference solutions, second round
 
-Follows `2026-12-26-published-references.md` (first round: channels, openings, step, boxes, smooth lid). Here: other groups than Roohi's, whole fields and lines, and hot gas against cold gas.
+Follows `2026-12-26-published-references.md` (first round: channels, openings, step, boxes, smooth lid). Here: other groups of authors than Roohi's, whole fields and lines, and hot gas against cold gas.
 Scripts, published values and results: `docs/research/reference_checks/published2/` (sources in `references2.toml`). Nothing in `collisions/` was changed or tuned. The settings of a case were fixed before its comparison; where a check was added afterwards, it says so.
 
 Class **A** exact, **B** accurate solution of the same model equation (tests our solver), **C** Boltzmann equation, DSMC or measurement (tests the physics). Everything new here is class C, except the BGK values for the uniform lid.
@@ -20,27 +20,34 @@ delta = size x pressure / (viscosity x v0), about 0.89 / Kn. "EIRENE" = BGK with
 |---|---|---|---|---|
 | Closed cavity, walls 263 and 283 K, flow driven by temperature only | Su et al. 2020 (Boltzmann, two methods); Jaiswal et al. 2019 (Boltzmann and DSMC) | 0.1, 0.5, 1 | T, heat flux, stress, velocity on 8 lines | 0.5 % stated |
 | Closed cavity, uniform lid | Ghiroldi & Gibelli 2014, Frezzotti et al. 2011 (Boltzmann); Varoutis et al. (BGK, class B); Su, Jaiswal (lines at Kn 1) | delta 0.1-50 | flow of the vortex, velocity and T lines | 0.6 % (2014), 2 % (2011) |
-| Closed cavity, bottom 600 K, rest 300 K | Rana et al. 2015 (DSMC) | 0.05, 0.13, 0.3 | heat flux along the bottom and the centre line | 0.2 % stated on the total |
-| Hot beam 500 K in a cold box 300 K | Su et al. 2020 (Boltzmann); Zhu & Guo 2019 (DSMC) | 0.13-13 | heat flux and stress along the beam, heat, force | about 1 % (two groups) |
-| Plates, temperature ratio 4 and 10 | Hu & Cai 2020 (Boltzmann and DSMC) | 0.1, 0.5, 2.5 | n, T, stress, heat flux over the gap | 0.2-0.6 % on the heat |
+| Closed cavity, bottom 600 K, rest 300 K | Rana et al. 2015 (DSMC, one group) | 0.05, 0.13, 0.3 | heat flux along the bottom and the centre line | 0.2 % stated on the total |
+| Solid hot bar, 500 K, in a cold box, 300 K (the paper calls it a beam; it is not a gas beam) | Su et al. 2020 (Boltzmann); Zhu & Guo 2019 (DSMC) | 0.13-13 | heat flux and stress along the beam, heat, force | about 1 % (two groups) |
+| Plates, temperature ratio 4 and 10 | Hu & Cai 2020 (Boltzmann and DSMC, one group) | 0.1, 0.5, 2.5 | n, T, stress, heat flux over the gap | 0.2-0.6 % on the heat |
 | Shock waves Mach 2.05, 6.5, 9 (hot side 2.1 to 26 times hotter) | Hu & Cai; Su et al. (Boltzmann, DSMC); Alsmeyer 1976 (measured) | - | n, T, u, stress, heat flux | 0.2-0.4 % (two groups) |
 | Square cylinder at Mach 5 | Su et al. 2020; Chen et al. 2017 (DSMC) | 0.13 | n, T, u on the axis, stress on the surface | T 1.7 %, u 0.7 %, n 2.6 %, stress 8 % (two groups) |
 
 All values were read from the drawing commands of vector figures (exact to about 0.1 % of the axis) or from tables. The DSMC of Zhu & Guo and of Chen et al. and the measurement of Alsmeyer were read as drawn by Su et al., not in the original papers.
 
-## 3. How good are the references: two groups on the same case
+## 3. How good are the references: independent solutions of the same case
 
-| Case | Compared | Difference (rms) |
-|---|---|---|
-| Warm cavity, Kn 1 | Jaiswal against Su, both Boltzmann | T 0.50 %, heat flux 0.3 and 1.2 %, shear 2.2 %, velocity 6 and 14 % (it is only 3e-4 of the thermal speed) |
-| | Jaiswal's DSMC against Su | T 0.67 %, heat flux 0.8 % |
-| | two methods of Su | T 0.04-0.07 %, heat flux 0.05-0.4 %, velocity 0.4-0.9 % |
-| Shock wave, Mach 9 | Hu against Su, both Boltzmann | density 0.2 % |
-| | Hu's DSMC, Alsmeyer's measurement | density 0.4 %, 0.6-0.8 % |
-| Hot beam, heat | Boltzmann against DSMC of Zhu & Guo | 0.909 and 0.881 (Kn 0.13), 2.396 and 2.377 (1.3), 2.974 and 2.973 (13) |
-| Square cylinder, Mach 5 | Su's Boltzmann against DSMC of Chen et al. | T 1.7 %, velocity 0.7 %, density 2.6 %, stress on the surface 8 % |
+"Two groups" is a real check of the reference; "one group" (two methods of the same authors) is weaker, because they share gas, normalisation and figure.
 
-The heat of the beam at Kn 0.13 is our own integral over points of a figure: the 3 % there is mostly in the corners.
+| Case | Compared | Groups | Difference (rms) |
+|---|---|---|---|
+| Warm cavity, Kn 1 | Jaiswal against Su, both Boltzmann | two | T 0.50 %, heat flux 0.3 and 1.2 %, shear 2.2 %, velocity 6 and 14 % (it is only 3e-4 of the thermal speed) |
+| | Jaiswal's DSMC against Su | two | T 0.67 %, heat flux 0.8 % |
+| | two methods of Su | **one** | T 0.04-0.07 %, heat flux 0.05-0.4 %, velocity 0.4-0.9 % |
+| Shock wave, Mach 9 | Hu against Su, both Boltzmann | two | density 0.2 % |
+| | Hu's DSMC against Hu's Boltzmann | **one** | density 0.4 % |
+| | Alsmeyer's measurement | two | density 0.6-0.8 % |
+| Solid hot bar, heat | Su's Boltzmann against DSMC of Zhu & Guo | two | 0.909 and 0.881 (Kn 0.13), 2.396 and 2.377 (1.3), 2.974 and 2.973 (13) |
+| Square cylinder, Mach 5 | Su's Boltzmann against DSMC of Chen et al. | two | T 1.7 %, velocity 0.7 %, density 2.6 %, stress on the surface 8 % |
+
+| Plates, ratio 4 and 10 | Hu's DSMC against Hu's Boltzmann | **one** | heat 0.2-0.6 % |
+| Cavity with a hot bottom | - | **one, DSMC only** | no second solution found |
+
+The heat of the bar at Kn 0.13 is our own integral over points of a figure: the 3 % there is mostly in the corners. It is as much as the difference between Shakhov and the Boltzmann solution at Kn 0.13-0.2, so at that end this case can not tell Shakhov and ES-BGK apart.
+**The plates and the cavity with a hot bottom rest on one group each.** That BGK carries too little heat is seen against five groups (Su, Jaiswal, Hu & Cai, Rana, Zhu & Guo), but not all on one case.
 
 ## 4. Results
 
@@ -105,9 +112,9 @@ Meshes of 16, 32 and 64 cells, D 96, S 24 and a channel twice as long change thi
 - Mesh: the heat changes by less than 0.02 points from 16 to 64 cells, except at Kn 0.1 (-0.8, -0.2, -0.1 %). There the heat flux is also not the same at every height, which it must be: 5, 2 and 0.8 % spread on 16, 32 and 64 cells, all of it near the hot plate. In dense hot gas the groups need finer cells than ES-BGK (0.04 %).
 - `groups1.4` at Kn 0.1 found no solution ("do not settle: still 1e-03 per round").
 
-### 4.4 Hot beam in a cold box
+### 4.4 Solid hot bar in a cold box
 
-Heat from the beam and force on it, difference from the Boltzmann solution in % (viscosity ~ T^0.81, 8 cells per unit; 4 to 8 cells moves the heat by 0.2-0.8 points, 8 to 16 by 0.1):
+Heat from the bar and force on it, difference from the Boltzmann solution in % (viscosity ~ T^0.81, 8 cells per unit; 4 to 8 cells moves the heat by 0.2-0.8 points, 8 to 16 by 0.1):
 
 | Kn | BGK heat, force x / y | Shakhov | ES-BGK | EIRENE |
 |---|---|---|---|---|
@@ -118,8 +125,8 @@ Heat from the beam and force on it, difference from the Boltzmann solution in % 
 | 5 | -5.0, +26 / +29 | -0.8, -8 / -15 | -1.5, -33 / -76 | -8.9, +47 / +47 |
 | 10 | -2.8, +44 / +52 | -0.4, -1 / -2 | -1.0, -27 / -68 | |
 
-The same with viscosity ~ T^0.5 and T^1: heat Shakhov -5.6 to -0.5 %, ES-BGK -5.9 to -1.3 %, BGK -27 to -5 %. The force is only about 3 % of the pressure on the beam, a small difference of large numbers. Heat flux along the surface, more than 0.2 from the corners: Shakhov 1.0, 1.1, 0.7 % at Kn 0.13, 1.3, 13; ES-BGK 1.1, 2.0, 0.8 %; BGK 16, 10, 2 %; EIRENE 25, 18, 4 %.
-The text of the paper gives the two temperatures the other way round than its own figures and the level of its stress; the beam is the hot one.
+The same with viscosity ~ T^0.5 and T^1: heat Shakhov -5.6 to -0.5 %, ES-BGK -5.9 to -1.3 %, BGK -27 to -5 %. The force is only about 3 % of the pressure on the bar, a small difference of large numbers. Heat flux along the surface, more than 0.2 from the corners: Shakhov 1.0, 1.1, 0.7 % at Kn 0.13, 1.3, 13; ES-BGK 1.1, 2.0, 0.8 %; BGK 16, 10, 2 %; EIRENE 25, 18, 4 %.
+The text of the paper gives the two temperatures the other way round than its own figures and the level of its stress; the bar is the hot one. The reviewer confirmed it with the exact limit without collisions: heat 3.052 for a hot bar, 3.60 for a cold one, published 2.974 at Kn 13.
 
 ### 4.5 Cavity with a hot bottom, 600 against 300 K
 
@@ -185,7 +192,7 @@ Automated download was refused (MDPI, IOP, UVic, Springer) or there is no free v
 1. Tantos et al., Fluids 9 (2024) 78, doi 10.3390/fluids9030078. Free in a browser.
 2. Vargas, Tatsios, Valougeorgis, Stefanov, Phys. Fluids 26 (2014) 057101, doi 10.1063/1.4875235: enclosure with walls at different temperature, kinetic models against DSMC.
 3. Ohwada, Phys. Fluids A 5 (1993) and Phys. Fluids 8 (1996): shock wave and heat flow between plates for hard spheres, Boltzmann equation, tables. Bibliographic details still to be checked.
-4. Zhu & Guo, Computers & Fluids 193 (2019) 103613, doi 10.1016/j.compfluid.2017.09.019: the hot beam, DSMC, original data.
+4. Zhu & Guo, Computers & Fluids 193 (2019) 103613, doi 10.1016/j.compfluid.2017.09.019: the solid hot bar, DSMC, original data.
 5. Rovenskaya et al. 2013, doi 10.1016/j.compfluid.2012.05.007.
 6. Graur et al. 2012, doi 10.1007/s00033-011-0178-4.
 7. Sazhin 2015, doi 10.1016/j.vacuum.2015.02.016.

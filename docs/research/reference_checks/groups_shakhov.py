@@ -1,0 +1,77 @@
+"""Temperature groups with Shakhov instead of ES-BGK in the cold group (group 0), side by side: the table of docs/research/2026-12-27-groups-with-shakhov.md.
+Published benchmarks and gas beam box from published2/results/overview.jsonl (benchmarks.py with "groups" and "groups Shakhov"), real D2 from groups_shakhov.jsonl.
+Where there is no hot gas groups.solve IS dvm.solve with the model of the cold group (groups.py, N == 1), so there the columns ES-BGK and Shakhov of the overview are used.
+Usage: python3 docs/research/reference_checks/groups_shakhov.py | ... collect <run folder>: makes groups_shakhov.jsonl from the output of hot_molecules/{all_models_dsmc,hot_fields,thin_limit}.py"""
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+FILE = HERE / "groups_shakhov.jsonl"
+
+
+def collect(folder):
+    folder, out = Path(folder), []
+    for name, short in (("es", "groups"), ("shakhov", "groups Shakhov")):
+        for f in sorted(folder.glob(f"m_{name}_*.txt")):
+            lines = f.read_text().splitlines()
+            case = lines[0].split("|")[0].strip()
+            v = re.search(r"pumped ([\d.]+) \( *([-+][\d.]+) %\), gates +([-+][\d.]+) +([-+][\d.]+) %, mean density +([-+][\d.]+) %, ([\d.]+) s", lines[-1])
+            out.append(dict(set="hot gas through the gates", case=case, model=short, pumped=float(v[2]), gate1=float(v[3]), gate2=float(v[4]), density=float(v[5]), seconds=float(v[6])))
+        for f in sorted(folder.glob(f"b_{name}_*.txt")):
+            v = re.search(r"pumped ([\d.]+) .* ([\d.]+) s, DSMC ([\d.]+)", f.read_text().splitlines()[-1])
+            out.append(dict(set="gas set free below the gates", case=f.stem.split("_")[-1], model=short, pumped=round(100 * (float(v[1]) / float(v[3]) - 1), 2), seconds=float(v[2])))
+    case = None
+    for l in (folder / "m_cold.txt").read_text().splitlines():
+        if "|" in l:
+            case = l.split("|")[0].strip()
+        elif v := re.search(r"^ *\d (Shakhov|ES-BGK), real D2 +pumped [\d.]+ \( *([-+][\d.]+) %\), gates +([-+][\d.]+) +([-+][\d.]+) %, mean density +([-+][\d.]+) %, ([\d.]+) s", l):
+            out.append(dict(set="cold gas through the gates (one gas)", case=case, model="groups Shakhov" if v[1] == "Shakhov" else "groups", pumped=float(v[2]), gate1=float(v[3]), gate2=float(v[4]), density=float(v[5]), seconds=float(v[6])))
+    for f in sorted(folder.glob("f_*.txt")):
+        for l in f.read_text().splitlines():
+            if v := re.search(r"^ *groups_(es|shakhov) +pumped +([-+][\d.]+) % +gates +([-+][\d.]+) +([-+][\d.]+) % +density mean +([-+][\d.]+) rms +([\d.]+) % +T rms +([\d.]+) % +([\d.]+) s", l):
+                out.append(dict(set="whole fields", case=f.stem[2:], model="groups" if v[1] == "es" else "groups Shakhov", pumped=float(v[2]), gate1=float(v[3]), gate2=float(v[4]), density=float(v[5]), density_rms=float(v[6]), T_rms=float(v[7]), seconds=float(v[8])))
+    FILE.write_text("".join(json.dumps(r) + "\n" for r in out))
+    print(len(out), "runs")
+
+
+def nearer(a, b, small=.1):
+    """Which of two differences is nearer to zero."""
+    if a is None or b is None:
+        return "-"
+    d = abs(a) - abs(b)
+    return "same" if abs(d) <= small else "Shakhov" if d > 0 else "ES-BGK"
+
+
+def main():
+    rows = [json.loads(l) for l in (HERE / "published2/results/overview.jsonl").read_text().splitlines()]
+    run = {(r["case"], r["model"], r["level"]): r for r in rows}
+    count = {}
+    print("| Case | quantity | groups, ES-BGK | groups, Shakhov | nearer |\n|---|---|---|---|---|")
+    for case in dict.fromkeys(r["case"] for r in rows if r["cls"] == "C"):
+        hot = any(k[0] == case and k[1] in ("groups", "groups Shakhov") for k in run)
+        pair = ("groups", "groups Shakhov") if hot else ("ES-BGK", "Shakhov")
+        q = dict.fromkeys(q for m in pair for i in (0, 1) for q in run.get((case, m, i), {}).get("values", {})) or {"-": None}
+        for i, name in enumerate(q):
+            v = [[run.get((case, m, l), {}).get("values", {}).get(name) for l in (0, 1)] for m in pair]
+            text = lambda x: "no solution" if x[1] is None else (f"{x[1]:.2f}" if "rms" in name else f"{x[1]:+.2f}") + (f" ({abs(x[1] - x[0]):.2f})" if x[0] is not None else "")
+            w = nearer(v[0][1], v[1][1])
+            count.setdefault(("hot gas" if hot else "one gas"), {}).setdefault(w, []).append(case)
+            print(f"| {(case + ('' if hot else ' *')) if not i else ''} | {name} | {text(v[0])} | {text(v[1])} | {w} |")
+    real = [json.loads(l) for l in FILE.read_text().splitlines()]
+    for what in dict.fromkeys(r["set"] for r in real):
+        for case in dict.fromkeys(r["case"] for r in real if r["set"] == what):
+            a, b = (next((r for r in real if (r["set"], r["case"], r["model"]) == (what, case, m)), {}) for m in ("groups", "groups Shakhov"))
+            for i, (k, name) in enumerate((("pumped", "pumped"), ("density", "mean density"), ("density_rms", "density rms"), ("T_rms", "T rms"))):
+                if k in a or k in b:
+                    w = nearer(a.get(k), b.get(k))
+                    count.setdefault("real D2, " + what, {}).setdefault(w, []).append(case)
+                    print(f"| {f'D2, {what}: {case}' if not i else ''} | {name} | {a.get(k, 'no solution')} | {b.get(k, 'no solution')} | {w} |")
+    print()
+    for k, v in count.items():
+        print(k + ":", ", ".join(f"{w} {len(c)}" for w, c in sorted(v.items())))
+
+
+if __name__ == "__main__":
+    collect(sys.argv[2]) if sys.argv[1:2] == ["collect"] else main()

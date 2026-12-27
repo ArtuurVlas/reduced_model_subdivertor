@@ -1,5 +1,5 @@
-"""Heated beam in a cold box (Su et al., arXiv 1901.01865, figures Beam_P_Q.pdf and Beam_F_H.pdf) -> beam.npz. Read from the drawing instructions (pdf_paths.py), axes from the tick marks.
-surface_{P,Q}_{013,130,1296}_{boltzmann,dsmc}: (distance along the beam from its upper left corner, down, right, up, left; value). DSMC: Zhu & Guo 2017, another group and method.
+"""Solid hot bar ("beam") in a cold box (Su et al., arXiv 1901.01865, figures Beam_P_Q.pdf and Beam_F_H.pdf) -> beam.npz. Read from the drawing instructions (pdf_paths.py), axes from the tick marks.
+surface_{P,Q}_{013,130,1296}_{boltzmann,dsmc}: (distance along the bar from its upper left corner, down, right, up, left; value). DSMC: Zhu & Guo 2017, another group and method.
 force_x, force_y, heat _{081,05,10}: (Kn, value).  Usage: python3 read_beam.py <folder with su_Beam_P_Q.json and su_Beam_F_H.json>"""
 import json
 import sys
