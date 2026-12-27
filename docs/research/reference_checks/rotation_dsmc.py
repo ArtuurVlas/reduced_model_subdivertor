@@ -3,7 +3,7 @@ Z = rotational collision number in Jeans' equation dT_rot/dt = (T_trans - T_rot)
 take part, so the share of inelastic collisions is phi = (a + 2) / (a Z), a = mean relative energy in a collision / kT (3/2 for Maxwell molecules): derived in phi_of, checked by "relax".
   Z = inf   no exchange. The motion is then exactly that of a gas without rotation: this run is the reference, its rotational energy is only carried along.
   Z = 150   D2 at 300 K (measured: H2 300-400 at 295-1073 K, D2 about half of it).      Z = fast   every collision is inelastic: Z about 2, no gas is faster.
-Usage (from the root): python3 docs/research/reference_checks/rotation_dsmc.py relax | plates | conductivity
+Usage (from the root): python3 docs/research/reference_checks/rotation_dsmc.py relax | plates [shares of inelastic collisions to run] | conductivity
                        python3 docs/research/reference_checks/rotation_dsmc.py case <name> <Kn> <Z> <rotation of the inflow: eq, cold> <mesh [m]> <molecules> <steps> <seed> <outfile.jsonl>
 Names: cold (all 300 K), hot12 (12 % of the inflow at 20000 K), inflow812, walls812. Gates take all that arrives, the pump 0.3 of it, as in all_models_dsmc.py."""
 import ctypes, json, os, subprocess, sys, tempfile, time
@@ -62,7 +62,7 @@ def relax():
         s = h[2000:].mean(0); print("equilibrium, D2 table, Z %s: T_trans %.2f, T_rot %.2f K, exact %.2f" % (Z, s[0] / N * m / 3 / K_B, s[1] / N * m / 2 / K_B, (3 * 400 + 2 * 100) / 5), flush=True)
 
 
-def plates():
+def plates(*only):
     """Nitrogen between plates at 0.8 and 1.2 T0, Kn 0.1 and 1 (arXiv 2208.13335, figure of the heat flux, DSMC with VSS alpha 1.36, omega 0.74, Z_r 2.667): see rotation_plates_published.json."""
     lib = library(); m, T0, om, al = 4.65e-26, 5000., .74, 1.36; mu = 1.; pub = json.load(open(HERE / "rotation_plates_published.json")) if (HERE / "rotation_plates_published.json").exists() else {}
     vm = sqrt(2 * K_B * T0 / m); n0 = 1e20
@@ -71,6 +71,7 @@ def plates():
         cells = 100 if Kn < .5 else 40; dt = min(.2 / nu, .5 * L / cells / vm); N = 200000 if Kn < .5 else 100000; steps = 40000 if Kn < .5 else 40000
         # Their Z_r = 3 tau_r / (5 mu / p) (kinetic model) means phi = 0.32; if it is the Z of the DSMC code itself, one molecule exchanging at a time, 0.51. The paper does not say which was used.
         for nm, ph in (("no exchange", 0.), ("phi 0.32", .32), ("phi 0.51", .51), ("fast", 1.)):
+            if only and str(ph) not in only: continue
             h, _, _ = box(lib, K, ph, al, m, n0, L, cells, .8 * T0, 1.2 * T0, T0, T0, dt, N, steps, steps // 4); f = (h[:, :2] - h[:, 2:]) / 2 / unit
             print("plates N2 Kn %g %-13s Q_t %.5f +- %.5f  Q_r %.5f +- %.5f   published %s" % (Kn, nm, f[:, 0].mean(), f[:, 0].std() / 20**.5, f[:, 1].mean(), f[:, 1].std() / 20**.5, pub.get(str(Kn))), flush=True)
 
@@ -121,4 +122,4 @@ def case(name, Kn, Z, rot, h, NP, steps, seed, out):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "case": case(a[1], float(a[2]), a[3], a[4], float(a[5]), float(a[6]), int(a[7]), int(a[8]), a[9])
-    else: {"relax": relax, "plates": plates, "conductivity": conductivity}[a[0]]()
+    else: {"relax": relax, "plates": plates, "conductivity": conductivity}[a[0]](*a[1:])
