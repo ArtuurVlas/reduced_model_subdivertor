@@ -417,8 +417,13 @@ def choose(geometry, mesh_size, gates, accuracy, *, T_wall=300.0, T_reflect=None
         released = np.bincount(far.argmin(1), amount, len(panels["length"])) / panels["length"]
 
     def trial(**groups):
-        s = solve(geometry, 2 * mesh_size, gates, mesh=rough, tol=1e-3, T_wall=T_wall, T_reflect=T_reflect, released=released, absorbance=absorbance, zeta_pump=zeta_pump,
-                  **groups, **kw)
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter("always")
+            s = solve(geometry, 2 * mesh_size, gates, mesh=rough, tol=1e-3, T_wall=T_wall, T_reflect=T_reflect, released=released, absorbance=absorbance, zeta_pump=zeta_pump,
+                      **groups, **kw)
+        for w in said:                  # about this rough trial, not about the result: that is checked by itself
+            warnings.warn(f"temperature groups: in a rough trial to choose the groups, so their estimated error is less certain: {str(w.message).replace(', do not trust this result', '')}"
+                          if str(w.message).startswith("hot groups") else w.message)
         return s, np.array([*s["fractions"].values(), *((g["flux"] * g["energy"]).sum() for g in s["gates"].values())])
 
     def change(a, b):
