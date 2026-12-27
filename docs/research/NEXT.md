@@ -18,7 +18,9 @@ Every finished track goes to a reviewer agent, then a report to the user.
 Not now: temperature groups for D-D2.
 State 23:20:
 - **Published references, first round: reviewed** (solver confirmed; Shakhov best for cold gas, BGK worst when temperatures differ; EIRENE's rate 1.38 x real D2 at 300 K, 1.01 at 812 K, 0.84 at 1500 K). Second round (other groups, hot gas, one command for all benchmarks) running.
-- **Constructed solutions: done** (24be645 on av/manufactured), with the reviewer. Solver second order; groups about 20 x better than ES-BGK with hot gas, but they do not settle at Kn 0.4 and below in that case: first thing to work on if confirmed.
+- **Constructed solutions: reviewed** (24be645 on av/manufactured; findings_manufactured.md): the code solves its equations (second order). Groups that do not settle: stop criterion of the test, not real cases. Best new test: box with cold gas and a hot beam, no source,
+  against particles (rms density error at Kn 1 / 0.3 / 0.1: BGK 5.7 / 10 / 10, Shakhov 4.1 / 6.6 / 5.5, ES-BGK 3.2 / 4.8 / 3.1, groups 0.6 / 1.9 / 2.3 %). Being added as benchmark, with a balance per group as check.
+- **Size of each approximation: done** (2de9698), with the reviewer: at most about 1 % of the pumped fraction each. Open: solver against the same model in particles 0.3-0.4 % apart with hot gas.
 - **D atoms and run10 with plate 74: reviewed twice**, note being corrected. Pumped in run10 uncertain by about 5 % because we let the gas enter straight down (cosine), while EIRENE's gas skims across the gates.
 - **run10 loop done** (051f04a), with the reviewer. Plasma of run10: -1.9 / -4.3 / +5.1 % (pumped, gate 1, gate 2) against EIRENE alone, mostly the hand-over at the gates. Masses on the D-D2 cards swapped in EIRENE: rates equal, pumping +4.2 +- 1.0 %.
 - **After the benchmarks: direction and place of D and D2 at the gates as input.** Same cause as gate 1 coming out low (2026-12-25-why-gate1-is-low.md). Momentum per triangle is in fort.46.
