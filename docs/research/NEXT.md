@@ -22,7 +22,9 @@ State 23:20:
   against particles (rms density error at Kn 1 / 0.3 / 0.1: BGK 5.7 / 10 / 10, Shakhov 4.1 / 6.6 / 5.5, ES-BGK 3.2 / 4.8 / 3.1, groups 0.6 / 1.9 / 2.3 %). Being added as benchmark, with a balance per group as check.
 - **Size of each approximation: done** (2de9698), with the reviewer: at most about 1 % of the pumped fraction each. Open: solver against the same model in particles 0.3-0.4 % apart with hot gas.
 - **D atoms and run10 with plate 74: reviewed twice**, note being corrected. Pumped in run10 uncertain by about 5 % because we let the gas enter straight down (cosine), while EIRENE's gas skims across the gates.
-- **run10 loop done** (051f04a), with the reviewer. Plasma of run10: -1.9 / -4.3 / +5.1 % (pumped, gate 1, gate 2) against EIRENE alone, mostly the hand-over at the gates. Masses on the D-D2 cards swapped in EIRENE: rates equal, pumping +4.2 +- 1.0 %.
+- **run10 loop and swapped card masses: reviewed** (findings_run10.md). Swapping the masses of the two D-D2 cards is the right scaling (rate at T/2 for both), D2 pumped +4.1 +- 1.0 %. Loop -1.9 / -4.3 / +5.1 %: the same without collisions, so the
+  hand-over at the gates, not the collision model; with counted first hits about +1.5 / -1.3 / +1.0 %. +2 % in pumping open. Collisions raise pumping by +14 (EIRENE) and +15 % (ours), each on its own input.
+- **Started 2026-12-27: direction and place of the gas at the gates as input**, worktree gate-inflow, branch av/gate-inflow, core 22.
 - **After the benchmarks: direction and place of D and D2 at the gates as input.** Same cause as gate 1 coming out low (2026-12-25-why-gate1-is-low.md). Momentum per triangle is in fort.46.
 
 ## FIRST (user, 2026-12-25 about 12:00; goes before the ladder below)
