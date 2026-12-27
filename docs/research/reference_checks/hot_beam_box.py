@@ -2,7 +2,7 @@
 Unit square, all four sides open to cold gas at rest (n0, T0 = 300 K). Through the left side also a hot beam: 0.1 n0, 8 T0, 1.8 v0 to the right, v0 = sqrt(2 k T0 / m).
 Maxwell molecules: every molecule collides 2 n / (Kn n0) times per L / v0, evenly in all directions; Kn = v0 / (BGK rate x L), as in collisions/manufactured.py. Not real D2.
 Fields: averages over 10 x 10 blocks of density, flow and temperature. Stored in tests/data/hot_beam_box.json with their statistical error (one standard deviation).
-Arguments: run DIR | checks DIR | store DIR | compare DIR OTHER | models [Kn ...] [level]"""
+Arguments: run DIR | checks DIR | store DIR | compare DIR OTHER | models [Kn ...] | mesh"""
 import json, subprocess, sys, time, warnings
 from pathlib import Path
 import numpy as np
@@ -117,6 +117,12 @@ if __name__ == "__main__":
                 t = time.time()
                 try:
                     F, s = model(name, Kn, **kw)
-                    print(f"  {name} {kw or ''}: {show(difference(F, ref))}  {time.time() - t:.0f} s", *([f"balance {np.abs(s['group_balance']).max():.0e} cut {s['cut_off'].max():.0e}"] if name == "groups" else []), flush=True)
+                    print(f"  {name} {kw or ''}: {show(difference(F, ref))}  {time.time() - t:.0f} s", *([f"balance {np.nanmax(np.abs(s['group_balance'])):.0e} cut {s['cut_off'].max():.0e}"] if name == "groups" else []), flush=True)
                 except RuntimeError as x:
                     print(f"  {name} {kw or ''}: failed: {x}", flush=True)
+    if what == "mesh":                             # does the mesh of the solver matter? table: 672 triangles, 24 directions
+        warnings.simplefilter("ignore")
+        for Kn in (1.0, 0.1):
+            for name, kw in (("ES-BGK", {}), ("groups", dict(limits=[2.8]))):
+                for level, D in ((2, 24), (3, 24), (2, 48)):
+                    print(f"Kn {Kn} {name} level {level}, {D} directions:", show(difference(model(name, Kn, level=level, D=D, **kw)[0], reference(Kn)[0])), flush=True)

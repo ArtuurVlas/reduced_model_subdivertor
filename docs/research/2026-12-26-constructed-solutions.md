@@ -1,16 +1,23 @@
 # Constructed exact solutions: does the solver find them, and how wrong are the collision models?
 
-2026-12-26, branch `av/manufactured`. Not reviewed yet.
+2026-12-26, branch `av/manufactured`. Reviewed and corrected on 2026-12-27.
+
+**Corrections after the review.** The first version said three things that were wrong or too strong:
+1. "The groups do not settle at Kn 0.4 and 0.2, this is the main thing to improve." Wrong. My stop criterion for imposed sources was at fault: it waited for every cell of every
+   group, also one cell with almost no hot gas. The gas as a whole had settled after 6 to 9 rounds. Cases without a source never used that criterion.
+2. "The solver does not return a wrong answer." Wrong for imposed sources. At Kn 0.1 from a cold start it returned a false state as converged, with 87 % of the hot gas missing.
+   My own data already had this case. Now every group is checked for balance, and such a state is refused.
+3. "Groups are 20 times better." Only true for this constructed case, and only because the source is divided over the groups by the model's own rule. See the box without source.
 
 ## Answer
-1. **The solver solves its equations.** For BGK, Shakhov and ES-BGK the computed density, flow and temperature converge to the exact fields with second order in the mesh
-   size at Kn 10, 1 and 0.1, on a square, an L-shaped room and the JT-60SA sub-divertor shape. The temperature groups do the same. No error in the solver was found.
+1. **What this proves: the code solves its equations.** For BGK, Shakhov and ES-BGK the computed density, flow and temperature converge to the exact fields with second order in the
+   mesh size at Kn 10, 1 and 0.1, on a square, an L-shaped room and the JT-60SA sub-divertor shape. The temperature groups do the same (Kn 10 to 0.2, square only).
+   No error in the solver equations was found. What the test cannot see is listed at the end.
 2. **At Kn 0.01 the order is about 1.65**, not 2. The cause is known (one collision rate per triangle) and the errors are small: 0.01 % on 10752 triangles.
 3. **At diffuse walls the largest error is only first order** (one value per wall panel). Averages per triangle stay close to second order.
-4. **Against the exact Boltzmann collision integral** (Maxwell molecules only), without hot gas: Shakhov and ES-BGK are within about 1 % (rms), BGK within 3 %.
-   With 10 % hot gas in cold gas they are off by 0.3 to 5 % (rms) and up to 20 % locally. Two temperature groups bring that down to 0.1 % or less at Kn 10, 1 and 0.4, but
-   **the groups do not converge for this case at Kn 0.2 and 0.1**, and at Kn 0.4 only on the coarser mesh.
-5. This says nothing yet about real D2, and point 4 depends on the chosen distributions. See "What this does not show".
+4. **What this does not prove: how wrong a collision model is in a real flow.** Part 2 compares the models with the exact Boltzmann integral, but only at the chosen distributions,
+   which a large artificial source keeps in place. In the box without a source the errors are up to 4 times larger, and the ranking of the models is different.
+5. **For the size of the model errors, use the box without source** (section "A flow without source"), and only for Maxwell molecules. Nothing here is about real D2.
 
 ## The idea
 As with a manufactured solution in CFD: choose the answer, put it into the equation, and add what is left over as a source. Here the unknown is the full velocity
@@ -68,6 +75,7 @@ The sub-divertor shape with ES-BGK at Kn 1, 2800 triangles. The largest differen
 
 The source has dropped out: its size does not disturb the comparison. What is left is the model error **at the chosen f***, carried through the room. So the number is right for f*,
 and holds for a real case only as far as f* looks like the real distribution. The source is as large as the streaming term in all cases but the shock, so these are not natural flows.
+The source also decides how far the gas is from equilibrium, and so how large the model error can become. Read the table as a comparison at the chosen f*, not as the error in a real flow.
 
 **The exact integral** is for Maxwell molecules (collision rate independent of speed) with even scattering. Viscosity is the same in all models. The implementation was checked:
 a Maxwellian returns itself (1e-15), number, momentum and energy are conserved, moments agree with 4 million counted collisions, and two independent formulas agree.
@@ -100,38 +108,51 @@ change by less than 5 % of their value, for the opening by up to 25 %. ES-BGK ne
 - **ES-BGK is best near equilibrium and for BKW, Shakhov for the cold beam and the shock.** BGK is clearly worst where heat flux matters. No model wins everywhere.
 - The shock is the most natural case (source 0.3 of the streaming term, about 1 in the others).
 - **Hot gas in cold gas is the weak point.** Locally the temperature is off by up to 20 % (BGK, Shakhov) and 11 % (ES-BGK) at Kn 0.1. At Kn 10 and 1 all three give a worse density
-  than leaving collisions out. My reading: most collisions are cold with cold and leave cold gas
+  than leaving collisions out (in this case; for the box without source see below). My reading, not shown separately: most collisions are cold with cold and leave cold gas
   cold, but a model with one temperature warms those molecules too.
 - Opening at Kn 0.1: the local errors (up to 3 % for BGK) are less certain, because the mesh error is up to 0.2 % there.
 
-**Temperature groups**, case hot, cold gas and hot gas each in their own group. Rms error in %, density / temperature of the whole gas:
+**Temperature groups**, case hot, cold gas and hot gas each in their own group (rerun on 2026-12-27 with the corrected criterion). Rms error in %, density / temperature of the whole gas:
 
-| Kn | triangles | groups | ES-BGK without groups | groups, mesh error |
+| Kn | triangles | groups | own source (mesh error) | ES-BGK without groups |
 |---|---|---|---|---|
-| 10 | 2688 | 0.010 / 0.016 | 0.25 / 0.37 | 0.0005 / 0.005 |
-| 1 | 2688 | 0.054 / 0.084 | 1.3 / 1.9 | 0.0005 / 0.006 |
-| 0.4 | 672 | 0.064 / 0.090 | not run | 0.003 / 0.031 |
-| 0.4 | 2688 | did not settle | not run | did not settle |
-| 0.2 and 0.1 | 672 | did not settle | 1.1 / 1.7 (Kn 0.1) | 0.016 / 0.050 (Kn 0.2), did not settle at 0.1 |
+| 10 | 2688 | 0.010 / 0.016 | 0.0005 / 0.005 | 0.25 / 0.37 |
+| 1 | 2688 | 0.054 / 0.084 | 0.0005 / 0.006 | 1.3 / 1.9 |
+| 0.4 | 2688 | 0.065 / 0.098 | 0.0007 / 0.008 | not run |
+| 0.2 | 2688 | 0.041 / 0.064 | 0.005 / 0.013 | not run |
+| 0.1 | 672, 2688 | **does not settle in 60 rounds** | **settles on a false state, refused** | 1.1 / 1.7 |
 
-- About 20 times better than the best model without groups. The hot gas on its own is less accurate: density 2 % (Kn 10) to 9 % (Kn 1) rms per triangle, relative to the
-  local hot density, which is nearly zero in much of the room.
-- "Did not settle": the rounds between hot and cold group do not converge. The solver reports this itself, it does not return a wrong answer. It also happens with the model's own
-  source, so the Boltzmann source is not the cause. Each Kn was started from the one before. **This is the main thing to improve that came out of this work.**
+- **Do not quote the small group errors as the accuracy of the groups.** The source is divided over the two groups with the rule of the model itself, at 2.8 T0, and there is one Maxwellian
+  per group. Same total source, divided at 2 T0 instead: at Kn 1 the error grows from 0.05 / 0.10 to 0.32 / 2.3 % (168 triangles). At 4 or 6 T0: 0.09 / 0.2 %.
+- **Kn 0.1 is a real failure**, but of the constructed case. The imposed source is negative in places. A hot group that starts too thin becomes negative there, is cut to zero, and stays empty.
+  On 168 triangles it does settle at Kn 0.1 when it starts from Kn 0.2, but there Kn 0.2 from a cold start gives the false state.
+- **Without a source this was not seen.** The source of a group is then never negative. I restarted six JT-60SA cases (Kn 0.4 to 0.05, D2 rates) with the hot groups emptied or ten times too full:
+  always the same answer, within 1e-5 in every cell. The reviewer did the same with 17 cases. Tested, not proven.
+
+**The check that was missing.** `groups.solve` now adds up for every group: in + source + made by collisions - lost by collisions - out. Right results close to 5e-4 of what passes through
+(35 cases without a source, tolerance 1e-4; 1e-3 at tolerance 1e-3), false states are 4 to 7 % off. More than 1 % gives a warning, and with an imposed source an error. A second number tells how
+much of the collisions of a group was in cells cut to zero: right 5e-4 at most, false 60 to 110 %. Imposed cases now stop when the whole gas is steady *and* every group closes.
+
+## A flow without source
+@@BOX@@
 
 ## What this does not show
 - Real D2 molecules do not collide as Maxwell molecules. The size of the model error for D2 can differ.
 - f* is smooth. Real gas behind an opening arrives from half of the directions only, with sharp shadow edges. That is not tested; there the solver needs more directions.
 - The beam and the hot gas are drifting Maxwellians. With one Maxwellian per group the hot case suits the groups model, so its result there is favourable.
-- Large pressure ratios, pumps and gates are not in these cases. The literature benchmarks remain necessary.
+- Part 1 cannot see an error that the solver and the source share: the formula of the collision rate, the D2 rate, v0 and the constants, the points for speed and direction, the mesh and its
+  normals. For the groups also `exchange`, which decides what goes from group to group: the source calls the same function.
+- Not covered at all: walls at another temperature than T0, the pump, partly open gates, T_reflect, jumps in f, groups together with walls.
+- Large pressure ratios are not in these cases. The literature benchmarks remain necessary.
 
 ## Method details
-- Default behaviour of the solver is unchanged: 44 result arrays bit-identical before and after adding the source.
+- Default behaviour of the solver is unchanged: 44 result arrays bit-identical before and after adding the source, and 616 arrays of 35 cases before and after the balance check.
 - The source is integrated with the element functions. Pautz warns that point values change the observed order.
 - The test is sensitive: a collision rate wrong by 1 % is noticed, and two mistakes in my own test code showed up as errors that did not converge.
 - Code: `collisions/manufactured.py`; new optional argument `imposed` in `collisions/dvm.py`, `groups.py`; tests: `tests/test_manufactured.py`.
 - Scripts: `docs/research/reference_checks/manufactured_*.py`. Data: `/scratch/leuven/380/vsc38070/claude_keep/manufactured/` (not backed up). `groups_boltzmann.jsonl` there is
-  invalid (error in the test code, fixed); use `groups_boltzmann2.jsonl`.
+  replaced: its Boltzmann rows have an error in the test code (fixed), its "own" rows used the old stop criterion. `groups_boltzmann2.jsonl` also used the old criterion;
+  use `groups_boltzmann3.jsonl`.
 
 ## Sources
 1. Pautz 2001, LA-UR-01-1487, https://www.osti.gov/servlets/purl/775968 (read). Cites Salari & Knupp 2000 for the method (not read).
