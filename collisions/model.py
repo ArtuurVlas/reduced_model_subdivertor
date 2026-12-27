@@ -1,4 +1,5 @@
-"""The collision model of the sub-divertor, with one switch for how D2 collides with D2:
+"""The collision model of the sub-divertor, with one switch for how D2 collides with D2. Default "real" (chosen by the user, 2026-12-27).
+The coupling scripts in docs/research/reference_checks compare with EIRENE and name "eirene" themselves.
 
   "eirene"  as EIRENE does: BGK with EIRENE's rate. To compare with EIRENE or be coupled to it: a difference is then not due to the physics of the collisions.
   "real"    as real D2 does: ES-BGK with the measured viscosity, hot molecules in groups of their own (collisions/groups.py).
@@ -10,7 +11,7 @@ from collisions.gas import rate_d2, rate_eirene
 COLLISIONS = ("eirene", "real", "none")
 
 
-def solve(geometry, mesh_size, gates, *, collisions="eirene", start=None, S=None, T_max=None, **kw):
+def solve(geometry, mesh_size, gates, *, collisions="real", start=None, S=None, T_max=None, **kw):
     """Arguments and result as dvm.solve. "collisions" in the result: the choice made. start: an earlier result, also of another choice; used only if it was the same choice.
     S and T_max (speeds) are for "eirene" and "none"; "real" chooses the speeds of every group itself, and how many groups: as few as keep their error below accuracy (0.02;
     groups.solve_within). ratio: fixes the groups instead."""

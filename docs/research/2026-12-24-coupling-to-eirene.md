@@ -177,7 +177,7 @@ The flow it asks EIRENE to return (2.312e21 and 1.702e21 per s, on average) is w
 (not looked at: angles and place along the gate of the D2 coming down). This says that the coupling is right, with EIRENE's own BGK model on both sides. It does not say that BGK is right for hot D2: see the note on hot molecules.
 
 ## Switch for the collisions (2026-12-25, user: "keep ES-BGK and build the collision switch")
-`collisions/model.py`: `solve(..., collisions="eirene" | "real" | "none")`, default "eirene". The coupling scripts take it from the environment: `COLLISIONS=real`.
+`collisions/model.py`: `solve(..., collisions="eirene" | "real" | "none")`, default "real" since 2026-12-27 (before: "eirene"). The coupling scripts take it from the environment: `COLLISIONS=real`.
 - **eirene:** BGK with EIRENE's rate, now the full formula from xstel.f instead of a constant: exp(-20.945) T^0.25, for D2 at half the temperature and not below 0.1 eV, so constant up to 2300 K. No earlier result changes.
 - **real:** ES-BGK with the measured viscosity, hot gas in temperature groups. **none:** the view factor model.
 - All three give what goes up through every gate by direction, speed and energy, so `return_sources` works with each. `start=` an earlier result keeps its number of groups: no jump (0.1-0.2 %) when the inflow wavers around 424 K.

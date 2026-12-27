@@ -38,8 +38,9 @@ State 2026-12-27 08:20 (interactive session ends about 09:10):
   Found in the merge: the temperature groups left out the measured inflow (arriving) without a word; now refused (137673c). Groups with plates: balance per group closes to 5e-5.
   tests/test_box_regression.py failed since it was made in this environment: rounding (1e-12) and another numbering of the nodes by gmsh; now compared to rounding, node by node.
 - **Checks on the merged code (27 Dec 08:46):** all normal tests and the 11 slow ones pass; benchmarks.py, 45 cases, 350 runs: no cell moved by more than 0.1, no run newly fails (claude_keep/merge_check/).
-- **Next:** 1. Default model for real D2: with the user (advice: groups with ES-BGK). 2. Gate inflow for collisions="real" (split over the groups by energy) and for D. 3. Only if longer EIRENE runs show it: pumped excess in the run10 loop.
-- **Asked the user, no answer yet:** draft for the SOLPS-ITER developers about the masses on the D-D2 cards; default model.
+- **Default model for real D2: decided by the user (27 Dec): ES-BGK with temperature groups.** collisions="real" is now the default of model.solve and atoms.solve (with D atoms the D2 is still one gas, without groups). The scripts that compare with EIRENE name "eirene".
+- **Next:** 1. Gate inflow for collisions="real" (split over the groups by energy) and for D. 2. Only if longer EIRENE runs show it: pumped excess in the run10 loop.
+- **Asked the user, no answer yet:** draft for the SOLPS-ITER developers about the masses on the D-D2 cards (user did not know the subject; explained 27 Dec).
 
 ## FIRST (user, 2026-12-25 about 12:00; goes before the ladder below)
 Stick to the basics: one working model with the core physics, the same settings for every case, nothing tuned. It does not have to be 100 % accurate.

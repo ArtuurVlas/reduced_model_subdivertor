@@ -490,7 +490,7 @@ class Rates:
 PAIRS = ("D2-D2", "D-D2", "D-D")
 
 
-def solve(geometry, mesh_size, gates, *, atoms=None, collisions="eirene", reflection=None, symmetric=False, cross="phelps", pairs=PAIRS, zeta_pump=0.3, zeta_pump_atoms=None, absorbance=None,
+def solve(geometry, mesh_size, gates, *, atoms=None, collisions="real", reflection=None, symmetric=False, cross="phelps", pairs=PAIRS, zeta_pump=0.3, zeta_pump_atoms=None, absorbance=None,
           T_wall=300.0, T_reflect=None, released=None, D=24, P=4, mesh=None, rate=None, tol=1e-5, outer=40, start=None):
     """gates: D2 as in dvm.solve. atoms: the same for D, gate -> {"n", "T", "V"} or a list; without atoms this is model.solve. reflection: Reflection; None: every D sticks.
     collisions: "eirene" (its rates with the default reaction cards; symmetric=x: isotope factor x both ways, True: 1, which keeps momentum and energy; 0.5: cards with swapped masses), "real" or "none", as in model.py; here the D2 is one gas, without
