@@ -46,4 +46,14 @@ Balance check on the long runs (balance_check.py): run10 with these settings 32 
 Running since 18:15 (no credits), all from the same plasma (end of `respond_R3`, 188 steps after run10): `respond_R4` = EIRENE alone (reference); `loop_E` = coupled, EIRENE's collisions (tests the coupling);
 `loop_S` = coupled, standard model. The coupled ones go in blocks of 100 steps (plasma_loop.sh). Next to them `leak/run10_bal` = run10 exactly as it was, with the balance closed. Compare only when steady: pumped = fed in and content flat.
 A file `.quit` in b2mn.exe.dir stops a run and saves its end state. Wall fluxes every 2 minutes in `coupling_test/snaps/`.
+### First comparison, 20:30, not steady yet (responding_compare.py; reference mean of 1 hour, coupled runs blocks 4-6)
+| | reference (EIRENE) | E (our solver, EIRENE's collisions) | S (standard model) |
+|---|---|---|---|
+| entering the sub-divertor (1e23 D2/s) | 1.51 +- 0.01 | 1.55 +- 0.03 | 1.72 +- 0.02 |
+| pumped (1e21 D2/s) | 8.04 +- 0.1 | 8.35 +- 0.1 | 8.36 +- 0.1 |
+| share pumped (%) | 5.32 +- 0.07 | 5.39 +- 0.02 | 4.88 +- 0.02 |
+
+Balance of the coupled blocks: budget and real rise within 2-14 A. `run10_bal` drifted from 13 to 600 A after 700 steps as its noise grew (126 to 700 A per step); it uses few particles. Stopped after 1318 steps, continued as `leak/run10_bal4` with 4x the particles.
+So: check the balance in windows over the whole run, not once.
+
 With puff and core fixed, the pumped flux is fixed too; a pumping difference then shows as another neutral pressure and plasma density.
