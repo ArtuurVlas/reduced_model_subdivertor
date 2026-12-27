@@ -392,3 +392,15 @@
 {"case": "shock wave, Mach 9", "cls": "C", "model": "EIRENE", "mesh": 60, "level": 1, "seconds": 16.9, "values": {"T rms": 5.37, "n rms": 2.87}}
 {"case": "square cylinder at Mach 5, Kn 0.13", "cls": "C", "model": "ES-BGK", "mesh": 6, "level": 0, "seconds": 48.3, "values": {"T rms": 3.77, "shear side": 25.83}}
 {"case": "square cylinder at Mach 5, Kn 0.13", "cls": "C", "model": "ES-BGK", "mesh": 10, "level": 1, "seconds": 133.6, "values": {"T rms": 5.09, "shear side": 13.52}}
+{"case": "cavity, Navier-Stokes, Re 100, Kn 0.0009", "cls": "NS", "model": "BGK", "mesh": 24, "level": 0, "seconds": 10.6, "values": {"u, v rms": 0.2193}}
+{"case": "cavity, Navier-Stokes, Re 100, Kn 0.0009", "cls": "NS", "model": "BGK", "mesh": 48, "level": 1, "seconds": 34.4, "values": {"u, v rms": 0.1566}}
+{"case": "cavity, Navier-Stokes, Re 100, Kn 0.0009", "cls": "NS", "model": "Shakhov", "mesh": 24, "level": 0, "seconds": 11.5, "values": {"u, v rms": 0.2193}}
+{"case": "cavity, Navier-Stokes, Re 100, Kn 0.0009", "cls": "NS", "model": "Shakhov", "mesh": 48, "level": 1, "seconds": 33.3, "values": {"u, v rms": 0.1573}}
+{"case": "cavity, Navier-Stokes, Re 100, Kn 0.0009", "cls": "NS", "model": "ES-BGK", "mesh": 24, "level": 0, "seconds": 13.1, "values": {"u, v rms": 0.2189}}
+{"case": "cavity, Navier-Stokes, Re 100, Kn 0.0009", "cls": "NS", "model": "ES-BGK", "mesh": 48, "level": 1, "seconds": 39.9, "values": {"u, v rms": 0.1569}}
+{"case": "cavity, Navier-Stokes, Re 400, Kn 0.0002", "cls": "NS", "model": "BGK", "mesh": 24, "level": 0, "seconds": 42.7, "values": {"u, v rms": 0.715}}
+{"case": "cavity, Navier-Stokes, Re 400, Kn 0.0002", "cls": "NS", "model": "BGK", "mesh": 48, "level": 1, "seconds": 130.3, "values": {"u, v rms": 0.1579}}
+{"case": "cavity, Navier-Stokes, Re 400, Kn 0.0002", "cls": "NS", "model": "Shakhov", "mesh": 24, "level": 0, "seconds": 40.5, "values": {"u, v rms": 0.7148}}
+{"case": "cavity, Navier-Stokes, Re 400, Kn 0.0002", "cls": "NS", "model": "Shakhov", "mesh": 48, "level": 1, "seconds": 138.2, "values": {"u, v rms": 0.1575}}
+{"case": "cavity, Navier-Stokes, Re 400, Kn 0.0002", "cls": "NS", "model": "ES-BGK", "mesh": 24, "level": 0, "seconds": 48.7, "values": {"u, v rms": 0.7145}}
+{"case": "cavity, Navier-Stokes, Re 400, Kn 0.0002", "cls": "NS", "model": "ES-BGK", "mesh": 48, "level": 1, "seconds": 145.3, "values": {"u, v rms": 0.1574}}
