@@ -119,3 +119,27 @@ def test_thermal_creep_between_boxes(published):
     s, b = (compare(run(m, m=8, D=24)) for m in ("Shakhov", "BGK"))
     assert s["n Boltzmann"][0] < 0.2 and s["T Boltzmann"][0] < 0.2 and s["speed Boltzmann"][0] < 3
     assert -20 < b["speed Boltzmann"][2] < -12
+
+
+@pytest.fixture
+def second_round(published):
+    folder = str(ROOT / "docs/research/reference_checks/published2")
+    sys.path.insert(0, folder)
+    yield
+    sys.path.remove(folder)
+
+
+def test_heat_from_a_hot_wall_in_a_closed_box(second_round):
+    """Bottom 600 K, other walls 300 K, Kn 0.3, Maxwell molecules: heat flux up the centre line against DSMC (doi 10.1007/s00161-014-0371-8). BGK is known to carry too little heat."""
+    from heated_cavity import compare, run
+    s, b = (compare(run("030", m, m=20, D=24), "030")[2]["centre"] for m in ("Shakhov", "BGK"))
+    assert s["rms"] < .5 and abs(s["mean"]) < 1 and -16 < b["mean"] < -12
+
+
+def test_heat_between_plates_of_1200_and_300_K(second_round):
+    """Kn 0.5, viscosity ~ T^0.722: heat, density and temperature against DSMC (arXiv 1910.09355), rms in percent. The hot plate as an open gate, once with ES-BGK and once with temperature groups."""
+    from plates import compare
+    from plates_groups import run
+    for model, heat, T in (("ES-BGK", 2, 1), ("groups", 3.5, 3)):
+        d = compare(run("4_05", model, m=16, D=24), "4_05")["dsmc"]
+        assert abs(d["heat_percent"]) < heat and d["T"][0] < T and d["rho"][0] < 1

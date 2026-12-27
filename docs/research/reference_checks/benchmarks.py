@@ -54,7 +54,7 @@ for d in (1, 10):
         return {"flow": percent(r["G"], long_channel.boltzmann(d)[0])}
     case("long", f"long channel, delta {d}", "C", .5, "published/long_channel.py", lambda model, m, d=d: [d * (1.37 if model == "EIRENE" else 1), "BGK" if model == "EIRENE" else model, m, 20, 48], (8, 16), flow)
 for l, d, who in ((0, 10, ONE + ("EIRENE",)), (1, 10, ("BGK", "ES-BGK", "EIRENE")), (10, 10, THREE)):
-    case("vacuum", f"{'slit' if not l else f'channel l/h {l}'} into vacuum, delta {d}", "C", .3, "published/into_vacuum.py", lambda model, m, l=l, d=d: [l, d, "BGK" if model == "EIRENE" else model, m, 30, 48, *(["-", 1.37, "eirene"] if model == "EIRENE" else [])], (2, 4),
+    case("vacuum", f"{'slit' if not l else f'channel l/h {l}'} into vacuum, delta {d}", "C", .3, "published/into_vacuum.py", lambda model, m, l=l, d=d: [l, d, "BGK" if model == "EIRENE" else model, m, 30, 48, *(["-", 1.37, "eirene"] if model == "EIRENE" else []), "chain"], (2, 4),
          lambda r: {"flow": percent(r["W"], r["published"])}, who)
 for c, kn, sh in (("D5", 10, .01912), ("D4", 1, .009007), ("D3", 1, .057583)):
     case("creep", f"channel between reservoirs, T ratio {dict(D5=1.21, D4=1.96, D3=.16)[c]}, Kn {kn}", "C", dict(D5=.4, D4=.2, D3=1.1)[c], "published/creep_channel.py", old(c, kn), (4, 8), lambda r, sh=sh: {"flow": percent(r["flow"], sh)})
