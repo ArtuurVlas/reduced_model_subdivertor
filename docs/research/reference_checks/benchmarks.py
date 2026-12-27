@@ -7,7 +7,7 @@ Signed: one number (flow, heat, force, peak). "rms": root mean square over the p
 Class A: exact. B: accurate solution of the same model equation, tests the solver, only that model can agree. C: Boltzmann equation, DSMC or measurement, tests the physics.
 "ref" is the accuracy of the published value itself in %, as stated or as the distance between two independent groups or methods (see references.toml, references2.toml, and the two reports).
 --against: a run saved earlier (default: published2/results/overview.jsonl): cells that moved by more than the numerical errors of both and 0.1 are marked with the old value. Nothing is tuned here: a case that gets worse counts as much as one that gets better.
-All cases take about one hour on 4 cores (OMP_NUM_THREADS=1 per case)."""
+All cases together take about 45 minutes of one core (every run uses one thread; --jobs runs several at a time)."""
 import argparse
 import json
 import os
@@ -77,8 +77,8 @@ for kn in ("0.2", "1", "5"):
     case("beam", f"hot beam in a cold box, Kn {kn}", "C", 1, "published2/beam.py", new(f"{kn}_0.81"), (4, 8), lambda r: {"heat": r["percent"]["heat"], "force": r["percent"]["force_x"]})
 for c, mach in (("su205", 2.05), ("hu65", 6.5), ("hu90", 9)):
     case("shock", f"shock wave, Mach {mach}", "C", .5, "published2/shock.py", lambda model, m, c=c: [c, "BGK" if model == "EIRENE" else model, m, 60, 48, "-", *(["eirene"] if model == "EIRENE" else [])], (40, 60),
-         lambda r: {"T rms": r["rms_and_max_percent"]["Boltzmann"]["T"][0], "n rms": r["rms_and_max_percent"]["Boltzmann"]["rho"][0]}, MODELS)
-case("cylinder", "square cylinder at Mach 5, Kn 0.13", "C", .7, "published2/cylinder.py", lambda model, m: [model, m, 48], (6, 10),
+         lambda r: {"T rms": r["rms_and_max_percent"]["Boltzmann"]["T"][0], "n rms": r["rms_and_max_percent"]["Boltzmann"]["rho"][0]}, MODELS if c == "su205" else THREE)          # groups find no solution in any of the three (100 s each): one is enough to see when that changes
+case("cylinder", "square cylinder at Mach 5, Kn 0.13", "C", 1.7, "published2/cylinder.py", lambda model, m: [model, m, 48], (6, 10),
      lambda r: {"T rms": r["rms_and_max_percent"]["boltzmann"]["T"][0], "shear side": r["rms_and_max_percent"]["boltzmann"]["Pt_side"][0]}, ("ES-BGK",), timeout=3600)            # the solver finds no solution with the others
 
 

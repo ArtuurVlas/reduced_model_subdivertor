@@ -8,11 +8,11 @@ delta = size x pressure / (viscosity x v0), about 0.89 / Kn. "EIRENE" = BGK with
 
 ## 1. What came out
 
-1. **BGK collisions as in EIRENE carry too little heat, and it is not small.** Heat between a hot body and cold walls comes out 9 to 40 % too low between Kn 5 and 0.2; from a hot bottom wall 15 to 29 % too low between Kn 0.3 and 0.05. Plain BGK with the right viscosity law: 5 to 25 % and 8 to 16 %. This is the Prandtl number of BGK (1 instead of 2/3), and it is seen against four independent groups.
-2. **Shakhov and ES-BGK are within about 0 to 5 % on the heat** in all closed cases, up to a temperature ratio of 10.
+1. **BGK collisions as in EIRENE carry too little heat, and it is not small.** Heat between a hot body and cold walls comes out 9 to 40 % too low between Kn 5 and 0.2; from a hot bottom wall 15 to 29 % too low between Kn 0.3 and 0.05. Between plates 1 to 26 % too low; at temperature ratio 10 only 1 to 4 %, because there EIRENE's constant rate is too low for hot gas and hides part of the error. Plain BGK with the right viscosity law: 5 to 25 % (beam), 8 to 16 % (bottom wall), 2 to 23 % (plates). This is the Prandtl number of BGK (1 instead of 2/3), and it is seen against four independent groups.
+2. **Shakhov and ES-BGK are within 6 % on the heat, mostly within 3 %,** in all these cases, up to a temperature ratio of 10.
 3. **Which of the two:** Shakhov is best for two-dimensional fields and for ratios up to 2-4 (heated cavity 0.1-0.8 % on the heat flux, warm cavity 0.2-0.3 % on the temperature); ES-BGK is best for the temperature at ratio 10 (0.7 % against 5 %). In shock waves Shakhov is better. ES-BGK is clearly wrong for the small net force on a hot body (23 to 85 % off), Shakhov 1 to 35 %.
-4. **Temperature groups now have published tests** besides the box-channel-box: gas between plates at ratio 4 and 10 (section 4.3). For a shock wave the groups find no solution.
-5. **The references themselves are good:** where two groups did the same case they agree within 0.04-0.7 % on temperature, 0.05-1.2 % on heat flux and 0.2-0.4 % on the density in a shock wave (section 3).
+4. **Temperature groups now have published tests** with really hot gas: between plates at ratio 4 and 10 the heat is right within -0.1 to +3.7 % and the temperature within 0.4 to 2.2 %, no better than plain ES-BGK for heat but much better for the stress (section 4.3). For a shock wave the groups find no solution.
+5. **The references themselves are good:** where two groups did the same case they agree within 0.04-0.7 % on temperature, 0.05-1.2 % on heat flux and 0.2-0.4 % on the density in a shock wave (section 3). Only the cylinder is less certain: 2 % on temperature, 8 % on the stress at its surface.
 
 ## 2. The cases
 
@@ -24,7 +24,7 @@ delta = size x pressure / (viscosity x v0), about 0.89 / Kn. "EIRENE" = BGK with
 | Hot beam 500 K in a cold box 300 K | Su et al. 2020 (Boltzmann); Zhu & Guo 2019 (DSMC) | 0.13-13 | heat flux and stress along the beam, heat, force | about 1 % (two groups) |
 | Plates, temperature ratio 4 and 10 | Hu & Cai 2020 (Boltzmann and DSMC) | 0.1, 0.5, 2.5 | n, T, stress, heat flux over the gap | 0.2-0.6 % on the heat |
 | Shock waves Mach 2.05, 6.5, 9 (hot side 2.1 to 26 times hotter) | Hu & Cai; Su et al. (Boltzmann, DSMC); Alsmeyer 1976 (measured) | - | n, T, u, stress, heat flux | 0.2-0.4 % (two groups) |
-| Square cylinder at Mach 5 | Su et al. 2020; Chen et al. 2017 (DSMC) | 0.13 | n, T, u on the axis, stress on the surface | 0.7 % (two groups) |
+| Square cylinder at Mach 5 | Su et al. 2020; Chen et al. 2017 (DSMC) | 0.13 | n, T, u on the axis, stress on the surface | T 1.7 %, u 0.7 %, n 2.6 %, stress 8 % (two groups) |
 
 All values were read from the drawing commands of vector figures (exact to about 0.1 % of the axis) or from tables. The DSMC of Zhu & Guo and of Chen et al. and the measurement of Alsmeyer were read as drawn by Su et al., not in the original papers.
 
@@ -38,6 +38,7 @@ All values were read from the drawing commands of vector figures (exact to about
 | Shock wave, Mach 9 | Hu against Su, both Boltzmann | density 0.2 % |
 | | Hu's DSMC, Alsmeyer's measurement | density 0.4 %, 0.6-0.8 % |
 | Hot beam, heat | Boltzmann against DSMC of Zhu & Guo | 0.909 and 0.881 (Kn 0.13), 2.396 and 2.377 (1.3), 2.974 and 2.973 (13) |
+| Square cylinder, Mach 5 | Su's Boltzmann against DSMC of Chen et al. | T 1.7 %, velocity 0.7 %, density 2.6 %, stress on the surface 8 % |
 
 The heat of the beam at Kn 0.13 is our own integral over points of a figure: the 3 % there is mostly in the corners.
 
@@ -89,16 +90,20 @@ Heat against DSMC (against the Boltzmann solution it differs by at most 0.7 poin
 
 | ratio, Kn | BGK | Shakhov | ES-BGK | EIRENE | groups |
 |---|---|---|---|---|---|
-| 4, 0.1 | -22.6 %, T 4.2 | +0.4 %, 0.6 | -0.5 %, 0.5 | -25.6 % | @4_01 |
-| 4, 0.5 | -10.3 %, T 5.9 | +1.2 %, 2.6 | +1.0 %, 0.5 | -12.6 %, 8.8 | @4_05 |
-| 4, 2.5 | -2.7 % | +1.0 %, 2.7 | +1.2 %, 3.0 | -3.8 %, 6.8 | @4_25 |
-| 10, 0.5 | -6.7 %, T 8.5 | +4.9 %, 5.2 | +1.9 %, 0.7 | -3.5 %, 9.6 | @10_05 |
-| 10, 2.5 | -2.0 %, T 6.5 | +2.2 %, 6.0 | +0.9 %, 2.3 | -1.3 %, 6.8 | @10_25 |
+| 4, 0.1 | -22.6 %, T 4.2 | +0.4 %, 0.6 | -0.5 %, 0.5 | -25.6 % | -0.1 %, 0.4 |
+| 4, 0.5 | -10.3 %, T 5.9 | +1.2 %, 2.6 | +1.0 %, 0.5 | -12.6 %, 8.8 | +2.3 %, 2.2 |
+| 4, 2.5 | -2.7 % | +1.0 %, 2.7 | +1.2 %, 3.0 | -3.8 %, 6.8 | +1.8 %, 1.8 |
+| 10, 0.5 | -6.7 %, T 8.5 | +4.9 %, 5.2 | +1.9 %, 0.7 | -3.5 %, 9.6 | +3.7 %, 1.8 |
+| 10, 2.5 | -2.0 %, T 6.5 | +2.2 %, 6.0 | +0.9 %, 2.3 | -1.3 %, 6.8 | +1.9 %, 1.0 |
 
 Meshes of 16, 32 and 64 cells, D 96, S 24 and a channel twice as long change this by less than 0.05 points. The normal stress is the weak spot of the relaxation models (10-20 %).
 
 **Groups** (`plates_groups.py`). In the group model whatever a wall sends back is cold gas, so a hot plate cannot be a wall. It is an open gate that takes everything and sends in gas of its own temperature, which is the same in the steady state. Check: with ES-BGK this gives the values of `plates.py` within 0.001 %. The hot groups always use the cross section of real D2; the cold plate is at 100 K, where the viscosity of D2 is closest to the law of the reference (chosen earlier, for the shock wave).
-@GROUPS
+
+- Against ES-BGK, on which the groups are built: the normal stress is two to four times better (4-13 % instead of 10-24 %), the temperature better at Kn 2.5 (1.8 and 1.0 % instead of 3.0 and 2.3), but the heat is 1-2 points too high at Kn 0.5 and the temperature at Kn 0.5 worse (2.2 and 1.8 % instead of 0.5 and 0.7).
+- Narrower groups (a factor 1.41 apart instead of 2, model `groups1.4`, 16 cells) improve the temperature everywhere: 1.4, 1.4 % at ratio 4 and 0.7, 0.6 % at ratio 10 (Kn 0.5, 2.5). The heat at ratio 10, Kn 0.5 goes from +3.7 to +2.7 %, at ratio 4, Kn 0.5 from +2.3 to +2.7 %. So part of the error is the width of the groups, not the physics.
+- Mesh: the heat changes by less than 0.02 points from 16 to 64 cells, except at Kn 0.1 (-0.8, -0.2, -0.1 %). There the heat flux is also not the same at every height, which it must be: 5, 2 and 0.8 % spread on 16, 32 and 64 cells, all of it near the hot plate. In dense hot gas the groups need finer cells than ES-BGK (0.04 %).
+- `groups1.4` at Kn 0.1 found no solution ("do not settle: still 1e-03 per round").
 
 ### 4.4 Hot beam in a cold box
 
@@ -146,14 +151,23 @@ How it is run: our solver has no mirrors, so the shock stands in a wide strip wh
 
 ### 4.7 Square cylinder at Mach 5
 
-@CYLINDER
+**We found a solution only with ES-BGK.** With BGK, Shakhov and EIRENE's rate Newton's method stops at 0.93-0.95 of the full speed (Shakhov also at less than half), however small the steps, and also when started from the finished ES-BGK solution at full speed. This is half an hour of trying, not a proof that no solution exists. Groups were not tried.
+
+ES-BGK on 6, 10 and 14 cells per side of the cylinder: peak temperature 8.755, 8.763, 8.765 (published 8.775); normal stress on the front +0.3, +0.5, +0.5 %; temperature on the axis 3.8, 5.1, 5.6 % rms, velocity 1.5, 2.7, 3.1 %, density 3.2, 3.7, 4.2 %; shear on the side +26, +14, +8 %, normal stress there -9, -7, -6 %.
+So the heights are right, but the hot layer in front is a little thinner (T passes 3 at 1.61 from the centre, published 1.64) and the values on the side and the profiles are **not yet settled with the mesh**: read them as +-1 point (axis) and +-5 points (side). The balance is 0.987, 0.999, 0.999. D 96 changes nothing. A flow this fast is far from ours; not taken further.
 
 ## 5. One command for all benchmarks
 
     python3 docs/research/reference_checks/benchmarks.py --jobs 4
 
 runs the published benchmarks of both rounds with all models on a coarse and a fine mesh and prints one table: case, class, accuracy of the reference, difference per model, and in brackets how much the last mesh step still changed. Cells that moved more than the numerical error since the saved run (`published2/results/overview.jsonl`) are marked "was ...". `--only plates hot` takes some cases, `--models Shakhov` one model, `--save` writes a new file, `--read` prints a saved one.
-@OVERVIEW
+
+The saved baseline is of 2026-12-27: 39 cases, 284 runs, 43 minutes of one core in all (22 minutes on two cores were measured for most of it). Failed runs in it: the slit into vacuum with EIRENE's rate on the coarse mesh, and the groups in a shock wave (one of the three is kept in the list, so that it shows when this changes). A dot means: not run, because the model is known to find no solution there or because it is the same as another column.
+The flow into vacuum through channels (+4 and +8 %) was already doubtful in the first round (the published curve may be the cause); do not judge a model by it.
+
+    python3 docs/research/reference_checks/benchmarks.py --read docs/research/reference_checks/published2/results/overview.jsonl
+
+prints the baseline without running anything.
 
 ## 6. What we saw of the solver (nothing was changed)
 
@@ -161,7 +175,8 @@ runs the published benchmarks of both rounds with all models on a coarse and a f
 2. **`speeds_needed` silently leaves out a fast beam** when the caller gives a `T_max` below the temperature the beam would have if all its motion became heat (T + 2/3 U^2): at Mach 6.5 it chose 18 speeds and the mass flow was 7-14 % wrong; with S = 40 it is right. A warning would do.
 3. **No start in a flow that is empty without collisions** (behind the cylinder, next to a vacuum with Shakhov). A slower flow or a thinner gas first helps in part of the cases.
 4. `groups.solve` always uses the accelerator and finds no solution for a shock wave ("no start found"): its cold group is nearly empty in the hot gas. Turning the accelerator off, or adding 2-10 % of cold gas, did not help.
-5. dvm results carry no "converged" flag; only a warning tells.
+5. **The groups need finer cells than the other models**, because the source of a hot group is flat within a cell (`groups.sweep`), while the others have a linear one. Speed in the box-channel-box: 24, 11, 8 % on three meshes against 6.8, 6.9, 6.9 % for ES-BGK; heat flux near the hot plate at Kn 0.1: section 4.3.
+6. dvm results carry no "converged" flag; only a warning tells.
 
 ## 7. Papers to fetch, in the order of what they would add
 
