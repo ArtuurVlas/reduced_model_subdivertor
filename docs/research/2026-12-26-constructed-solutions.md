@@ -134,7 +134,26 @@ change by less than 5 % of their value, for the opening by up to 25 %. ES-BGK ne
 much of the collisions of a group was in cells cut to zero: right 5e-4 at most, false 60 to 110 %. Imposed cases now stop when the whole gas is steady *and* every group closes.
 
 ## A flow without source
-@@BOX@@
+This is the case to use for the size of the model errors. The reviewer proposed it; it is now a benchmark: script `hot_beam_box.py`, particle code `hot_beam_box.c`,
+stored fields with their statistical error `tests/data/hot_beam_box.json`, test `tests/test_hot_beam_box.py`.
+
+Unit square, cold gas (n0, T0) outside all four open sides. Through the left side also a hot beam: 0.1 n0, 8 T0, drift 1.8 v0. Maxwell molecules. Nothing is imposed inside.
+There is no exact formula, so the reference is a particle simulation of the Boltzmann equation. Rms error in % of 10 x 10 block averages, density / temperature:
+
+| Kn | no collisions | BGK | Shakhov | ES-BGK | groups, limit 2.8 | ratio 2 | ratio 1.41 |
+|---|---|---|---|---|---|---|---|
+| 10 | 0.31 / 0.54 | 0.90 / 1.2 | 0.64 / 0.90 | 0.48 / 0.65 | 0.05 / 0.14 | 0.04 / 0.14 | 0.04 / 0.14 |
+| 1 | 3.3 / 4.9 | 5.7 / 7.3 | 4.1 / 5.6 | 3.2 / 3.9 | 0.61 / 0.62 | 0.39 / 0.42 | 0.26 / 0.25 |
+| 0.3 | 13 / 15 | 9.8 / 13 | 6.6 / 8.9 | 4.8 / 5.4 | 1.9 / 1.9 | 1.2 / 1.5 | 0.53 / 0.61 |
+| 0.1 | 38 / 34 | 10 / 13 | 5.4 / 7.3 | 2.9 / 2.8 | 2.2 / 2.0 | 2.0 / 2.5 | 0.82 / 1.0 |
+
+- **Groups are better than ES-BGK at every Kn**, but the gain depends on Kn: about 5 to 10 times at Kn 10, 5 to 8 at Kn 1, 2.5 to 4 at Kn 0.3 and 1.1 to 1.5 at Kn 0.1 with groups a factor 2
+  or more wide. Narrower groups (1.41) keep a factor 3 at Kn 0.1.
+- ES-BGK is the best model with one temperature everywhere, BGK the worst. At Kn 10 all three are worse than leaving collisions out; at Kn 1 only BGK and Shakhov; below that never.
+- The errors do not depend on the mesh or the directions of the solver (less than 0.05 percentage points between 672 and 2688 triangles, 24 and 48 directions).
+
+**Is the reference right?** Two independent codes: mine fills strips of gas outside the walls and pairs molecules with a probability, the reviewer's samples the flux and draws a number of pairs.
+@@CHECKS@@
 
 ## What this does not show
 - Real D2 molecules do not collide as Maxwell molecules. The size of the model error for D2 can differ.
