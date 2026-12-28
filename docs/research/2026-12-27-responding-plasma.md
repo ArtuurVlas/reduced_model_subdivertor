@@ -83,3 +83,21 @@ While the plasma still fills, fed in - leaving is 30-60 A more than rise + unsol
 | share pumped (%) | 5.30 +- 0.07 | 5.37 +- 0.02 | 4.83 +- 0.01 |
 
 The coupling reproduces EIRENE. The standard model pumps a 9 % smaller share, so 10 % more gas enters at the same pumped flux. Densities and temperatures at the targets are still to be compared.
+
+## 5. State 28 December, 02:35
+**Coupled comparison, end** (18 blocks of 100 steps, last 6 averaged; reference 3300 steps):
+
+| | reference (EIRENE) | E | S (standard model) |
+|---|---|---|---|
+| entering the sub-divertor (1e23 D2/s) | 1.59 +- 0.01 | 1.58 +- 0.02 | 1.75 +- 0.01 |
+| pumped (1e21 D2/s) | 8.41 +- 0.09 | 8.52 +- 0.09 | 8.48 +- 0.04 |
+| share pumped (%) | 5.29 +- 0.05 | 5.39 +- 0.01 | 4.84 +- 0.01 |
+| mean plasma density in the two divertor regions, against the reference | 1 | 1.003, 0.995 | 1.024, 1.022 |
+| Te there (density-weighted) | 1 | 1.006, 1.009 | 0.986, 0.993 |
+
+So the plasma compensates the smaller share almost completely: 10 % more gas through the gates, but only 2 % more plasma density in the divertor. One case and one pump setting; end states are single states, not time averages.
+
+**Correction on "unsolved" (`resco_reg`).** In job 63397205 (`run`, rxf 0.5, 5 passes, 2e-4 s) it grows from 10 to 764 A in 4200 steps, but it is not a loss there: fed in - leaving - measured rise of the plasma is 55 A at first and 35-39 A later. It is 0.4 % of the ionisation source, which grows from below 81 to 193 kA. Why it grows is not known. Judge the balance by fed in - leaving - rise.
+The remaining 35-55 A follows the growth of the ionisation source per step (ratio 1.3-1.6), as a delay of the averaged sources would give; not proven, must vanish when steady.
+
+**The balanced plasma of `run` is another one.** After 0.85 s: midplane density 1.0 -> 2.2e19, Te there 151 -> 113 eV, outer target Te 12.5 -> 1.5 eV, still changing. The core alone feeds in 298 A and the puff 128 A; the old state let only 258 A out, so less than the core alone.
