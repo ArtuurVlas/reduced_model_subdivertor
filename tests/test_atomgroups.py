@@ -48,15 +48,10 @@ def test_all_products_together_are_those_of_the_model_without_groups(N):
     one, two = state(rng, M_D, [9000.0]), state(rng, M_D2, [700.0])
     a, b = [x[0] for x in one], [x[0] for x in two]
     meet, limits = atoms.Rates("real").meet, limits_of(2.0, N) if N > 1 else np.zeros(0)
-    slip = ((a[1] - b[1])**2).sum(1)
-    s = K_B * (a[2] / M_D + b[2] / M_D2)
-    x = meet.momentum(s, slip)
-    r6, r8 = meet.six(s + slip / 3) / x, meet.eight(s + slip / 3) / x
-    maker = atomgroups.AtomGroups.__new__(atomgroups.AtomGroups)
-    maker.rates = atoms.Rates("real")
+    x, r6, r8 = (y[0, 0] for y in atomgroups.meeting(meet, one[1:3], two[1:3]))
     for (m, k, self, other), after in zip(((M_D, M_D2, one, two), (M_D2, M_D, two, one)), meet(a, b)):
         made = atomgroups.nothing(N, K)
-        atomgroups.products(made, m, k, (x * a[0] * b[0])[None, None], self, other, np.full(K, 300.0), limits, maker.correction(m, k, r6, r8)[None, None])
+        atomgroups.products(made, m, k, (x * a[0] * b[0])[None, None], self, other, np.full(K, 300.0), limits, atomgroups.correction(m, k, r6, r8)[None, None])
         u, t, dev, heat = of_made(*made)
         np.testing.assert_allclose(made[0].sum(0), x * a[0] * b[0], rtol=1e-12)
         np.testing.assert_allclose(u, after[1], atol=1e-10 * np.abs(after[1]).max())

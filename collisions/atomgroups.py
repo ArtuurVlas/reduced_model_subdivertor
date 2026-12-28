@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from collisions import dvm
-from collisions.atoms import CROSS_OWN, M_D, Gas, pair_rate, sensible, speed_rate, speeds
+from collisions.atoms import CROSS_OWN, M_D, Gas, Pair, sensible, speed_rate, speeds
 from collisions.groups import divide, energies, hottest, times, width
 from radiosity.constants import K_B, M_D2
 
@@ -38,8 +38,23 @@ def _library():
 
 @lru_cache(1)
 def _between():
-    """Rate of D with D of another group, as atoms.Pair.momentum"""
-    return pair_rate(speed_rate(CROSS_OWN, M_D / 2))
+    """Collisions of D with D of another group"""
+    return Pair(M_D, M_D, speed_rate(CROSS_OWN, M_D / 2))
+
+
+def correction(m, k, r6, r8):
+    """What McCormack's shares of stress and heat flux (atoms.Pair.kept) are above those of products.c summed over s. r6, r8: mean rates over that of momentum."""
+    a, b = k / (m + k), m / (m + k)
+    stress, stress_other, heat, heat_other = Pair.kept(None, m, k, r6, r8)
+    return np.stack([stress - b**2, stress_other - a**2, heat - b**3 - 5 / 3 * a * a * b, heat_other - 8 / 3 * a**3], -1)
+
+
+def meeting(pair, one, two):
+    """Every group of one with every group of two: (u, T) (N, K, 2), (N, K). Rate per pair of particles [m^3/s] and the ratios r6 and r8 of correction, all (N one, N two, K)."""
+    slip = ((one[0][:, None] - two[0][None])**2).sum(-1)
+    s = K_B * (one[1][:, None] / pair.m[0] + two[1][None] / pair.m[1])
+    x = pair.momentum(s, slip)
+    return x, pair.six(s + slip / 3) / x, pair.eight(s + slip / 3) / x
 
 
 def nothing(N, K):
@@ -86,7 +101,6 @@ class AtomGroups:
         self.arriving, self.molecules = arriving or {}, "D2-D2" in pairs
         self.mesh, self.gates, self.zeta, self.reflection, self.rates, self.P = mesh, gates, zeta, reflection, rates, P
         self.meet, self.own = "D-D2" in pairs, "D-D" in pairs
-        self.between = _between() if self.own else None
         self.warm = lambda x: x["T"] + M_D * (x["V"]**2).sum() / (3 * K_B)
 
     def temperatures(self):
@@ -152,16 +166,12 @@ class AtomGroups:
         self.loss, self.made = np.zeros((N, K)), nothing(N, K)
         out = (np.zeros((N, K)), *nothing(N, K))
         if self.meet:
-            pair = self.rates.meet
-            slip = ((self.u[:, None] - u[None])**2).sum(-1)
-            s = K_B * (self.T[:, None] / M_D + T[None] / M_D2)
-            x = pair.momentum(s, slip)
-            r6, r8 = pair.six(s + slip / 3) / x, pair.eight(s + slip / 3) / x
+            x, r6, r8 = meeting(self.rates.meet, (self.u, self.T), (u, T))
             self.loss += np.einsum("ijc,jc->ic", x, n)
             out[0][:] += np.einsum("ijc,ic->jc", x, self.n)
             both = x * self.n[:, None] * n[None]
-            products(self.made, M_D, M_D2, both, mine, other, T[0], self.limits, self.correction(M_D, M_D2, r6, r8))
-            products(out[1:], M_D2, M_D, both.transpose(1, 0, 2), other, mine, T[0], self.limits, self.correction(M_D2, M_D, r6, r8).transpose(1, 0, 2, 3))
+            products(self.made, M_D, M_D2, both, mine, other, T[0], self.limits, correction(M_D, M_D2, r6, r8))
+            products(out[1:], M_D2, M_D, both.transpose(1, 0, 2), other, mine, T[0], self.limits, correction(M_D2, M_D, r6, r8).transpose(1, 0, 2, 3))
         if self.own:
             r = self.rates.prandtl * self.rates.own(self.T) * self.n            # ES-BGK: fewer collisions, that keep half of the stress with the opposite sign
             self.loss += r
@@ -173,17 +183,11 @@ class AtomGroups:
             sec += made[..., None] * (c + np.stack([self.u[..., 0]**2, self.u[..., 0] * self.u[..., 1], self.u[..., 1]**2, 0 * v], -1))
             third += made[..., None] * (self.u * ((self.u**2).sum(-1) + 3 * v)[..., None] + 2 * times(c, self.u))
             if N > 1:
-                x = self.between(K_B / M_D * (self.T[:, None] + self.T[None]), ((self.u[:, None] - self.u[None])**2).sum(-1))
+                x, r6, r8 = meeting(_between(), (self.u, self.T), (self.u, self.T))
                 x[np.arange(N), np.arange(N)] = 0
                 self.loss += np.einsum("ijc,jc->ic", x, self.n)
-                products(self.made, M_D, M_D, x * self.n[:, None] * self.n[None], mine, mine, T[0], self.limits)
+                products(self.made, M_D, M_D, x * self.n[:, None] * self.n[None], mine, mine, T[0], self.limits, correction(M_D, M_D, r6, r8))
         return out
-
-    def correction(self, m, k, r6, r8):
-        """What McCormack's shares of stress and heat flux (atoms.Pair.kept) are above those of products.c summed over s."""
-        a, b = k / (m + k), m / (m + k)
-        stress, stress_other, heat, heat_other = self.rates.meet.kept(m, k, r6, r8)
-        return np.stack([stress - b**2, stress_other - a**2, heat - b**3 - 5 / 3 * a * a * b, heat_other - 8 / 3 * a**3], -1)
 
     def filled(self, k, share=1e-7):
         """Is there anybody in group k? Not if collisions, walls and gates bring less than this share of all."""
