@@ -227,3 +227,4 @@ def test_a_beam_of_atoms_brings_what_it_should(mesh, ratio):
     length = mesh.panels["length"][mesh.panels["label"] == "gate1"].sum()
     assert s["atoms"]["inflow"].sum() == pytest.approx(inflow_per_length({**x, "T": 4000.0}, np.array([0.0, -1.0])) * length, rel=2e-3)      # D of T has the speeds of D2 of 2 T
     assert atoms.angles_needed(D_IN_PARTS) == 4
+    assert s["balance"] == pytest.approx(1, abs=2e-4)               # D2 hit by the beam: 1e-3 was lost while its groups had the speeds of gas at rest only

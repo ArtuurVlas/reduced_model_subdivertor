@@ -109,6 +109,18 @@ class AtomGroups:
         """[K], of all that comes in"""
         return [self.warm(x) for v in self.gates.values() for x in v] + [hottest(a, M_D) for a in self.arriving.values()]
 
+    def knocked(self, k, low, v0):
+        """Beams of D2 that a beam of D at a gate makes in cold D2 (products.c, eight values of s), those of group k: (temperature, drift) in units low T0 and sqrt(low) v0. The speeds of the group must
+        resolve them: sorted by energy, narrow beams come into hot groups. Without a beam of D: nothing."""
+        out = []
+        for x in (x for v in self.gates.values() for x in v if (x["V"]**2).any()):
+            s, U2 = np.linspace(0, 1, 8), (x["V"]**2).sum()
+            T = self.T0 + 8 / 9 * (1 - s) * (x["T"] - self.T0) + M_D2 / (3 * K_B) * 4 / 9 * s * (1 - s) * U2
+            u = 2 / 3 * (1 - s) * np.sqrt(U2)
+            number = np.searchsorted(self.limits, (T + M_D2 / (3 * K_B) * u**2) / self.T0)
+            out += [(round(t / self.T0 / low, 2), round(float(y / low**0.5 / v0), 2)) for t, y, g in zip(T, u, number) if g == k and y > 0]
+        return tuple(out)
+
     def begin(self, T0, limits):
         """Speeds, inflow and empty groups. T0: temperature of the coldest wall, limits as in groups.solve. Units of every group: T0 and its speed."""
         self.T0, self.limits, N, mesh = T0, limits, len(limits) + 1, self.mesh

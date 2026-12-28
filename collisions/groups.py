@@ -258,6 +258,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
         top = max([2 * limits[k - 1] * width(limits)[k]] + [(x["T"] + HEAT * (x["V"]**2).sum()) / T0 for v in part[k].values() for x in v])
         low = limits[k - 1]                         # in units of the lowest temperature of the group: spread, and the drifts in it
         beams = tuple((round(x["T"] / T0 / low, 2), round(float(np.sqrt((x["V"]**2).sum() / low) / v0), 2)) for v in part[k].values() for x in v if (x["V"]**2).any())
+        beams += guest.knocked(k, low, v0) if guest else ()
         while True:
             c, q, ref = dvm.speeds(S_hot or dvm.speeds_needed(1.0, round(top / low, 2), beams), round(top / low, 2))
             if k < N - 1 or not arriving or c[-1] * np.sqrt(low) * v0 >= max(v.max() for v in speed.values()):
@@ -368,7 +369,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
         came_in, source, out = given[:, 0] * n0 * v0, given[:, 1] * n0 * v0, hits.sum(1) * n0 * v0
         came_in[0], source[0], out[0] = s["inflow"], s["imposed"], s["leaving"]
         through = came_in + np.abs(source) + made
-        some = through > 0.01 * tol * through.sum()
+        some = through > (0.01 if guest is None else 0.1) * tol * through.sum()
         return np.where(some, (came_in + source + made - lost - out) / np.maximum(through, 1e-300), np.nan), through
 
     def wrong():
