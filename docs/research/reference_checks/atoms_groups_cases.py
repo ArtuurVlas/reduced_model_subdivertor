@@ -39,6 +39,7 @@ if __name__ == "__main__":
     out, how, *names = sys.argv[1:]; Path(out).mkdir(parents=True, exist_ok=True)
     for name in ({'all': ALL, 'new': NEW}[names[0]] if names[0] in ('all', 'new') else names):
         shape, which = name.split(":"); geo, h, mesh, gates, D, wall, pairs, z, sim, N, steps = case(shape, which)
+        if sim is None: print(name, "no simulation, make it first (atoms_groups_steps.py)"); continue
         kw = {} if how == "now" else dict(ratio=float(how))
         t = time.time()
         with warnings.catch_warnings(record=True) as said:
@@ -46,7 +47,6 @@ if __name__ == "__main__":
             try: s = atoms.solve(geo, h, gates, atoms=D, collisions="real" if pairs else "none", reflection=wall, mesh=mesh, pairs=pairs or atoms.PAIRS, rate=gas.self_rate, zeta_pump=z, **kw)
             except Exception as e: print(name, how, "FAILS", repr(e), flush=True); continue
         t = time.time() - t
-        if sim is None: print(name, "no simulation, make it first (atoms_groups_steps.py)"); continue
         o = numbers(s, sim, mesh.area); x = s.get("exchange", {"energy": (1, 1), "momentum": (np.ones(2), np.ones(2))})
         o.update(name=name, how=how, time=t, rounds=s["rounds"], passes=s.get("passes"), balance=s["balance"], groups=len(s["atoms"].get("groups", [1])), energy=x["energy"][1] / x["energy"][0] - 1, warnings=[str(v.message) for v in said],
                  values={g: s["fractions"][g] for g in s["fractions"]})
