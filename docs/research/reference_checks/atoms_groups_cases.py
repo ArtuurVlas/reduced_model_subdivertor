@@ -8,6 +8,7 @@ import atoms_dsmc as A
 from collisions import atoms, dvm, gas
 from radiosity.geometry import load_geometry
 from radiosity.mesh import build_mesh
+REF = "/scratch/leuven/380/vsc38070/claude_keep/atoms_groups/ref"          # the same simulations with a time step 4 times shorter, and half of the samples after the collisions (atoms_groups_steps.py)
 SIZE = {"box": (.025, 200000, 4000), "step": (.025, 200000, 5000), "jt60sa_subdivertor": (.02, 300000, 6000)}
 ALL = [f"box:{x}" for x in ("none", "none_fixed", "thin", "medium", "hot", "dense", "cool", "sticky", "medium_no_d2d2", "mine1", "mine1_only_dd2", "mine2", "mine3")] + ["step:medium"] + [f"jt60sa_subdivertor:{x}" for x in ("thin", "medium", "dense")]
 
@@ -19,7 +20,7 @@ def case(shape, which):
     geo = A.with_plate(shape) if shape.startswith("box") else load_geometry(f"geometries/{shape}.toml")
     P, nodes, tri, _ = build_mesh(geo, h); mesh = dvm.Mesh(nodes, tri, P, 24)
     gates, D, wall, pairs, *z = A.CASES[which]
-    kept = glob.glob(str(A.STORE / f"{shape}_{h * 1e3:g}mm_{which}_{N}_{steps}_1_*.pkl"))                 # without plates the simulation did not change when plates were added
+    kept = glob.glob(f"{REF}/{shape}_{which}_dt0.25_1.pkl") or glob.glob(str(A.STORE / f"{shape}_{h * 1e3:g}mm_{which}_{N}_{steps}_1_*.pkl"))                 # the first ones: T of D2 up to 6 % too low (sampled before the collisions of a step), the rest within 0.4 %
     return geo, h, mesh, gates, D, wall(), pairs, z[0] if z else .3, (pickle.loads(Path(kept[0]).read_bytes()) if kept else None), N, steps
 
 

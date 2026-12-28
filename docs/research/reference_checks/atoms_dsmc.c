@@ -66,7 +66,9 @@ long run(long seed, long steps, long skip, double dt, double Wt, long K, const d
         memset(start, 0, (2 * K + 1) * sizeof(int)); for (long i = 0; i < N; i++) start[2 * a[i].c + a[i].s + 1]++; for (long c = 0; c < 2 * K; c++) start[c + 1] += start[c];
         memcpy(at, start, 2 * K * sizeof(int)); for (long i = 0; i < N; i++) idx[at[2 * a[i].c + a[i].s]++] = (int)i;
         for (long c = 0; c < K; c++) {
-            if (bt >= 0) for (int s = 0; s < 2; s++) for (long i = start[2 * c + s]; i < start[2 * c + s + 1]; i++) { const P *z = a + idx[i]; double *m = mom + 5 * (s * K + c); m[0] += 1; m[1] += z->vx; m[2] += z->vy; m[3] += z->vx * z->vx + z->vy * z->vy + z->vz * z->vz; Nsum[s] += 1; }
+            /* half before and half after the collisions of the step: only before, what a collision made fast is counted half a step too little (T of D2 4 to 6 % too low with D of 5 eV; found 2026-12-28) */
+#define SAMPLE if (bt >= 0) for (int s = 0; s < 2; s++) for (long i = start[2 * c + s]; i < start[2 * c + s + 1]; i++) { const P *z = a + idx[i]; double *m = mom + 5 * (s * K + c); m[0] += .5; m[1] += .5 * z->vx; m[2] += .5 * z->vy; m[3] += .5 * (z->vx * z->vx + z->vy * z->vy + z->vz * z->vz); Nsum[s] += .5; }
+            SAMPLE
             for (int A_ = 0; A_ < 2; A_++) for (int B_ = A_; B_ < 2; B_++) { int kd = A_ + B_; if (Km[kd] == 0) continue;
                 const int *I = idx + start[2 * c + A_], *J = idx + start[2 * c + B_]; long n1 = start[2 * c + A_ + 1] - start[2 * c + A_], n2 = start[2 * c + B_ + 1] - start[2 * c + B_]; if (n1 < 1 || n2 < 1 || (A_ == B_ && n1 < 2)) continue;
                 double *y = cc + 3 * c + kd; *y += (A_ == B_ ? .5 * n1 * (n1 - 1) : (double)n1 * n2) * Wt * Km[kd] * dt / area[c]; long k = (long)*y; *y -= k; const double *T = tab + kd * tabn; double M = mass[A_] + mass[B_], fa = mass[B_] / M, fb = mass[A_] / M;
@@ -75,6 +77,7 @@ long run(long seed, long steps, long skip, double dt, double Wt, long K, const d
                     if (U() * Km[kd] > T[m] + f * (T[m + 1] - T[m])) continue; if (bt >= 0) met[kd]++;
                     double ct = 2 * U() - 1, sn = sqrt(1 - ct * ct), h = 6.283185307179586 * U(), hx = g * ct, hy = g * sn * cos(h), hz = g * sn * sin(h), mx = fb * p->vx + fa * q->vx, my = fb * p->vy + fa * q->vy, mz = fb * p->vz + fa * q->vz;
                     p->vx = mx + fa * hx; p->vy = my + fa * hy; p->vz = mz + fa * hz; q->vx = mx - fb * hx; q->vy = my - fb * hy; q->vz = mz - fb * hz; } }
+            SAMPLE
         }
     }
     info[0] = Nsum[0] / (steps - skip); info[1] = Nsum[1] / (steps - skip); for (int k = 0; k < 3; k++) info[2 + k] = met[k]; free(a); free(start); free(at); free(idx); free(carry); free(cc); return N;
