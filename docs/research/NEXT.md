@@ -49,6 +49,9 @@ State 2026-12-27 08:20 (interactive session ends about 09:10):
 - **Speed:** run10 166 to 99 s, merged. Left: choosing the groups 43 s (skipped with start=), exchange in Python about 25 s.
 - **Rotation of D2: done, with the reviewer** (av/rotation, 2026-12-27-rotation.md): at most about 0.1 % on pumping at Kn 0.3 and thinner, not to be built in; heat to the walls misses up to half. Rotation of the incoming molecules unknown.
 - **Next:** prepare the SOLPS run with a plasma that responds and ask.
+- **Version 3 (28 Dec):** tag model-v3, docs/model-v3.md: solver of v2.1 with a plasma that responds (step 2 of the plan). To the reviewer after tagging.
+- **Running (28 Dec, user said yes):** step 3, D atoms with temperature groups and measured inflow, worktree atoms-groups, branch av/atoms-groups; default stays as it is until the user decides.
+- **Reflection (28 Dec):** the production runs use a constant fast reflection of 0.1 instead of TRIM; to be corrected together with the balance settings before run1-run10 are redone.
 - **Work plan, agreed with the user (27 Dec):** 1. D2 only, fixed plasma: version 1, plus the measured inflow for the standard model. 2. The same with a plasma that responds (SOLPS run: prepare it, then ask with script, partition, nodes, cores, walltime). 3. D atoms at the same quality, then helium or neon if the user needs them. Another machine: open.
 - **Later:** gate inflow for D. Only if longer EIRENE runs show it: pumped excess in the run10 loop.
 
