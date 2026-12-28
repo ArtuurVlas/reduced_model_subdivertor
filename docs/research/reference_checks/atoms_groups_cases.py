@@ -18,11 +18,11 @@ def case(shape, which):
     """what goes in, and the kept particle simulation (made if there is none)"""
     h, N, steps = SIZE[shape]
     N, steps = (120000, 8000) if which.startswith("mine") else (N, steps)
-    if which == "new2": h, N, steps = .0125, 400000, 16000                                                                       # free path 1 cm
+    if which == "new2": h, N, steps = .00625, 400000, 48000                      # free path of the D2 about 5 mm: triangles as small as that, and time for one gas to diffuse through the other
     geo = A.with_plate(shape) if shape.startswith("box") else load_geometry(f"geometries/{shape}.toml")
     P, nodes, tri, _ = build_mesh(geo, h); mesh = dvm.Mesh(nodes, tri, P, 24)
     gates, D, wall, pairs, *z = A.CASES[which]
-    kept = glob.glob(f"{REF}/{shape}_{which}_dt0.25_1.pkl") or glob.glob(str(A.STORE / f"{shape}_{h * 1e3:g}mm_{which}_{N}_{steps}_1_*.pkl"))                 # the first ones: T of D2 up to 6 % too low (sampled before the collisions of a step), the rest within 0.4 %
+    kept = glob.glob(f"{REF}/{shape}_{which}_dt0.*_1.pkl") or glob.glob(str(A.STORE / f"{shape}_{h * 1e3:g}mm_{which}_{N}_{steps}_1_*.pkl"))                 # the first ones: T of D2 up to 6 % too low (sampled before the collisions of a step), the rest within 0.4 %
     return geo, h, mesh, gates, D, wall(), pairs, z[0] if z else .3, (pickle.loads(Path(kept[0]).read_bytes()) if kept else None), N, steps
 
 
