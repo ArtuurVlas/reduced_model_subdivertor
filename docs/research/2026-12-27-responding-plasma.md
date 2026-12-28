@@ -84,7 +84,7 @@ While the plasma still fills, fed in - leaving is 30-60 A more than rise + unsol
 
 The coupling reproduces EIRENE. The standard model pumps a 9 % smaller share, so 10 % more gas enters at the same pumped flux. Densities and temperatures at the targets are still to be compared.
 
-## 5. State 28 December, 02:35
+## 5. State 28 December, 02:35 (corrected in section 7)
 **Coupled comparison, end** (18 blocks of 100 steps, last 6 averaged; reference 3300 steps):
 
 | | reference (EIRENE) | E | S (standard model) |
@@ -116,3 +116,20 @@ Job 63397205 ended normally (10,000 steps of 2e-4 s, 2 s of plasma time, 6.7 h).
 The gap falls together with the growth of the ionisation source and vanishes with it, as expected from the delay of the averaged sources. `resco_reg` stays at 800 A while nothing is lost, so it is no measure of the balance; why it is that large is not known.
 Plasma, start -> end: midplane density 1.04 -> 2.70e19, midplane Te 151 -> 106 eV, outer target density 1.2 -> 10.9e20, outer target Te 12.5 -> 0.8 eV. Midplane density still rose 0.6 % in the last 1000 steps.
 One case only. run10 (20 times the puff) is still open.
+
+## 7. Corrections after the review (28 December, evening)
+Reviewer: the solver is unchanged and the flux numbers come out again. Where this differs from sections 4 and 5, this holds.
+- **"Entering" is no independent test.** The loop scales the returned gas to pumped = fed in, so entering = needed / share. Independent: the share, the split over the gates, the plasma. Up through gate 1 / 2 (1e22 D2/s): reference 7.96 / 7.10, E 7.92 / 7.02, S 8.49 / 8.17.
+- **Plasma as averages instead of single end states** (loops last 600 steps, reference last 1200): density E 1.010, 1.008 and S 1.037, 1.028; Te E 0.999, 1.001 and S 0.980, 0.990. So S makes the divertor 3 to 4 % denser, not 2 %.
+- **The loops are not steady:** density per block over the last 6 falls from 1.026 to 1.001 (E) and from 1.043 to 1.030 (S).
+- **E's share is 1.5 to 1.9 % above the reference**, 2 to 3 standard errors, the same sign as the +1.4 % of the frozen loop. Error of the loops' share about 0.02, not 0.01 (blocks are correlated).
+- **Cause of the smaller share:** the collision model, 9.4 to 10.0 % with the same inflow; the form of BGK, not the viscosity.
+- **Targets** were announced in section 4 and are still not compared.
+- **Section 6:** of the 420 A that leaves `run`, 52 A crosses the core boundary as atoms and vanishes there (`eirene_ionizing_core` 0); only 368 A is pumped.
+- `responding_compare.py` now also averages 11 copies of the last snapshot (the copying went on after the run had ended). The numbers above do not contain them.
+
+## 8. Reflection and the core boundary (28 December, copies of `run`, 2e-4 s)
+The production runs use a constant fast reflection of 0.1 (`RINTEG`, `EINTEG`, `ERMIN` 0.1) instead of TRIM (0, 0, 1.0).
+- **TRIM from the dense end of `run`:** strike point 0.8 -> 1.7 eV, highest Te at the outer target 11.5 -> 31 eV.
+- **TRIM from the old attached plasma empties it:** 500 to 600 A of atoms vanish at the core boundary, more than the 429 A fed in. With `eirene_ionizing_core` -1 they come back as ions and the plasma fills again.
+- **TRIM and -1, after 0.3 s, from the attached / dense start:** midplane density 0.73 / 3.2e19, highest target Te 87 / 28 eV, pumped about 300 A in both, gap about 20 / 25 A. Not steady; not clear that both go to the same plasma. Continued for 1.4 s.
