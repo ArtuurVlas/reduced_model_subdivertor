@@ -317,7 +317,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
 
     def collide():
         """What all collisions take out and make, as exchange"""
-        made = exchange(n, u, T, limits, dev, flux)
+        made = exchange(n, u, T, limits, dev, flux) if guest is None or guest.molecules else tuple(np.zeros((N, C, *x)) for x in ((), (), (2,), (4,), (2,)))
         return made if guest is None else tuple(a + b for a, b in zip(made, guest.collide(n, u, T, dev, flux)))
 
     hits, heat = np.zeros((N, mesh.B)), np.zeros((N, mesh.B))
@@ -342,8 +342,12 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
                 change = max(change if n[1:].sum(0) @ w > 1e-6 * (n.sum(0) @ w) else 0.0, guest.sweep() @ w / (guest.n.sum(0) @ w))
             first = first or change
             best, stuck = min(best, change), 0 if change < best else stuck + 1
-            if change < max(0.03 * tol, 0.1 * first) or stuck > 10:         # it can stop falling at about 1e-6: a few cells flip between two values
+            if guest and passes % guest.passes == 0:      # always as many, so that a round is one and the same map: Anderson mixing (guest.mix) does the rest
                 break
+            if not guest and change < max(0.03 * tol, 0.1 * first) or stuck > 10:         # it can stop falling at about 1e-6: a few cells flip between two values
+                break
+        if guest:
+            guest.mix((n, u, T, dev, flux), hits)
         loss, num, mom, sec, third = collide()
         _, U, t, L, Q = gaussian(num[0], mom[0], sec[0], third[0])
         # Of the molecules that the hot ones hit, most stay in group 0: that part follows the density of group 0 while it is solved. Left to the next round, the number
@@ -411,7 +415,7 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
         for form, begin in ((partner[0], s), (partner[-1], s), (partner[-1], None))[rounds < easy:]:
             try:
                 s = dvm.solve(geometry, mesh_size, part[0], released=at_walls, start=begin,
-                              tol=min(1e-3, max(0.1 * tol, 0.03 * (history[-1] if history else 1.0))), S=S, T_max=size or None, arriving=first, **form, **kw, **({} if imposed is None else dict(imposed=imposed(0))))
+                              tol=min(1e-3, max(0.1 * tol, 0.03 * (history[-1] if history else 1.0))) if guest is None else min(1e-3, max(0.03 * tol, 0.003 * (history[-1] if history else 1.0))), S=S, T_max=size or None, arriving=first, **form, **kw, **({} if imposed is None else dict(imposed=imposed(0))))
                 break
             except RuntimeError:                    # far from the answer (first rounds, dense gas) the first form can be too hard; the second has the same end result
                 if begin is None:

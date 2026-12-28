@@ -57,11 +57,33 @@ def products(into, m, k, rate, one, two, T0, limits, extra=None):
     _library().products(_L(K), _L(A), _L(B), _L(len(limits) + 1), _D(k / (m + k)), _D(K_B / m), _p(x[0]), None if e is None else _p(e), *(_p(y) for y in x[1:]), *(_p(y) for y in into))
 
 
+class Anderson:
+    """Anderson mixing (Anderson 1965; form of Walker & Ni, SIAM J. Numer. Anal. 49 (2011) 1715) for x = g(x): from the last few x and g(x) the combination with the smallest change."""
+
+    def __init__(self, depth=6):
+        self.depth, self.x, self.f, self.old = depth, [], [], None
+
+    def __call__(self, x, g):
+        """The next x."""
+        f = g - x
+        if self.old is not None:
+            self.x.append(x - self.old[0])
+            self.f.append(f - self.old[1])
+            self.x, self.f = self.x[-self.depth:], self.f[-self.depth:]
+        self.old = x, f
+        if not self.f:
+            return g
+        F = np.stack(self.f, 1)
+        share = np.linalg.lstsq(F, f, rcond=1e-6)[0]
+        return g - (np.stack(self.x, 1) + F) @ share
+
+
 class AtomGroups:
     """gates: label -> list of {"n", "T", "V"} of D. rates: atoms.Rates("real"). pairs: as atoms.solve. zeta (B): share of the D caught per panel."""
 
     def __init__(self, mesh, gates, *, zeta, reflection, rates, pairs, P=4, arriving=None):
-        self.arriving = arriving or {}
+        self.passes = 4                                                          # sweeps of all groups per solution of D2 group 0
+        self.arriving, self.molecules = arriving or {}, "D2-D2" in pairs
         self.mesh, self.gates, self.zeta, self.reflection, self.rates, self.P = mesh, gates, zeta, reflection, rates, P
         self.meet, self.own = "D-D2" in pairs, "D-D" in pairs
         self.between = _between() if self.own else None
@@ -86,6 +108,8 @@ class AtomGroups:
         for g, a in self.arriving.items():
             chance[g] = divide(*energies(a, M_D), limits, T0)[0]
         whole = Gas(mesh, {}, mass=M_D, zeta=self.zeta, T_low=T0, T_top=T0, reflection=self.reflection, P=self.P, points=(V, w), n0=self.n0)
+        if self.reflection is None:
+            whole.chance, whole.spectrum, whole.at = np.zeros((len(V), 1)), np.zeros((len(V), 1, len(V))), np.ones((mesh.B, mesh.ND * self.P, 1))
         self.V, self.chance, self.spectrum, self.at = V, whole.chance, whole.spectrum, whole.at.reshape(mesh.B, -1, whole.at.shape[-1])
         number = lambda x: min(int(np.searchsorted(limits, self.warm(x) / T0, side="right")), N - 1)
         for k in range(N):
@@ -102,7 +126,8 @@ class AtomGroups:
         self.n, self.u, self.T = np.zeros((N, K)), np.zeros((N, K, 2)), np.tile(T0 * middle[:, None], (1, K))
         self.dev, self.heat, self.cut = np.zeros((N, K, 3)), np.zeros((N, K, 2)), np.zeros(N)
         self.em = np.zeros((N, mesh.B, len(V)))                                 # reflected atoms per group, panel and speed [n0 v0 per second]
-        self.wall = [None] * N
+        self.wall, self.sticking = [None] * N, np.zeros(mesh.B)                  # sticking: D per panel [n0 v0 per second]
+        self.mixing, self.before = Anderson(), None
         self.loss, self.made = np.zeros((N, K)), nothing(N, K)
 
     def _members(self, k, chance, fastest):
@@ -203,6 +228,7 @@ class AtomGroups:
             self.T[k] = np.where(good, T, self.T0 * (1.0 if k == 0 else self.limits[k - 1] * width(self.limits)[k]**0.5))
             off.append(self._arrive(k, gout))
         self._sort(off)
+        self.sticking = sum((np.maximum(x[2], 0) for x in self.wall if x is not None), np.zeros(self.mesh.B))
         return np.abs(self.n - before).sum(0)
 
     def _arrive(self, k, gout):
@@ -243,7 +269,54 @@ class AtomGroups:
 
     def stuck(self):
         """D that stick per panel [1/(m s)]: two make one D2"""
-        return sum((np.maximum(x[2], 0) for x in self.wall if x is not None), np.zeros(self.mesh.B)) * self.n0 * self.parts[0].v0
+        return self.sticking * self.n0 * self.parts[0].v0
+
+    def mix(self, state, hits):
+        """After a round (group 0 of the D2, then all others): Anderson mixing of the whole state, D2 and D, instead of going on with it as it is. state: (n, u, T, dev, flux) of the D2 groups, hits: what they
+        bring to the panels; both changed in place. Mixed are the conserved moments, so sums stay sums. Not in cells where it would give a density or temperature that makes no sense."""
+        w = np.sqrt(self.mesh.area / self.mesh.area.sum())
+        gases = ((M_D2, state), (M_D, (self.n, self.u, self.T, self.dev, self.heat)))
+        if self.before is None:
+            self.unit = [max((x[0].sum(0) @ w**2), 1e-300) for _, x in gases]          # the same in every round, else a change of the total amount does not show
+        total = self.unit
+        v0 = [np.sqrt(2 * K_B * self.T0 / m) for m, _ in gases]
+
+        def pack():
+            out = []
+            for (m, (n, u, T, dev, heat)), t, v in zip(gases, total, v0):
+                d = n / t * w
+                e = K_B * T / m / v**2 + (u**2).sum(-1) / 3 / v**2
+                out += [d.ravel(), d.ravel() * e.ravel(), *((d[..., None] * y).ravel() for y in (u / v, dev / v**2, heat / v**3))]
+            return np.concatenate([*out, hits.ravel(), self.em.ravel(), self.sticking])
+
+        if self.before is None:
+            self.before = pack()
+            return
+        g = pack()
+        y = self.mixing(self.before, g)
+        a, new = 0, []
+        for (m, (n, *_)), t, v in zip(gases, total, v0):
+            N, K = n.shape
+            parts = []
+            for shape in ((N, K), (N, K), (N, K, 2), (N, K, 3), (N, K, 2)):
+                size = int(np.prod(shape))
+                parts.append(y[a:a + size].reshape(shape))
+                a += size
+            d, e, u, dev, heat = parts
+            some = n > 1e-10 * t                        # the others hardly count: as they are
+            safe = np.where(some & (d != 0), d, 1.0)
+            u = u / safe[..., None]
+            T = e / safe - (u**2).sum(-1) / 3
+            ratio = T * m * v**2 / K_B
+            some &= (d > 0) & (d / w * t < 10 * n) & (ratio > 0.02 * self.T0)
+            new.append((some, d / w * t, u * v, ratio, dev / safe[..., None] * v**2, heat / safe[..., None] * v**3))
+        for (_, old), (some, *x) in zip(gases, new):
+            for o, z in zip(old, x):
+                o[some] = z[some]
+        for o in (hits, self.em, self.sticking):
+            o[...] = np.maximum(y[a:a + o.size].reshape(o.shape), 0)
+            a += o.size
+        self.before = pack()
 
     def caught(self):
         return sum((x[1] for x in self.wall if x is not None), np.zeros(self.mesh.B)) * self.n0 * self.parts[0].v0
