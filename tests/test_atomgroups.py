@@ -11,11 +11,13 @@ from collisions.atoms import M_D, M_D2, Reflection
 from collisions.gas import pair_rate
 from collisions.groups import limits_of, times
 from radiosity.constants import K_B
+from radiosity.gatesource import inflow_per_length
 from radiosity.geometry import box_geometry
 from radiosity.mesh import build_mesh
 
 GEO, K = box_geometry(), 40
 D_IN = {"gate1": [{"n": 2e18, "T": 20000.0}], "gate2": [{"n": 2e18, "T": 2000.0}]}
+D_IN_PARTS = {g: [{**x, "V": np.zeros(3)} for x in v] for g, v in D_IN.items()}
 D2_IN = {"gate1": [{"n": 1e19, "T": 900.0}], "gate2": [{"n": 1.5e19, "T": 300.0}]}
 
 
@@ -215,3 +217,13 @@ def test_atoms_and_molecules_one_by_one_as_the_gas_they_are_drawn_from(mesh, rat
         assert a["fractions"][g] == pytest.approx(x, rel=0.015)
     w = mesh.area
     assert a["n"] @ w == pytest.approx(b["n"] @ w, rel=0.02) and a["atoms"]["n"] @ w == pytest.approx(b["atoms"]["n"] @ w, rel=0.02)
+
+
+@pytest.mark.parametrize("ratio", [None, 2.0])
+def test_a_beam_of_atoms_brings_what_it_should(mesh, ratio):
+    """15 000 m/s, 2000 K, slanted: 13 % was lost with 4 angles out of the plane."""
+    x = {"n": 1e17, "T": 2000.0, "V": np.array([6000.0, -13700.0, 0.0])}
+    s = atoms.solve(GEO, 0.06, D2_IN, atoms={"gate1": [x]}, collisions="real" if ratio else "none", mesh=mesh, ratio=ratio, tol=1e-4)
+    length = mesh.panels["length"][mesh.panels["label"] == "gate1"].sum()
+    assert s["atoms"]["inflow"].sum() == pytest.approx(inflow_per_length({**x, "T": 4000.0}, np.array([0.0, -1.0])) * length, rel=2e-3)      # D of T has the speeds of D2 of 2 T
+    assert atoms.angles_needed(D_IN_PARTS) == 4

@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.sparse.linalg import LinearOperator, gmres
+from scipy.special import ive
 
 from collisions import dvm, model
 from collisions.groups import energies, hottest
@@ -118,6 +119,24 @@ def angles_to_plane(P):
         old, now, last = now, (x - a[-1]) * now - (b[-1] if k else 0) * old, size
     v, vec = np.linalg.eigh(np.diag(a) + np.diag(np.sqrt(b[1:]), 1) + np.diag(np.sqrt(b[1:]), -1))
     return v, 2 * b[0] * vec[0]**2
+
+
+def angles_needed(gates, goal=1e-3):
+    """Number of angles out of the plane for these gases of D, gate -> list of {"T", "V"}: 4, or as many as density and energy of a beam allow within goal. A beam (drift faster than its atoms move at random)
+    lies close to the plane; 4 angles make 15 000 m/s at 2000 K 13 % too thin."""
+    most = 4
+    for x in (x for v in gates.values() for x in v if np.any(x["V"])):
+        U = np.sqrt((x["V"]**2).sum() * M_D / (2 * K_B * x["T"]))           # over the speed that goes with T
+        y = np.linspace(max(U - 6, 0), U + 6, 1201)[1:]
+        for P in (4, 6, 8, 12, 16, 24, 32):
+            cos, w = angles_to_plane(P)
+            f = 2 * np.pi * (ive(0, 2 * U * np.outer(y, cos)) * np.exp(-(y[:, None]**2 - 2 * U * np.outer(y, cos) + U**2))) @ w * y**2 * (y[1] - y[0]) / np.pi**1.5
+            if max(abs(f.sum() - 1), abs(f @ y**2 / (1.5 + U**2) - 1)) < goal:
+                break
+        else:
+            warnings.warn(f"a beam of D, {U:.0f} times as fast as its atoms move at random: too narrow for {P} angles out of the plane")
+        most = max(most, P)
+    return most
 
 
 def speeds(low, top, beams=(), goal=3e-5, widest=0.36):
@@ -527,11 +546,12 @@ PAIRS = ("D2-D2", "D-D2", "D-D")
 
 
 def solve(geometry, mesh_size, gates, *, atoms=None, collisions="real", reflection=None, symmetric=False, cross="phelps", pairs=PAIRS, zeta_pump=0.3, zeta_pump_atoms=None, absorbance=None,
-          T_wall=300.0, T_reflect=None, released=None, D=24, P=4, mesh=None, rate=None, tol=1e-5, outer=40, start=None, ratio=None, limits=None, arriving=None, arriving_atoms=None):
+          T_wall=300.0, T_reflect=None, released=None, D=24, P=None, mesh=None, rate=None, tol=1e-5, outer=40, start=None, ratio=None, limits=None, arriving=None, arriving_atoms=None):
     """gates: D2 as in dvm.solve. atoms: the same for D, gate -> {"n", "T", "V"} or a list; without atoms this is model.solve. reflection: Reflection; None: every D sticks.
     collisions: "eirene" (its rates with the default reaction cards; symmetric=x: isotope factor x both ways, True: 1, which keeps momentum and energy; 0.5: cards with swapped masses), "real" or "none", as in model.py. D and D2 are one gas each, without
     temperature groups; ratio (2.0 advised) or limits, as in groups.solve, only with "real": groups for both (atomgroups.py; not the default, docs/research/2026-12-28-atoms-groups-results.md); tol is then at least 1e-4, outer at least 100, no start. rate: T -> another BGK rate for D2 with D2. pairs: which collisions take place. zeta_pump_atoms: chance that the pump catches a D (default: as D2). tol: change of what leaves, of densities and of temperatures.
     Result: "fractions" of the D nuclei that come in, by exit; "D", "D2": the same as D and as D2; "atoms": fields of D and what it does at every panel; "molecules": dvm.solve;
+    P: angles out of the plane for D (None: as many as beams of D at the gates need, at least 4).
     arriving, arriving_atoms: gate -> D2 and D that come in one by one, with place, velocity and strength (dvm.measured, measured), instead of the gas of that gate in gates and atoms.
     "exchange": momentum [N/m, two directions] and energy [W/m] that the D lose to the D2 and that the D2 receive; "balance": nuclei out / nuclei in."""
     kw = dict(zeta_pump=zeta_pump, absorbance=absorbance, T_wall=T_wall, T_reflect=T_reflect, released=released, D=D)
@@ -556,6 +576,7 @@ def solve(geometry, mesh_size, gates, *, atoms=None, collisions="real", reflecti
     gates = {**{g: [] for g in exits}, **gates}
     for g, x in (arriving or {}).items():
         gates[g] = gates[g] or [as_gas(mesh, g, x, M_D2)]
+    P = P or angles_needed({g: v for g, v in atoms.items() if g not in (arriving_atoms or {})})
     for g, x in (arriving_atoms or {}).items():
         atoms[g] = [as_gas(mesh, g, x, M_D)]
     absorb = complete_absorbance(p, absorbance, zeta_pump)
