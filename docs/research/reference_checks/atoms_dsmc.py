@@ -42,11 +42,9 @@ def simulate(mesh, gates, D, *, n_mean, particles, steps, dt, reflection=None, z
     n_mean: expected density of D and D2 together [1/m^3], sets the weight. Fractions of nuclei as in atoms.solve, with their error; fields per triangle."""
     P, w, B, K = mesh.panels, mesh.area, mesh.B, mesh.K
     label, l, c = P["label"], ctypes.c_long, ctypes.c_double
-    src = [(b, inflow_per_length({"V": np.zeros(3), **x}, P["normal"][b]) * (sqrt(2) if s == 0 else 1) * P["length"][b], sqrt(2 * K_B * x["T"] / (M_D, M_D2)[s]), np.zeros(3) + x.get("V", 0), s)
+    src = [(b, inflow_per_length({"V": np.zeros(3), **x, "T": x["T"] * (2 if s == 0 else 1)}, P["normal"][b]) * P["length"][b], sqrt(2 * K_B * x["T"] / (M_D, M_D2)[s]), np.zeros(3) + x.get("V", 0), s)
            for s, gg in enumerate((D, gates)) for g, v in gg.items() if g not in came[s] for x in v for b in np.flatnonzero(label == g)]
-    # inflow_per_length is for D2: right for D only without drift along the normal
-    if any(abs(np.dot(np.zeros(3) + x.get("V", 0), [*P["normal"][label == g][0], 0])) > 1e-9 for g, v in D.items() for x in v):
-        raise ValueError("D with a drift through the gate: not in this driver")
+    # inflow_per_length is for D2: D of temperature T has the speeds of D2 of 2 T
     if released is not None: src += [(b, released[b] * P["length"][b], sqrt(2 * K_B * T_wall / M_D2), np.zeros(3), 1) for b in np.flatnonzero(released > 0)]
     one = []                                            # every particle on the panel where it crosses
     for s, cc in enumerate(came):
@@ -92,9 +90,21 @@ CASES = {"none": (*case(1e19, 300., 5e18, 11600.), W, ()), "none_fixed": (*case(
          "mine1": (*uneven([(1, 2e19, 900.), (2, 5e18, 300.)], [(1, 8e18, 34800.), (2, 1e18, 3000.)]), lambda: Reflection(fixed=(.5, .6)), atoms.PAIRS, .1),
          "mine2": (*uneven([(1, 3e19, 300.), (2, 3e19, 300.)], [(1, 3e18, 58000.)]), W, atoms.PAIRS, .5),
          "mine3": (*uneven([(1, 2e18, 500.), (2, 2e19, 500.)], [(1, 3e19, 5000.), (2, 3e18, 5000.)]), lambda: Reflection(fixed=(.8, .9)), atoms.PAIRS, .2)}
-# chosen on 2026-12-28 with the temperature groups for D finished, before any of them was run: two hot gases at a gate and half transparent plates; near a fluid; hot D2 that heats colder D
+# chosen on 2026-12-28 with the temperature groups for D finished, before any of them was run: two hot gases at a gate and half transparent plates; dense gas (first called near a fluid: wrong, Knudsen number about 0.1); hot D2 that heats colder D
 CASES.update(new1=(*uneven([(1, 5e18, 300.), (2, 1.5e19, 1500.)], [(1, 1e19, 23200.), (2, 2e19, 800.)]), W, atoms.PAIRS, .3), new2=(*uneven([(1, 8e19, 300.), (2, 4e19, 600.)], [(2, 3e19, 11600.)]), lambda: Reflection(fixed=(.3, .5)), atoms.PAIRS, .1),
              new3=(*uneven([(1, 2e19, 300.), (1, 2e18, 20000.)], [(2, 1e19, 3000.)]), W, atoms.PAIRS, .3))
+# chosen on 2026-12-28 after the review, before the sorting of products was changed in the code and before any of them was run (design note, "Change after the review"):
+# rev1: a slanted beam of D, 15 000 m/s and 2000 K, and D2 with a drift, for the JT-60SA shape. rev2: two D gases far apart in temperature, weak reflection, weak pump, for the step. rev3: more D than D2, no reflection, half
+# transparent plates (box_mixed). rev4: D2 that streams in faster than sound, with D of 1 eV (box). rev5: near a fluid, Knudsen number between 0.01 and 0.02 (box)
+def stream(speed, angle, normal):
+    """velocity [m/s] at an angle [degrees] from the direction normal into the room"""
+    c, s = np.cos(np.radians(angle)), np.sin(np.radians(angle)); return speed * np.array([c * normal[0] - s * normal[1], c * normal[1] + s * normal[0], 0.])
+def one(n, T, V=(0., 0., 0.)): return [{"n": n, "T": T, "V": np.array(V, float)}]
+CASES.update(rev1=({"gate1": one(1e19, 300.), "gate2": one(1.5e19, 600., stream(1500., 0., (.51, -.86)))}, {"gate1": one(3e18, 2000., stream(15000., 35., (-.73, -.69)))}, W, atoms.PAIRS, .3),
+             rev2=(*uneven([(1, 4e19, 300.), (2, 1.5e19, 300.)], [(1, 6e18, 34800.), (2, 1e19, 3500.)]), lambda: Reflection(fixed=(.2, .3)), atoms.PAIRS, .05),
+             rev3=(*uneven([(1, 5e18, 800.)], [(2, 2e19, 23200.)]), lambda: None, atoms.PAIRS, .6),
+             rev4=({g: one(2.5e19, 400., (1000., -2000., 0.)) for g in ("gate1", "gate2")}, {"gate2": one(5e18, 11600.)}, W, atoms.PAIRS, .5),
+             rev5=(*uneven([(1, 4e20, 300.), (2, 2e20, 600.)], [(1, 6e19, 5800.)]), W, atoms.PAIRS, .2))
 CASES["mine1_only_dd2"] = (*CASES["mine1"][:3], ("D-D2",), .1)
 atoms.CROSS_PAIR["flat"] = (np.array([.01, 1.]), 5.5e-20 / np.sqrt([.01, 1.]))                                    # the size of Phelps at 1 eV; for such a rate the exchange in Pair holds for any distribution
 
