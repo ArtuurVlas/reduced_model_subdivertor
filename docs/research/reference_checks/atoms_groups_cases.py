@@ -1,0 +1,54 @@
+"""D and D2 below the gates, with and without temperature groups (atoms.solve, ratio), against the particle simulations of atoms_dsmc.py: all cases of the note 2026-12-26-atoms-results and new ones.
+Run from the root: python3 docs/research/reference_checks/atoms_groups_cases.py <out folder> <now|ratio> <shape:case> ...   (all: every case). One json per case; atoms_groups_table.py makes the table."""
+import glob, json, pickle, sys, time, warnings
+from pathlib import Path
+import numpy as np
+sys.path[:0] = [".", str(Path(__file__).parent)]
+import atoms_dsmc as A
+from collisions import atoms, dvm, gas
+from radiosity.geometry import load_geometry
+from radiosity.mesh import build_mesh
+SIZE = {"box": (.025, 200000, 4000), "step": (.025, 200000, 5000), "jt60sa_subdivertor": (.02, 300000, 6000)}
+ALL = [f"box:{x}" for x in ("none", "none_fixed", "thin", "medium", "hot", "dense", "cool", "sticky", "medium_no_d2d2", "mine1", "mine1_only_dd2", "mine2", "mine3")] + ["step:medium"] + [f"jt60sa_subdivertor:{x}" for x in ("thin", "medium", "dense")]
+
+
+def case(shape, which):
+    """what goes in, and the kept particle simulation (made if there is none)"""
+    h, N, steps = SIZE[shape]
+    N, steps = (120000, 8000) if which.startswith("mine") else (N, steps)
+    geo = A.with_plate(shape) if shape.startswith("box") else load_geometry(f"geometries/{shape}.toml")
+    P, nodes, tri, _ = build_mesh(geo, h); mesh = dvm.Mesh(nodes, tri, P, 24)
+    gates, D, wall, pairs, *z = A.CASES[which]
+    kept = glob.glob(str(A.STORE / f"{shape}_{h * 1e3:g}mm_{which}_{N}_{steps}_1_*.pkl"))                 # without plates the simulation did not change when plates were added
+    return geo, h, mesh, gates, D, wall(), pairs, z[0] if z else .3, (pickle.loads(Path(kept[0]).read_bytes()) if kept else None), N, steps
+
+
+def numbers(s, sim, w):
+    m, d = sim["fractions"]; ms, ds = sim["species"]; e = ["pumped", *sim["exits"][1:]]; pc = lambda a, b: 100 * (a / b - 1); av = np.average; o = {}
+    for i, g in enumerate(e): o[g], o[g + " +-"], o["D " + g], o["D2 " + g] = pc(s["fractions"][g], m[i]), 100 * d[i] / m[i], pc(s["D"][g], ms[0][i]), pc(s["D2"][g], ms[1][i])
+    for k, name, y in ((0, "D", s["atoms"]), (1, "D2", s)):
+        N, T = sim["n"][k], sim["T"][k]
+        o["n " + name], o["T " + name], o["rms n " + name] = pc(av(y["n"], weights=w), av(N, weights=w)), pc(av(y["T"], weights=w * y["n"]), av(T, weights=w * N)), 100 * np.sqrt(av((y["n"] / np.maximum(N, 1) - 1)**2, weights=w * N))
+    return o
+
+
+if __name__ == "__main__":
+    out, how, *names = sys.argv[1:]; Path(out).mkdir(parents=True, exist_ok=True)
+    for name in (ALL if names == ["all"] else names):
+        shape, which = name.split(":"); geo, h, mesh, gates, D, wall, pairs, z, sim, N, steps = case(shape, which)
+        kw = {} if how == "now" else dict(ratio=float(how))
+        t = time.time()
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter("always"); warnings.simplefilter("ignore", ResourceWarning)
+            try: s = atoms.solve(geo, h, gates, atoms=D, collisions="real" if pairs else "none", reflection=wall, mesh=mesh, pairs=pairs or atoms.PAIRS, rate=gas.self_rate, zeta_pump=z, **kw)
+            except Exception as e: print(name, how, "FAILS", repr(e), flush=True); continue
+        t = time.time() - t
+        if sim is None:
+            n = np.average(s["n"] + s["atoms"]["n"], weights=mesh.area); path = 1 / (np.average(s["n"], weights=mesh.area) * 25e-20)
+            sim = A.simulate(mesh, gates, D, n_mean=n, particles=N, steps=steps, dt=0.3 * min(h, path) / 1100., reflection=wall, pairs=pairs, seed=1, zeta_pump=z)
+            (A.STORE / f"{shape}_{h * 1e3:g}mm_{which}_{N}_{steps}_1_{A.hashlib.sha1(A.SRC.read_bytes()).hexdigest()[:8]}.pkl").write_bytes(pickle.dumps(sim))
+        o = numbers(s, sim, mesh.area); x = s.get("exchange", {"energy": (1, 1), "momentum": (np.ones(2), np.ones(2))})
+        o.update(name=name, how=how, time=t, rounds=s["rounds"], passes=s.get("passes"), balance=s["balance"], groups=len(s["atoms"].get("groups", [1])), energy=x["energy"][1] / x["energy"][0] - 1, warnings=[str(v.message) for v in said],
+                 values={g: s["fractions"][g] for g in s["fractions"]})
+        json.dump(o, open(f"{out}/{shape}_{which}_{how}.json", "w"), indent=1)
+        print(f"{name:28s} {how:5s} {t:5.0f} s  pumped {o['pumped']:+.1f}  D {o['D pumped']:+.1f}  gates {o['gate1']:+.1f} {o['gate2']:+.1f}  n D {o['n D']:+.1f}  n D2 {o['n D2']:+.1f}  T D {o['T D']:+.1f}  T D2 {o['T D2']:+.1f}  | groups {o['groups']} rounds {s['rounds']} passes {o['passes']} balance {s['balance']:.5f} energy {o['energy']:+.1e}", *o["warnings"], flush=True)

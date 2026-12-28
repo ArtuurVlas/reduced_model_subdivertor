@@ -118,18 +118,13 @@ def speeds_needed(low, top, beams=(), goal=1e-4):
     return S
 
 
-def measured(mesh, k, a, c, q, n0, v0):
-    """Distribution on the panels k of a gate from single molecules: a = {"place" (N, 2) [m], "velocity" (N, 3) [m/s], "strength" (N) [1/(m s)]}, only what comes in.
-    Every molecule goes to the panel it crosses and there to the 3 nearest directions and 3 nearest speeds, with the weights that keep flux, momentum (vector) and energy exactly:
-    interpolation exact for 1, cos, sin of the angle and 1, c, c^2 of the speed in the plane. The weights can be negative (down to about -1/8; more for a molecule that comes in nearly along the gate)."""
-    P, k = mesh.panels, np.flatnonzero(k)
-    x, v, w = (np.asarray(a[i], float) for i in ("place", "velocity", "strength"))
+def crossing(mesh, k, x, v, C, v0):
+    """Molecules at the places x (N, 2) with velocities v (N, 3), speed in the plane C v0: number of the panel among k (panel numbers) that each crosses, the middle one of three neighbouring directions,
+    the weights of those three (exact for 1, cos, sin of the angle), length x cosine per panel and direction, and which of these come in."""
+    P = mesh.panels
     p0, e = P["p0"][k], P["p1"][k] - P["p0"][k]
     t = np.clip(((x[:, None] - p0) * e).sum(-1) / (e**2).sum(1), 0, 1)
     b = np.linalg.norm(p0 + t[..., None] * e - x[:, None], axis=2).argmin(1)
-    C = np.hypot(v[:, 0], v[:, 1]) / v0
-    if C.max() > 1.05 * c[-1]:
-        raise ValueError(f"arriving: a molecule of {C.max() * v0:.0f} m/s in the plane, faster than all speeds of the solver ({c[-1] * v0:.0f}); take a larger T_max")
     into = -(np.stack([e[:, 1], -e[:, 0]], 1) @ np.stack([mesh.ex, mesh.ey]))
     if (v[:, 0] * e[b, 1] - v[:, 1] * e[b, 0] > 1e-3 * C * v0 * np.hypot(*e[b].T)).any():           # the printed directions have 5 digits
         raise ValueError("arriving: a molecule that does not come in through the gate")
@@ -147,7 +142,20 @@ def measured(mesh, k, a, c, q, n0, v0):
         raise ValueError("arriving: more directions needed (D)")
     delta = turn(phi - (d + 0.5) * h)
     s = (1 - np.cos(delta)) / (1 - np.cos(h))
-    wd = np.stack([s / 2 - np.sin(delta) / (2 * np.sin(h)), 1 - s, s / 2 + np.sin(delta) / (2 * np.sin(h))], 1)
+    return b, d, np.stack([s / 2 - np.sin(delta) / (2 * np.sin(h)), 1 - s, s / 2 + np.sin(delta) / (2 * np.sin(h))], 1), into, ok
+
+
+def measured(mesh, k, a, c, q, n0, v0):
+    """Distribution on the panels k of a gate from single molecules: a = {"place" (N, 2) [m], "velocity" (N, 3) [m/s], "strength" (N) [1/(m s)]}, only what comes in.
+    Every molecule goes to the panel it crosses and there to the 3 nearest directions and 3 nearest speeds, with the weights that keep flux, momentum (vector) and energy exactly:
+    interpolation exact for 1, cos, sin of the angle and 1, c, c^2 of the speed in the plane. The weights can be negative (down to about -1/8; more for a molecule that comes in nearly along the gate)."""
+    k = np.flatnonzero(k)
+    x, v, w = (np.asarray(a[i], float) for i in ("place", "velocity", "strength"))
+    C = np.hypot(v[:, 0], v[:, 1]) / v0
+    if C.max() > 1.05 * c[-1]:
+        raise ValueError(f"arriving: a molecule of {C.max() * v0:.0f} m/s in the plane, faster than all speeds of the solver ({c[-1] * v0:.0f}); take a larger T_max")
+    b, d, wd, into, ok = crossing(mesh, k, x, v, C, v0)
+    ND = mesh.ND
     j = np.clip(np.searchsorted((c[1:] + c[:-1]) / 2, C), 1, len(c) - 2)
     c3 = c[j[:, None] + [-1, 0, 1]]
     wc = np.stack([(C - c3[:, m]) * (C - c3[:, n]) / ((c3[:, i] - c3[:, m]) * (c3[:, i] - c3[:, n])) for i, m, n in ((0, 1, 2), (1, 0, 2), (2, 0, 1))], 1)

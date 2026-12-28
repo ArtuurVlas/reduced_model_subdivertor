@@ -20,6 +20,7 @@ import numpy as np
 from scipy.sparse.linalg import LinearOperator, gmres
 
 from collisions import dvm, model
+from collisions.groups import energies, hottest
 from radiosity.constants import K_B, M_D2
 from radiosity.gatesource import complete_absorbance, gate_temperatures
 from radiosity.mesh import build_mesh
@@ -140,6 +141,37 @@ def speeds(low, top, beams=(), goal=3e-5, widest=0.36):
     return V, w
 
 
+def measured(mesh, k, a, V, x, q, n0, v0):
+    """As dvm.measured, for D with full velocities: distribution (panels, directions, len(V) len(x)) on the panels k of a gate from single atoms a = {"place", "velocity", "strength"}. V: speeds, x: speed in the
+    plane over speed, q: weights of the velocities. Every atom goes to the 3 nearest directions, the 3 nearest speeds and the 2 nearest x, with weights that keep flux, momentum in the plane and energy exactly."""
+    k = np.flatnonzero(k)
+    place, v, w = (np.asarray(a[i], float) for i in ("place", "velocity", "strength"))
+    C, S = np.hypot(v[:, 0], v[:, 1]) / v0, np.sqrt((v**2).sum(1)) / v0
+    if S.max() > 1.05 * V[-1]:
+        raise ValueError(f"arriving: an atom of {S.max() * v0:.0f} m/s, faster than all speeds of the solver ({V[-1] * v0:.0f})")
+    b, d, wd, into, ok = dvm.crossing(mesh, k, place, v, C, v0)
+    j = np.clip(np.searchsorted((V[1:] + V[:-1]) / 2, S), 1, len(V) - 2)
+    y = V[j[:, None] + [-1, 0, 1]]
+    ws = np.stack([(S - y[:, m]) * (S - y[:, n]) / ((y[:, i] - y[:, m]) * (y[:, i] - y[:, n])) for i, m, n in ((0, 1, 2), (1, 0, 2), (2, 0, 1))], 1)
+    X = C / S
+    p = np.clip(np.searchsorted(x, X) - 1, 0, len(x) - 2)
+    f = (X - x[p]) / (x[p + 1] - x[p])
+    out = np.zeros((len(k), mesh.ND, len(V), len(x)))
+    for i in range(3):
+        for m in range(3):
+            for r, wx in ((0, 1 - f), (1, f)):
+                np.add.at(out, (b, (d + i - 1) % mesh.ND, j + m - 1, p + r), w * wd[:, i] * ws[:, m] * wx / (n0 * v0))
+    c = np.outer(V, x)
+    return (out / np.where(ok, into, 1.0)[:, :, None, None]).reshape(len(k), mesh.ND, -1) / (q * c.ravel())
+
+
+def as_gas(mesh, g, a, mass):
+    """Gas at rest with the flux and the energy of the particles a that come in through gate g"""
+    E, w = energies(a, mass)
+    T = w @ E / w.sum() / 2
+    return {"n": w.sum() / mesh.panels["length"][mesh.panels["label"] == g].sum() / np.sqrt(K_B * T / (2 * np.pi * mass)), "T": T, "V": np.zeros(3)}
+
+
 def sensible(L, T):
     """Is (xx, xy, yy, zz) a temperature tensor, not too flat for the mean temperature T? The same test as in dgsweep.c."""
     return (L[..., 0] > 0.01 * T) & (L[..., 2] > 0.01 * T) & (L[..., 3] > 0.01 * T) & (L[..., 0] * L[..., 2] - L[..., 1]**2 > 1e-4 * T * T)
@@ -147,9 +179,10 @@ def sensible(L, T):
 
 class Gas:
     """One gas of molecules of this mass on a dvm.Mesh. gates: label -> list of {"n", "T", "V"}. zeta (B): share caught per panel. reflection: Reflection or None.
-    thermal: temperature per panel [K] at which what is neither caught nor reflected comes back as the same gas; None: it sticks, and "stuck" tells where."""
+    thermal: temperature per panel [K] at which what is neither caught nor reflected comes back as the same gas; None: it sticks, and "stuck" tells where.
+    points: speeds and weights instead of those from speeds(), n0: unit of density; both for a gas that is one of several groups (atomgroups.py), which has the walls elsewhere. arriving: gate -> its atoms one by one (measured), instead of those in gates."""
 
-    def __init__(self, mesh, gates, *, mass, zeta, T_low, T_top, reflection=None, thermal=None, P=4):
+    def __init__(self, mesh, gates, *, mass, zeta, T_low, T_top, reflection=None, thermal=None, P=4, points=None, n0=None, arriving=None):
         self.mesh, self.mass, self.zeta, self.lib = mesh, mass, zeta, _library()
         gates = {g: [{**x, "V": np.asarray(x.get("V", (0, 0, 0)), float)} for x in v] for g, v in gates.items()}
         self.T0 = T0 = T_low
@@ -157,7 +190,7 @@ class Gas:
         size = lambda V: float(np.sqrt((V**2).sum()))
         beams = tuple((x["T"] / T0, size(x["V"]) / v0) for v in gates.values() for x in v if size(x["V"]) > 0.05 * np.sqrt(2 * K_B * x["T"] / mass))
         # a table: reflected atoms are put on the two nearest speeds, and there may be a lowest energy. Steps of 0.1 keep what that does to the share of D below 0.3 % (0.36: 2 %)
-        self.V, wV = speeds(1.0, max(T_top / T0, 1.0), beams, widest=0.1 if reflection is not None and reflection.fixed is None else 0.36)
+        self.V, wV = points or speeds(1.0, max(T_top / T0, 1.0), beams, widest=0.1 if reflection is not None and reflection.fixed is None else 0.36)
         x, wx = angles_to_plane(P)
         self.S, self.P, self.J = len(self.V), P, len(self.V) * P
         self.c, self.v2 = np.outer(self.V, x).ravel(), np.repeat(self.V**2, P)
@@ -166,7 +199,7 @@ class Gas:
         N = np.stack([p["p1"][:, 1] - p["p0"][:, 1], p["p0"][:, 0] - p["p1"][:, 0]], 1)
         out = N @ np.stack([mesh.ex, mesh.ey])                             # length x cosine in the plane, positive: leaves the gas
         self.leaving, self.into, self.length = np.clip(out, 0, None), np.clip(-out, 0, None), p["length"]
-        self.n0 = max([sum(x["n"] for x in v) for v in gates.values()] or [1.0])
+        self.n0 = n0 or max([sum(x["n"] for x in v) for v in gates.values()] or [1.0])
         self.gate = np.zeros((mesh.B, mesh.ND, self.J))
         for g, v in gates.items():
             for y in v:
@@ -175,6 +208,8 @@ class Gas:
                 vz = np.sqrt(self.v2 - self.c**2)
                 f = sum(np.exp(-((self.c - along)**2 + U[0]**2 + U[1]**2 - along**2 + (vz - s * U[2])**2) / t) for s in (1, -1)) / 2
                 self.gate[p["label"] == g] += y["n"] / self.n0 * (np.pi * t)**-1.5 * f
+        for g, y in (arriving or {}).items():
+            self.gate[p["label"] == g] = measured(mesh, p["label"] == g, y, self.V, x, self.q, self.n0, v0)
         self.inflow = np.einsum("bd,bdj->b", self.into, self.gate * (self.q * self.c))
         # what one unit of f, the same in all directions, carries off a panel at every speed: re-emission is exact to the last atom
         self.unit = self.into.sum(1)[:, None] * (self.q * self.c).reshape(self.S, P).sum(1)
@@ -184,7 +219,8 @@ class Gas:
             t = np.where(np.isfinite(thermal), thermal, T0)[:, None] / T0
             self.warm = np.exp(-self.V**2 / t) * self.unit
             self.warm /= self.warm.sum(1, keepdims=True)
-        self._walls(reflection, x)
+        if points is None or reflection is not None:
+            self._walls(reflection, x)
 
     def _walls(self, r, x):
         """chance (S, A) and spectrum (S, A, S) of reflection; weights that bring directions of arrival to the A cosines."""
@@ -491,15 +527,19 @@ PAIRS = ("D2-D2", "D-D2", "D-D")
 
 
 def solve(geometry, mesh_size, gates, *, atoms=None, collisions="real", reflection=None, symmetric=False, cross="phelps", pairs=PAIRS, zeta_pump=0.3, zeta_pump_atoms=None, absorbance=None,
-          T_wall=300.0, T_reflect=None, released=None, D=24, P=4, mesh=None, rate=None, tol=1e-5, outer=40, start=None):
+          T_wall=300.0, T_reflect=None, released=None, D=24, P=4, mesh=None, rate=None, tol=1e-5, outer=40, start=None, ratio=None, limits=None, arriving=None, arriving_atoms=None):
     """gates: D2 as in dvm.solve. atoms: the same for D, gate -> {"n", "T", "V"} or a list; without atoms this is model.solve. reflection: Reflection; None: every D sticks.
-    collisions: "eirene" (its rates with the default reaction cards; symmetric=x: isotope factor x both ways, True: 1, which keeps momentum and energy; 0.5: cards with swapped masses), "real" or "none", as in model.py; here the D2 is one gas, without
-    temperature groups. rate: T -> another BGK rate for D2 with D2. pairs: which collisions take place. zeta_pump_atoms: chance that the pump catches a D (default: as D2). tol: change of what leaves, of densities and of temperatures.
+    collisions: "eirene" (its rates with the default reaction cards; symmetric=x: isotope factor x both ways, True: 1, which keeps momentum and energy; 0.5: cards with swapped masses), "real" or "none", as in model.py. D and D2 are one gas each, without
+    temperature groups; ratio (2.0 advised) or limits, as in groups.solve, only with "real": groups for both (atomgroups.py; not the default, docs/research/2026-12-28-atoms-groups-results.md); tol is then at least 1e-4, no start. rate: T -> another BGK rate for D2 with D2. pairs: which collisions take place. zeta_pump_atoms: chance that the pump catches a D (default: as D2). tol: change of what leaves, of densities and of temperatures.
     Result: "fractions" of the D nuclei that come in, by exit; "D", "D2": the same as D and as D2; "atoms": fields of D and what it does at every panel; "molecules": dvm.solve;
+    arriving, arriving_atoms: gate -> D2 and D that come in one by one, with place, velocity and strength (dvm.measured, measured), instead of the gas of that gate in gates and atoms.
     "exchange": momentum [N/m, two directions] and energy [W/m] that the D lose to the D2 and that the D2 receive; "balance": nuclei out / nuclei in."""
     kw = dict(zeta_pump=zeta_pump, absorbance=absorbance, T_wall=T_wall, T_reflect=T_reflect, released=released, D=D)
-    if not atoms:
+    if arriving:
+        kw["arriving"] = arriving
+    if not atoms and not arriving_atoms:
         return model.solve(geometry, mesh_size, gates, collisions=collisions, mesh=mesh, **kw)
+    atoms = atoms or {}
     if collisions not in model.COLLISIONS:
         raise ValueError(f"collisions: {collisions!r}, must be one of {', '.join(model.COLLISIONS)}")
     t0 = time.perf_counter()
@@ -510,19 +550,25 @@ def solve(geometry, mesh_size, gates, *, atoms=None, collisions="real", reflecti
     parts = lambda gates: {g: [{**x, "V": np.asarray(x.get("V", (0, 0, 0)), float)} for x in ([v] if isinstance(v, dict) else v)] for g, v in gates.items()}
     gates, atoms = parts(gates), parts(atoms)
     exits = [str(g) for g in dict.fromkeys(label) if str(g).startswith("gate")]
-    unknown = sorted((set(atoms) | set(gates)) - set(exits))
+    unknown = sorted((set(atoms) | set(gates) | set(arriving or {}) | set(arriving_atoms or {})) - set(exits))
     if unknown:
         raise ValueError(f"gate(s) {unknown} not on the panels; the panels have {sorted(exits)}")
     gates = {**{g: [] for g in exits}, **gates}
+    for g, x in (arriving or {}).items():
+        gates[g] = gates[g] or [as_gas(mesh, g, x, M_D2)]
+    for g, x in (arriving_atoms or {}).items():
+        atoms[g] = [as_gas(mesh, g, x, M_D)]
     absorb = complete_absorbance(p, absorbance, zeta_pump)
     zeta = panel_zeta(p, zeta_pump, absorb)
     zeta_a = panel_zeta(p, zeta_pump if zeta_pump_atoms is None else zeta_pump_atoms, absorb)
     T_panel = panel_temperatures(p, T_wall, gate_temperatures(p, gates, absorb, T_reflect))[1]
     warm = lambda m, x: x["T"] + m * (x["V"]**2).sum() / (3 * K_B)
     hot_m = max([warm(M_D2, x) for v in gates.values() for x in v] + [np.nanmax(T_panel)])
-    hot = max([warm(M_D, x) for v in atoms.values() for x in v] + [hot_m])
+    if arriving:                                                            # the speeds of dvm.solve have to reach the fastest molecule: at least 5.5 sqrt(2 k T_max / m)
+        hot_m = max(hot_m, *(max(hottest(x), M_D2 / (2 * K_B) * (np.asarray(x["velocity"], float)[:, :2]**2).sum(1).max() / 4.0**2) for x in arriving.values()))
+    hot = max([warm(M_D, x) for v in atoms.values() for x in v] + [hot_m] + [energies(x, M_D)[0].max() / 5.2**2 for x in (arriving_atoms or {}).values()])
     low = min([np.nanmin(T_panel)] + [x["T"] for v in (*atoms.values(), *gates.values()) for x in v])
-    gas = Gas(mesh, atoms, mass=M_D, zeta=zeta_a, T_low=low, T_top=hot, reflection=reflection, P=P)
+    gas = Gas(mesh, atoms, mass=M_D, zeta=zeta_a, T_low=low, T_top=hot, reflection=reflection, P=P, arriving=arriving_atoms)
     meet = collisions != "none" and "D-D2" in pairs
     if collisions == "none" or "D2-D2" not in pairs:
         kind = dict(rate=1e-40 if meet else 0)                              # with exactly 0 dvm.solve leaves out the collisions with the partner as well
@@ -535,6 +581,10 @@ def solve(geometry, mesh_size, gates, *, atoms=None, collisions="real", reflecti
     mine = np.zeros(mesh.B) if released is None else np.asarray(released(p) if callable(released) else released, float)
     if collisions != "none":
         dvm.refuse_empty(mesh, {g: atoms.get(g, []) + gates[g] for g in gates}, mine)
+    if (ratio or limits is not None) and collisions != "none":
+        found = _with_groups(geometry, mesh_size, gates, atoms, mesh, reflection, zeta_a, rates, pairs, P, exits, dict(kw, ratio=ratio or 2.0, limits=limits, tol=max(tol, 1e-4), outer=outer, **({} if rate is None else {"rate": rate})), collisions, arriving_atoms)
+        if found is not None:
+            return {**found, "time_solve": time.perf_counter() - t0}
     total = None
     a = start["atoms"] if start else None
     s = start["molecules"] if start else None
@@ -584,4 +634,32 @@ def solve(geometry, mesh_size, gates, *, atoms=None, collisions="real", reflecti
         lost, got = give(M_D, r, a["n"], a["u"], a["T"], u, T), give(M_D2, partner[0], s["n"], s["u"], s["T"], *partner[1:3])
         result["exchange"] = {"momentum": (-lost[0], got[0]), "energy": (-lost[1], got[1])}
         result["met"] = (w * r * a["n"]).sum()                              # collisions of D with D2 [1/(m s)]
+    return result
+
+
+def _with_groups(geometry, mesh_size, gates, atoms, mesh, reflection, zeta_a, rates, pairs, P, exits, kw, collisions, arriving_atoms):
+    """solve with temperature groups; None if no group but the coldest is needed."""
+    from collisions import atomgroups, groups
+    if collisions != "real":
+        raise ValueError('temperature groups with D: only for collisions="real"')
+    if "D2-D2" not in pairs:
+        raise ValueError("temperature groups with D: D2-D2 collisions cannot be left out")
+    label, w = mesh.panels["label"], mesh.area
+    guest = atomgroups.AtomGroups(mesh, atoms, zeta=zeta_a, reflection=reflection, rates=rates, pairs=pairs, P=P, arriving=arriving_atoms)
+    s = groups.solve(geometry, mesh_size, gates, mesh=mesh, guest=guest, **kw)
+    if s is None:
+        return None
+    a = guest.result()
+    out_a = {g: a["caught"][label == ("pump" if g == "pumped" else g)].sum() for g in ("pumped", *exits)}
+    out_m = {g: 2 * s["fractions"][g] * s["inflow"] for g in out_a}
+    enter = a["inflow"].sum() + 2 * s["inflow"] - a["stuck"].sum()
+    result = {"fractions": {g: (out_a[g] + out_m[g]) / enter for g in out_a}, "D": {g: v / enter for g, v in out_a.items()}, "D2": {g: v / enter for g, v in out_m.items()}, "inflow": enter,
+              "balance": (sum(out_a.values()) + sum(out_m.values())) / enter, "atoms": a, "molecules": s, "n": s["n"], "u": s["u"], "T": s["T"], "mesh": mesh, "rounds": s["rounds"], "passes": s["passes"],
+              "history": s["history"], "collisions": collisions, "gas": guest, "ratio": s["ratio"], "limits": s["limits"]}
+    if "D-D2" in pairs:
+        given = guest.exchanged()
+        loss, _, mom, sec, _ = guest.collide(*s["state"])
+        n, u, T = s["state"][:3]
+        got = M_D2 * w @ (mom.sum(0) - ((loss * n)[..., None] * u).sum(0)), 0.5 * M_D2 * w @ (sec[..., [0, 2, 3]].sum((0, 2)) - (loss * n * (3 * K_B * T / M_D2 + (u**2).sum(-1))).sum(0))
+        result["exchange"] = {"momentum": (-given[0], got[0]), "energy": (-given[1], got[1])}
     return result
