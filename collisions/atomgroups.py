@@ -225,7 +225,8 @@ class AtomGroups:
             n_ = np.where(good, n, 0.0)
             # where the density undershoots it is cut to zero; then keep the number of collisions of the group, as in groups.solve
             true, cut = (self.loss[k] * w) @ n, (self.loss[k] * w) @ n_
-            self.cut[k] = (self.loss[k] * w) @ np.maximum(-n, 0) / max(cut, 1e-300)
+            below = (self.loss[k] * w) @ np.maximum(-n, 0)
+            self.cut[k] = below / (below + cut) if below > 0 else 0.0
             self.n[k] = n_ * (true / cut if cut > 0 and true > 0 else 1.0)
             some = good[:, None]
             self.u[k], self.dev[k], self.heat[k] = np.where(some, u, 0), np.where(some, dev, 0), np.where(some, heat, 0)

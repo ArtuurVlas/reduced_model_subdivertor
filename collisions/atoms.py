@@ -584,7 +584,7 @@ def solve(geometry, mesh_size, gates, *, atoms=None, collisions="real", reflecti
     if (ratio or limits is not None) and collisions != "none":
         if start is not None:
             raise ValueError("temperature groups with D: start is not possible yet")
-        found = _with_groups(geometry, mesh_size, gates, atoms, mesh, reflection, zeta_a, rates, pairs, P, exits, dict(kw, ratio=ratio or 2.0, limits=limits, tol=max(tol, 1e-4), outer=outer, **({} if rate is None else {"rate": rate})), collisions, arriving_atoms)
+        found = _with_groups(geometry, mesh_size, gates, atoms, mesh, reflection, zeta_a, rates, pairs, P, exits, dict(kw, ratio=ratio or 2.0, limits=limits, tol=max(tol, 1e-4), outer=max(outer, 100), **({} if rate is None else {"rate": rate})), collisions, arriving_atoms)
         if found is not None:
             return {**found, "time_solve": time.perf_counter() - t0}
     total = None
