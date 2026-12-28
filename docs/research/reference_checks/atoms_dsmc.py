@@ -37,8 +37,8 @@ def rates_table(pairs=atoms.PAIRS, cross="phelps", own=None):
     return np.array([y * (k in pairs) for y, k in zip(one, ("D-D", "D-D2", "D2-D2"))]), lg[0], lg[1] - lg[0]
 
 
-def simulate(mesh, gates, D, *, n_mean, particles, steps, dt, reflection=None, zeta_pump=0.3, T_wall=300.0, pairs=atoms.PAIRS, cross="phelps", seed=1, batches=10, came=({}, {}), released=None):
-    """came: gate -> D, and gate -> D2, that come in one by one (arguments arriving_atoms and arriving of atoms.solve) instead of the gas of that gate; released: D2 set free per panel [1/(m^2 s)] at T_wall.
+def simulate(mesh, gates, D, *, n_mean, particles, steps, dt, reflection=None, zeta_pump=0.3, T_wall=300.0, pairs=atoms.PAIRS, cross="phelps", seed=1, batches=10, came=({}, {}), released=None, absorbance=None):
+    """came: gate -> D, and gate -> D2, that come in one by one (arguments arriving_atoms and arriving of atoms.solve) instead of the gas of that gate; released: D2 set free per panel [1/(m^2 s)] at T_wall. absorbance: as atoms.solve.
     n_mean: expected density of D and D2 together [1/m^3], sets the weight. Fractions of nuclei as in atoms.solve, with their error; fields per triangle."""
     P, w, B, K = mesh.panels, mesh.area, mesh.B, mesh.K
     label, l, c = P["label"], ctypes.c_long, ctypes.c_double
@@ -55,7 +55,7 @@ def simulate(mesh, gates, D, *, n_mean, particles, steps, dt, reflection=None, z
             one.append((k[j], P["p0"][k][j] + np.clip(t[r, j], 1e-6, 1 - 1e-6)[:, None] * e[j], np.asarray(y["velocity"], float), np.full(len(j), s), np.asarray(y["strength"], float)))
     one = [np.concatenate(x) for x in zip(*one)] if one else [np.zeros(1), np.zeros((1, 2)), np.zeros((1, 3)), np.zeros(1), np.zeros(1)]; some = any(came); amount = one[4].sum(); up = np.zeros((2, B))
     if not src: src = [(0, 0.0, 1.0, np.zeros(3), 0)]
-    z = panel_zeta(P, zeta_pump, complete_absorbance(P, None, zeta_pump)); Wt = n_mean * w.sum() / particles; skip = steps // 4
+    z = panel_zeta(P, zeta_pump, complete_absorbance(P, absorbance, zeta_pump)); Wt = n_mean * w.sum() / particles; skip = steps // 4
     pc = np.empty(B, np.int32); k, i = np.nonzero(mesh.nb < 0); pc[-1 - mesh.nb[k, i]] = k
     tab, lg0, dlg = rates_table(pairs, cross); r = reflection; kind = 0 if r is None else 1 if r.fixed is not None else 2; t2 = (r.E, r.angle, r.chance, r.quantile) if kind == 2 else (np.zeros(2),) * 4
     ab, st, ar, mom, info = np.zeros((batches, 2, B)), np.zeros(B), np.zeros(B), np.zeros((2, K, 5)), np.zeros(5)
@@ -92,6 +92,9 @@ CASES = {"none": (*case(1e19, 300., 5e18, 11600.), W, ()), "none_fixed": (*case(
          "mine1": (*uneven([(1, 2e19, 900.), (2, 5e18, 300.)], [(1, 8e18, 34800.), (2, 1e18, 3000.)]), lambda: Reflection(fixed=(.5, .6)), atoms.PAIRS, .1),
          "mine2": (*uneven([(1, 3e19, 300.), (2, 3e19, 300.)], [(1, 3e18, 58000.)]), W, atoms.PAIRS, .5),
          "mine3": (*uneven([(1, 2e18, 500.), (2, 2e19, 500.)], [(1, 3e19, 5000.), (2, 3e18, 5000.)]), lambda: Reflection(fixed=(.8, .9)), atoms.PAIRS, .2)}
+# chosen on 2026-12-28 with the temperature groups for D finished, before any of them was run: two hot gases at a gate and half transparent plates; near a fluid; hot D2 that heats colder D
+CASES.update(new1=(*uneven([(1, 5e18, 300.), (2, 1.5e19, 1500.)], [(1, 1e19, 23200.), (2, 2e19, 800.)]), W, atoms.PAIRS, .3), new2=(*uneven([(1, 8e19, 300.), (2, 4e19, 600.)], [(2, 3e19, 11600.)]), lambda: Reflection(fixed=(.3, .5)), atoms.PAIRS, .1),
+             new3=(*uneven([(1, 2e19, 300.), (1, 2e18, 20000.)], [(2, 1e19, 3000.)]), W, atoms.PAIRS, .3))
 CASES["mine1_only_dd2"] = (*CASES["mine1"][:3], ("D-D2",), .1)
 atoms.CROSS_PAIR["flat"] = (np.array([.01, 1.]), 5.5e-20 / np.sqrt([.01, 1.]))                                    # the size of Phelps at 1 eV; for such a rate the exchange in Pair holds for any distribution
 

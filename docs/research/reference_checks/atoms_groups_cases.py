@@ -9,7 +9,8 @@ from collisions import atoms, dvm, gas
 from radiosity.geometry import load_geometry
 from radiosity.mesh import build_mesh
 REF = "/scratch/leuven/380/vsc38070/claude_keep/atoms_groups/ref"          # the same simulations with a time step 4 times shorter, and half of the samples after the collisions (atoms_groups_steps.py)
-SIZE = {"box": (.025, 200000, 4000), "step": (.025, 200000, 5000), "jt60sa_subdivertor": (.02, 300000, 6000)}
+NEW = ["box_mixed:new1", "box:new2", "step:new3"]
+SIZE = {"box_mixed": (.025, 200000, 6000), "box": (.025, 200000, 4000), "step": (.025, 200000, 5000), "jt60sa_subdivertor": (.02, 300000, 6000)}
 ALL = [f"box:{x}" for x in ("none", "none_fixed", "thin", "medium", "hot", "dense", "cool", "sticky", "medium_no_d2d2", "mine1", "mine1_only_dd2", "mine2", "mine3")] + ["step:medium"] + [f"jt60sa_subdivertor:{x}" for x in ("thin", "medium", "dense")]
 
 
@@ -17,6 +18,7 @@ def case(shape, which):
     """what goes in, and the kept particle simulation (made if there is none)"""
     h, N, steps = SIZE[shape]
     N, steps = (120000, 8000) if which.startswith("mine") else (N, steps)
+    if which == "new2": h, N, steps = .0125, 400000, 16000                                                                       # free path 1 cm
     geo = A.with_plate(shape) if shape.startswith("box") else load_geometry(f"geometries/{shape}.toml")
     P, nodes, tri, _ = build_mesh(geo, h); mesh = dvm.Mesh(nodes, tri, P, 24)
     gates, D, wall, pairs, *z = A.CASES[which]
@@ -35,7 +37,7 @@ def numbers(s, sim, w):
 
 if __name__ == "__main__":
     out, how, *names = sys.argv[1:]; Path(out).mkdir(parents=True, exist_ok=True)
-    for name in (ALL if names == ["all"] else names):
+    for name in ({'all': ALL, 'new': NEW}[names[0]] if names[0] in ('all', 'new') else names):
         shape, which = name.split(":"); geo, h, mesh, gates, D, wall, pairs, z, sim, N, steps = case(shape, which)
         kw = {} if how == "now" else dict(ratio=float(how))
         t = time.time()
@@ -44,10 +46,7 @@ if __name__ == "__main__":
             try: s = atoms.solve(geo, h, gates, atoms=D, collisions="real" if pairs else "none", reflection=wall, mesh=mesh, pairs=pairs or atoms.PAIRS, rate=gas.self_rate, zeta_pump=z, **kw)
             except Exception as e: print(name, how, "FAILS", repr(e), flush=True); continue
         t = time.time() - t
-        if sim is None:
-            n = np.average(s["n"] + s["atoms"]["n"], weights=mesh.area); path = 1 / (np.average(s["n"], weights=mesh.area) * 25e-20)
-            sim = A.simulate(mesh, gates, D, n_mean=n, particles=N, steps=steps, dt=0.3 * min(h, path) / 1100., reflection=wall, pairs=pairs, seed=1, zeta_pump=z)
-            (A.STORE / f"{shape}_{h * 1e3:g}mm_{which}_{N}_{steps}_1_{A.hashlib.sha1(A.SRC.read_bytes()).hexdigest()[:8]}.pkl").write_bytes(pickle.dumps(sim))
+        if sim is None: print(name, "no simulation, make it first (atoms_groups_steps.py)"); continue
         o = numbers(s, sim, mesh.area); x = s.get("exchange", {"energy": (1, 1), "momentum": (np.ones(2), np.ones(2))})
         o.update(name=name, how=how, time=t, rounds=s["rounds"], passes=s.get("passes"), balance=s["balance"], groups=len(s["atoms"].get("groups", [1])), energy=x["energy"][1] / x["energy"][0] - 1, warnings=[str(v.message) for v in said],
                  values={g: s["fractions"][g] for g in s["fractions"]})
