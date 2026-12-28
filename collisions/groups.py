@@ -424,6 +424,9 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
         dev[0] = deviator(s["stress"] / s["n"][:, None], s["u"], K_B / M_D2 * s["T"])
         flux[0] = 2 / M_D2 * s["q"] / s["n"][:, None]
         n[0], u[0], T[0] = s["n"], s["u"], s["T"]
+        if guest and ((n[0] <= 0) | (T[0] <= 0)).any():         # a first round far from the answer: for the other groups nobody there
+            bad = (n[0] <= 0) | (T[0] <= 0)
+            n[0][bad], u[0][bad], T[0][bad], dev[0][bad], flux[0][bad] = 1e-14 * n0, 0, T0, 0, 0
         if rounds < 4:                              # speed points of group 0: follow its temperature at first, then keep them
             size = max(size, 1.5 * s["T"].max(), np.nanmax(T_panel))
         # what comes in from outside: without the molecules of hot groups that a wall sends back into group 0

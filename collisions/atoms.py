@@ -643,7 +643,7 @@ def _with_groups(geometry, mesh_size, gates, atoms, mesh, reflection, zeta_a, ra
     if collisions != "real":
         raise ValueError('temperature groups with D: only for collisions="real"')
     if "D2-D2" not in pairs:
-        kw["rate"] = 1e-40
+        kw.update(rate=1e-40, prandtl=1.0, es=False)
     label, w = mesh.panels["label"], mesh.area
     guest = atomgroups.AtomGroups(mesh, atoms, zeta=zeta_a, reflection=reflection, rates=rates, pairs=pairs, P=P, arriving=arriving_atoms)
     s = groups.solve(geometry, mesh_size, gates, mesh=mesh, guest=guest, **kw)

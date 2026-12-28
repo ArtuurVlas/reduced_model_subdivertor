@@ -37,33 +37,44 @@ def rates_table(pairs=atoms.PAIRS, cross="phelps", own=None):
     return np.array([y * (k in pairs) for y, k in zip(one, ("D-D", "D-D2", "D2-D2"))]), lg[0], lg[1] - lg[0]
 
 
-def simulate(mesh, gates, D, *, n_mean, particles, steps, dt, reflection=None, zeta_pump=0.3, T_wall=300.0, pairs=atoms.PAIRS, cross="phelps", seed=1, batches=10):
-    """n_mean: expected density of D and D2 together [1/m^3], sets the weight. Fractions of nuclei as in atoms.solve, with their error; fields per triangle."""
+def simulate(mesh, gates, D, *, n_mean, particles, steps, dt, reflection=None, zeta_pump=0.3, T_wall=300.0, pairs=atoms.PAIRS, cross="phelps", seed=1, batches=10, came=({}, {}), released=None):
+    """came: gate -> D, and gate -> D2, that come in one by one (arguments arriving_atoms and arriving of atoms.solve) instead of the gas of that gate; released: D2 set free per panel [1/(m^2 s)] at T_wall.
+    n_mean: expected density of D and D2 together [1/m^3], sets the weight. Fractions of nuclei as in atoms.solve, with their error; fields per triangle."""
     P, w, B, K = mesh.panels, mesh.area, mesh.B, mesh.K
     label, l, c = P["label"], ctypes.c_long, ctypes.c_double
     src = [(b, inflow_per_length({"V": np.zeros(3), **x}, P["normal"][b]) * (sqrt(2) if s == 0 else 1) * P["length"][b], sqrt(2 * K_B * x["T"] / (M_D, M_D2)[s]), np.zeros(3) + x.get("V", 0), s)
-           for s, gg in enumerate((D, gates)) for g, v in gg.items() for x in v for b in np.flatnonzero(label == g)]
+           for s, gg in enumerate((D, gates)) for g, v in gg.items() if g not in came[s] for x in v for b in np.flatnonzero(label == g)]
     # inflow_per_length is for D2: right for D only without drift along the normal
     if any(abs(np.dot(np.zeros(3) + x.get("V", 0), [*P["normal"][label == g][0], 0])) > 1e-9 for g, v in D.items() for x in v):
         raise ValueError("D with a drift through the gate: not in this driver")
+    if released is not None: src += [(b, released[b] * P["length"][b], sqrt(2 * K_B * T_wall / M_D2), np.zeros(3), 1) for b in np.flatnonzero(released > 0)]
+    one = []                                            # every particle on the panel where it crosses
+    for s, cc in enumerate(came):
+        for g, y in cc.items():
+            k = np.flatnonzero(label == g); e = P["p1"][k] - P["p0"][k]; t = np.einsum("nkd,kd->nk", np.asarray(y["place"], float)[:, None] - P["p0"][k], e) / (e**2).sum(1); far = np.abs(t - .5); j = far.argmin(1); r = np.arange(len(j))
+            one.append((k[j], P["p0"][k][j] + np.clip(t[r, j], 1e-6, 1 - 1e-6)[:, None] * e[j], np.asarray(y["velocity"], float), np.full(len(j), s), np.asarray(y["strength"], float)))
+    one = [np.concatenate(x) for x in zip(*one)] if one else [np.zeros(1), np.zeros((1, 2)), np.zeros((1, 3)), np.zeros(1), np.zeros(1)]; some = any(came); amount = one[4].sum(); up = np.zeros((2, B))
+    if not src: src = [(0, 0.0, 1.0, np.zeros(3), 0)]
     z = panel_zeta(P, zeta_pump, complete_absorbance(P, None, zeta_pump)); Wt = n_mean * w.sum() / particles; skip = steps // 4
     pc = np.empty(B, np.int32); k, i = np.nonzero(mesh.nb < 0); pc[-1 - mesh.nb[k, i]] = k
     tab, lg0, dlg = rates_table(pairs, cross); r = reflection; kind = 0 if r is None else 1 if r.fixed is not None else 2; t2 = (r.E, r.angle, r.chance, r.quantile) if kind == 2 else (np.zeros(2),) * 4
     ab, st, ar, mom, info = np.zeros((batches, 2, B)), np.zeros(B), np.zeros(B), np.zeros((2, K, 5)), np.zeros(5)
     x = [a(mesh.xy), a(mesh.tri, np.int32), a(mesh.nb, np.int32), a(w), a(P["p0"]), a(P["p1"]), a(P["normal"]), pc, a(np.stack([z, z])), np.full(B, sqrt(2 * K_B * T_wall / M_D2)),
          a([s[0] for s in src], np.int32), a([s[1] for s in src]), a([s[2] for s in src]), a([s[3] for s in src]), a([s[4] for s in src], np.int32), a([M_D, M_D2]), a(tab), *(a(y) for y in t2)]
-    y = [q(v) for v in x]
+    y = [q(v) for v in x]; O = [a(one[0], np.int32), a(one[1]), a(one[2]), a(one[3], np.int32), a(np.cumsum(one[4]) / max(amount, 1e-300))]
     N = library().run(l(seed), l(steps), l(skip), c(dt), c(Wt), l(K), *y[:4], l(B), *y[4:10], l(len(src)), *y[10:15], y[15], l(tab.shape[1]), c(lg0), c(dlg), y[16],
                       l(kind), c(r.fixed[0] if kind == 1 else 0), c(r.fixed[1] if kind == 1 else 0), c(r.lowest if r else 0), c(EV), l(len(t2[0])), y[17], l(len(t2[1])), y[18], y[19], y[20],
-                      l(batches), q(ab), q(st), q(ar), q(mom), q(info), l(int(4 * particles)), *((None, None) if mesh.plate is None else (q(mesh.plate), q(mesh.through))))
+                      l(batches), q(ab), q(st), q(ar), q(mom), q(info), l(int(4 * particles)), *((None, None) if mesh.plate is None else (q(mesh.plate), q(mesh.through))),
+                      l(len(one[0]) if some else 0), *(q(v) for v in O), c(amount), q(up))
     if N < 0:
         raise RuntimeError("too many particles")
     exits = ["pump", *sorted({s for s in label if s.startswith("gate")})]
     o = np.stack([ab[:, :, label == e].sum(2) for e in exits], 2) * np.array([1, 2])[None, :, None]              # (batches, D or D2, exits), in nuclei
     f = o / o.sum((1, 2), keepdims=True); m = lambda f: (f.mean(0), f.std(0, ddof=1) / sqrt(batches))
     n = mom[..., 0] * Wt / w / (steps - skip); n1 = np.maximum(mom[..., 0], 1); u = mom[..., 1:3] / n1[..., None]; T = np.array([[M_D], [M_D2]]) / (3 * K_B) * (mom[..., 3] / n1 - (u**2).sum(-1))
-    inn = sum(s[1] * (1, 2)[s[4]] for s in src)
-    return {"exits": exits, "fractions": m(f.sum(1)), "species": m(f), "n": n, "T": T, "u": u, "balance": o.sum() * Wt / (inn * dt * (steps - skip)), "particles": info[:2], "met": info[2:] * Wt / (dt * (steps - skip)),
+    inn = sum(s[1] * (1, 2)[s[4]] for s in src) + (one[4] * (1 + one[3])).sum()
+    energy = {e: 0.5 * np.array([M_D, M_D2]) * up[:, label == e].sum(1) * Wt / (dt * (steps - skip)) for e in exits}               # [W/m] as D and as D2
+    return {"exits": exits, "fractions": m(f.sum(1)), "species": m(f), "energy": energy, "n": n, "T": T, "u": u, "balance": o.sum() * Wt / (inn * dt * (steps - skip)), "particles": info[:2], "met": info[2:] * Wt / (dt * (steps - skip)),
             "arrive": ar * Wt / (dt * (steps - skip)), "stuck": st * Wt / (dt * (steps - skip))}
 
 

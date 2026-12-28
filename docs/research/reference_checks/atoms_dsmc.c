@@ -16,13 +16,14 @@ long run(long seed, long steps, long skip, double dt, double Wt, long K, const d
          long Q, const int *qpanel, const double *qrate, const double *qvb, const double *qdrift, const int *qs,
          const double *mass, long tabn, double lg0, double dlg, const double *tab /* (3,tabn) */,
          long kind /* 0 stick, 1 fixed, 2 table */, double chance, double keep, double lowest, double eV /* J */, long nE, const double *tE, long nA, const double *tA, const double *tR, const double *tQ,
-         long batches, double *absorbed /* (batches,2,B) */, double *stuck /* (B) */, double *arrive /* (B) */, double *mom /* (2,K,5) */, double *info, long cap, const int *plate /* (K,3) panel on this side of a plate or -1; NULL: no plates */, const double *through /* (B,2), second: share that goes straight on */)
+         long batches, double *absorbed /* (batches,2,B) */, double *stuck /* (B) */, double *arrive /* (B) */, double *mom /* (2,K,5) */, double *info, long cap, const int *plate /* (K,3) panel on this side of a plate or -1; NULL: no plates */, const double *through /* (B,2), second: share that goes straight on */,
+         long A, const int *apanel, const double *axy, const double *avel, const int *as, const double *acum, double arate /* A particles that come in one by one, drawn with chance acum (cumulative), arate per second */, double *up /* (2,B): sum of v^2 of what is caught */)
 {
     s0 = 88172645463325252ULL + 7919 * seed; s1 = 362436069ULL * (seed + 3); for (int i = 0; i < 50; i++) U();
     P *a = malloc(cap * sizeof(P)); long N = 0; int *start = malloc((2 * K + 1) * sizeof(int)), *at = malloc(2 * K * sizeof(int)), *idx = malloc(cap * sizeof(int));
     double *carry = malloc(Q * sizeof(double)), *cc = malloc(3 * K * sizeof(double)), Km[3] = {0}; for (long q = 0; q < Q; q++) carry[q] = U(); for (long i = 0; i < 3 * K; i++) cc[i] = U();
     for (int k = 0; k < 3; k++) for (long i = 0; i < tabn; i++) if (tab[k * tabn + i] > Km[k]) Km[k] = tab[k * tabn + i];
-    double Nsum[2] = {0}, met[3] = {0};
+    double Nsum[2] = {0}, met[3] = {0}, acarry = .5;
     for (long st = 0; st < steps; st++) {
         long bt = st < skip ? -1 : (st - skip) * batches / (steps - skip), old = N;
         for (long q = 0; q < Q; q++) {
@@ -32,6 +33,9 @@ long run(long seed, long steps, long skip, double dt, double Wt, long K, const d
                 double r = U(), v; do v = lo + (hi - lo) * U(); while (U() * fm > v * exp(-(v - un) * (v - un) / vb / vb)); double t = ut + vb * G();
                 P *z = a + N++; z->x = p0[2 * b] + r * (p1[2 * b] - p0[2 * b]); z->y = p0[2 * b + 1] + r * (p1[2 * b + 1] - p0[2 * b + 1]); z->vx = v * nx - t * ny; z->vy = v * ny + t * nx; z->vz = qdrift[3 * q + 2] + vb * G(); z->c = pcell[b]; z->s = qs[q]; z->dead = 0; }
         }
+        if (A > 0) { acarry += arate * dt / Wt; long k = (long)acarry; acarry -= k;
+            for (; k > 0; k--) { if (N >= cap) return -1; double r = U(); long lo = 0, hi = A - 1; while (lo < hi) { long m = (lo + hi) / 2; if (acum[m] < r) lo = m + 1; else hi = m; }
+                P *z = a + N++; z->x = axy[2 * lo]; z->y = axy[2 * lo + 1]; z->vx = avel[3 * lo]; z->vy = avel[3 * lo + 1]; z->vz = avel[3 * lo + 2]; z->c = pcell[apanel[lo]]; z->s = as[lo]; z->dead = 0; } }
         for (long i = 0; i < N; i++) { P *z = a + i; double left = i < old ? dt : dt * U();
             for (int hop = 0; hop < 100000; hop++) { const int *v = tri + 3 * z->c; double best = 1e300; int e = -1;
                 for (int k = 0; k < 3; k++) { const double *q = xy + 2 * v[k], *r = xy + 2 * v[(k + 1) % 3]; double Nx = r[1] - q[1], Ny = q[0] - r[0], w = z->vx * Nx + z->vy * Ny; if (w <= 0) continue; double t = ((q[0] - z->x) * Nx + (q[1] - z->y) * Ny) / w; if (t < best) { best = t; e = k; } }
@@ -39,7 +43,7 @@ long run(long seed, long steps, long skip, double dt, double Wt, long K, const d
                 if (e < 0 || best >= left) { z->x += z->vx * left; z->y += z->vy * left; break; }
                 z->x += z->vx * best; z->y += z->vy * best; left -= best; int m = nb[3 * z->c + e], own = plate ? plate[3 * z->c + e] : -1; if (m >= 0 && (own < 0 || U() < through[2 * own + 1])) { z->c = m; continue; }
                 int b = own >= 0 ? own : -1 - m; double Z = zeta[z->s * B + b], u = U(); if (!z->s && bt >= 0) arrive[b] += 1;
-                if (u < Z) { if (bt >= 0) absorbed[(bt * 2 + z->s) * B + b] += 1; z->dead = 1; break; }
+                if (u < Z) { if (bt >= 0) { absorbed[(bt * 2 + z->s) * B + b] += 1; up[z->s * B + b] += z->vx * z->vx + z->vy * z->vy + z->vz * z->vz; } z->dead = 1; break; }
                 double nx = nor[2 * b], ny = nor[2 * b + 1];
                 if (!z->s) {
                     double v2 = z->vx * z->vx + z->vy * z->vy + z->vz * z->vz, E = .5 * mass[0] * v2 / eV, p = 0, f = 0;
