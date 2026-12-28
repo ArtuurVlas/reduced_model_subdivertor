@@ -228,3 +228,21 @@ def test_a_beam_of_atoms_brings_what_it_should(mesh, ratio):
     assert s["atoms"]["inflow"].sum() == pytest.approx(inflow_per_length({**x, "T": 4000.0}, np.array([0.0, -1.0])) * length, rel=2e-3)      # D of T has the speeds of D2 of 2 T
     assert atoms.angles_needed(D_IN_PARTS) == 4
     assert s["balance"] == pytest.approx(1, abs=2e-4)               # D2 hit by the beam: 1e-3 was lost while its groups had the speeds of gas at rest only
+
+
+def test_the_second_way_to_the_solution_gives_the_same(mesh, monkeypatch):
+    """Where rounds with mixing wander (near a fluid), atoms.solve goes over to many sweeps per round without it."""
+    first = atoms.solve(GEO, 0.06, D2_IN, atoms=D_IN, mesh=mesh, ratio=2.0)
+    ways, usual = [], groups.solve
+
+    def solve(*a, guest, **kw):
+        ways.append(guest.passes)
+        if guest.mixing_on:
+            raise RuntimeError("hot groups and cold gas do not settle: for this test")
+        return usual(*a, guest=guest, **kw)
+    monkeypatch.setattr(groups, "solve", solve)
+    second = atoms.solve(GEO, 0.06, D2_IN, atoms=D_IN, mesh=mesh, ratio=2.0)
+    assert ways == [4, 30] and first["mixing"] and not second["mixing"]
+    for g, f in first["fractions"].items():
+        assert second["fractions"][g] == pytest.approx(f, abs=2e-4)
+    assert mesh.area @ second["atoms"]["n"] == pytest.approx(mesh.area @ first["atoms"]["n"], rel=1e-3)

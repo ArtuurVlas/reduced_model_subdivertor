@@ -90,5 +90,5 @@ Fourteen cases of atoms-results, Ne-Ar plates, conservation, and at least two ca
 5. it costs more than about ten times the present model.
 
 ## 6. Known in advance, not repaired by this
-One rate for all speeds in a pair of groups; products known by a few moments only; the relaxation inside a group (note why-not-exact: together about 1 % for D2). Products are sorted by temperature only, so cold fast beams in dense gas stay a weak point.
+One rate for all speeds in a pair of groups; products known by a few moments only; the relaxation inside a group (note why-not-exact: together about 1 % for D2). A product has one mean energy per value of s, so cold fast beams in dense gas stay a weak point.
 Shared by model and particle simulation, so never visible in this comparison: cross sections, even scattering, cosine law.

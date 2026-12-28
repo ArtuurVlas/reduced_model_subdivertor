@@ -668,8 +668,16 @@ def _with_groups(geometry, mesh_size, gates, atoms, mesh, reflection, zeta_a, ra
     if "D2-D2" not in pairs:
         kw.update(rate=1e-40, prandtl=1.0, es=False)
     label, w = mesh.panels["label"], mesh.area
-    guest = atomgroups.AtomGroups(mesh, atoms, zeta=zeta_a, reflection=reflection, rates=rates, pairs=pairs, P=P, arriving=arriving_atoms)
-    s = groups.solve(geometry, mesh_size, gates, mesh=mesh, guest=guest, **kw)
+    # Two ways to the same solution. First few sweeps per round with Anderson mixing: quick, but near a fluid (free path 1 to 2 % of the size) it wanders
+    # and never settles. Then many sweeps per round without mixing, which goes down steadily there.
+    for mixing in (True, False):
+        guest = atomgroups.AtomGroups(mesh, atoms, zeta=zeta_a, reflection=reflection, rates=rates, pairs=pairs, P=P, arriving=arriving_atoms, mixing=mixing)
+        try:
+            s = groups.solve(geometry, mesh_size, gates, mesh=mesh, guest=guest, **kw)
+            break
+        except RuntimeError as e:
+            if not mixing or not any(x in str(e) for x in ("settle", "Newton")):
+                raise
     if s is None:
         return None
     a = guest.result()
@@ -678,7 +686,7 @@ def _with_groups(geometry, mesh_size, gates, atoms, mesh, reflection, zeta_a, ra
     enter = a["inflow"].sum() + 2 * s["inflow"] - a["stuck"].sum()
     result = {"fractions": {g: (out_a[g] + out_m[g]) / enter for g in out_a}, "D": {g: v / enter for g, v in out_a.items()}, "D2": {g: v / enter for g, v in out_m.items()}, "inflow": enter,
               "balance": (sum(out_a.values()) + sum(out_m.values())) / enter, "atoms": a, "molecules": s, "n": s["n"], "u": s["u"], "T": s["T"], "mesh": mesh, "rounds": s["rounds"], "passes": s["passes"],
-              "history": s["history"], "collisions": collisions, "gas": guest, "ratio": s["ratio"], "limits": s["limits"]}
+              "history": s["history"], "collisions": collisions, "gas": guest, "ratio": s["ratio"], "limits": s["limits"], "mixing": mixing}
     if "D-D2" in pairs:
         given = guest.exchanged()
         loss, _, mom, sec, _ = guest.collide(*s["state"])

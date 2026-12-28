@@ -449,6 +449,8 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
             false += 1
             if false == 5:
                 raise RuntimeError(f"hot groups: steady, but not a solution ({wrong()})")
+        if guest and guest.mixing_on and rounds > 24 and min(history[-10:]) > 0.05:
+            raise RuntimeError(f"hot groups and cold gas do not settle: still {min(history[-10:]):.0e} per round with mixing")
         late = 11 if guest is None else 41          # Anderson mixing does not go down steadily
         if rounds > late + 9 and min(history[-late:]) >= min(history[:-late]) and min(history) < 100 * tol:
             if max(history[-11:]) > 10 * tol:

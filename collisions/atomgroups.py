@@ -98,8 +98,9 @@ class AtomGroups:
     """gates: label -> list of {"n", "T", "V"} of D. rates: atoms.Rates("real"). pairs: as atoms.solve. zeta (B): share of the D caught per panel."""
     by_energy = True                    # products to a group by their energy; False: by temperature alone, as until 2026-12-28, for comparison
 
-    def __init__(self, mesh, gates, *, zeta, reflection, rates, pairs, P=4, arriving=None):
-        self.passes = 4                                                          # sweeps of all groups per solution of D2 group 0
+    def __init__(self, mesh, gates, *, zeta, reflection, rates, pairs, P=4, arriving=None, mixing=True):
+        self.mixing_on = mixing
+        self.passes = 4 if mixing else 30                                        # sweeps of all groups per solution of D2 group 0
         self.arriving, self.molecules = arriving or {}, "D2-D2" in pairs
         self.mesh, self.gates, self.zeta, self.reflection, self.rates, self.P = mesh, gates, zeta, reflection, rates, P
         self.meet, self.own = "D-D2" in pairs, "D-D" in pairs
@@ -293,6 +294,8 @@ class AtomGroups:
     def mix(self, state, hits):
         """After a round (group 0 of the D2, then all others): Anderson mixing of the whole state, D2 and D, instead of going on with it as it is. state: (n, u, T, dev, flux) of the D2 groups, hits: what they
         bring to the panels; both changed in place. Mixed are the conserved moments, so sums stay sums. Not in cells where it would give a density or temperature that makes no sense."""
+        if not self.mixing_on:
+            return
         w = np.sqrt(self.mesh.area / self.mesh.area.sum())
         gases = ((M_D2, state), (M_D, (self.n, self.u, self.T, self.dev, self.heat)))
         if self.before is None:

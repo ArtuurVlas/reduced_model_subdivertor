@@ -1,14 +1,17 @@
-"""Table of what atoms_groups_cases.py wrote: python3 docs/research/reference_checks/atoms_groups_table.py <folder> <ratio>      each cell: without groups -> with groups, in % of the particle simulation"""
-import glob, json, sys
+"""Table of what atoms_groups_cases.py wrote: python3 docs/research/reference_checks/atoms_groups_table.py <folder> [ways, default now,2t,2]
+each cell: without groups / products sorted by temperature alone / products sorted by energy (as the code is), in % of the particle simulation. Averages without box:none, none_fixed and mine1_only_dd2, as in the first version of the note."""
+import json, sys
 import numpy as np
-folder, ratio = sys.argv[1:3]; sys.argv = sys.argv[:1]
-sys.path.insert(0, "docs/research/reference_checks"); from atoms_groups_cases import ALL, NEW
-cols = ["pumped", "D pumped", "n D", "n D2", "T D", "T D2", "rms n D", "rms n D2"]; seen = []
+folder, ways = sys.argv[1], (sys.argv[2:] or ["now,2t,2"])[0].split(","); sys.argv = sys.argv[:1]
+sys.path.insert(0, "docs/research/reference_checks"); from atoms_groups_cases import ALL, NEW, REVIEW
+cols = ["pumped", "D pumped", "n D", "n D2", "T D", "T D2", "rms n D", "rms n D2"]; seen = {}
 print("| case | " + " | ".join(cols) + " | noise pumped | time [s] |\n|" + "---|" * (len(cols) + 3))
-for name in ALL + NEW:
-    try: a, b = (json.load(open(f"{folder}/{name.replace(':', '_')}_{h}.json")) for h in ("now", ratio))
-    except FileNotFoundError: continue
-    f = lambda c: f"{a[c]:.1f} -> {b[c]:.1f}" if c.startswith("rms") else f"{a[c]:+.1f} -> {b[c]:+.1f}"
-    print(f"| {name} | " + " | ".join(f(c) for c in cols) + f" | {a['pumped +-']:.2f} | {a['time']:.0f} -> {b['time']:.0f} |")
-    if "none" not in name and "only" not in name: seen.append([[x[c] for c in cols] + [x["time"]] for x in (a, b)])
-x = np.abs(seen); print("mean size over", len(x), "cases with collisions:", ", ".join(f"{c} {p:.2f} -> {q:.2f}" for c, p, q in zip(cols + ["time"], *x.mean(0)))); print("largest:", ", ".join(f"{c} {p:.1f} -> {q:.1f}" for c, p, q in zip(cols + ["time"], *x.max(0))))
+for name in ALL + NEW + REVIEW:
+    try: x = [json.load(open(f"{folder}/{name.replace(':', '_')}_{h}.json")) for h in ways]
+    except FileNotFoundError as e: print("missing:", e.filename, file=sys.stderr); continue
+    print(f"| {name} | " + " | ".join(" / ".join(f"{y[c]:.1f}" if c.startswith("rms") else f"{y[c]:+.1f}" for y in x) for c in cols) + f" | {x[0]['pumped +-']:.2f} | " + " / ".join(f"{y['time']:.0f}" for y in x) + " |")
+    if "none" not in name and "only" not in name: seen[name] = [[y[c] for c in cols] + [y["time"]] for y in x]
+for what, names in (("before the review", ALL + NEW), ("new after the review", REVIEW), ("all", ALL + NEW + REVIEW)):
+    x = np.abs([seen[n] for n in names if n in seen])
+    if len(x):
+        for word, y in (("mean size", x.mean(0)), ("largest", x.max(0))): print(f"{what}, {len(x)} cases, {word}:", ", ".join(f"{c} " + " / ".join(f"{v:.2f}" for v in z) for c, z in zip(cols + ["time"], y.T)))
