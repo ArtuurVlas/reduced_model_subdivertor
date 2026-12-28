@@ -101,3 +101,18 @@ So the plasma compensates the smaller share almost completely: 10 % more gas thr
 The remaining 35-55 A follows the growth of the ionisation source per step (ratio 1.3-1.6), as a delay of the averaged sources would give; not proven, must vanish when steady.
 
 **The balanced plasma of `run` is another one.** After 0.85 s: midplane density 1.0 -> 2.2e19, Te there 151 -> 113 eV, outer target Te 12.5 -> 1.5 eV, still changing. The core alone feeds in 298 A and the puff 128 A; the old state let only 258 A out, so less than the core alone.
+
+## 6. State 28 December, 15:00: the balance of `run` closes
+Job 63397205 ended normally (10,000 steps of 2e-4 s, 2 s of plasma time, 6.7 h). Mean over 1000 steps, in A:
+
+| steps | in | out | stored | gap | `resco_reg` |
+|---|---|---|---|---|---|
+| 0-999 | 425 | 251 | 122 | 53 | 128 |
+| 2999-3999 | 426 | 262 | 127 | 38 | 717 |
+| 5999-6999 | 428 | 352 | 59 | 17 | 816 |
+| 7999-8999 | 429 | 411 | 13 | 6 | 834 |
+| 8999-9999 | 429 | 420 | 7 | 2 | 797 |
+
+The gap falls together with the growth of the ionisation source and vanishes with it, as expected from the delay of the averaged sources. `resco_reg` stays at 800 A while nothing is lost, so it is no measure of the balance; why it is that large is not known.
+Plasma, start -> end: midplane density 1.04 -> 2.70e19, midplane Te 151 -> 106 eV, outer target density 1.2 -> 10.9e20, outer target Te 12.5 -> 0.8 eV. Midplane density still rose 0.6 % in the last 1000 steps.
+One case only. run10 (20 times the puff) is still open.
