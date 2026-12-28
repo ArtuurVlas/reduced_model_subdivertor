@@ -33,7 +33,7 @@ D has groups i = 0 ... N-1, D2 groups j = 0 ... N-1, with the **same limits**: a
 
 The first lines are read; the last two I derived from the same transform [own], and checked against 4 million pairs drawn at random, skewed and slanted: equal within the noise. With a = b = 1/2 they are the lines in `groups.exchange`.
 - **A slow D that hits cold D2 now stays slow, a fast D loses energy step by step, and a D2 that was hit hard becomes a hot D2** instead of warming all D2 around it. Those are the two faults named in atoms-results.
-- Every product goes to the group in whose range its temperature is, by the rule of `groups.exchange`.
+- Every product goes to the group in whose range its temperature is, by the rule of `groups.exchange`. **[changed after the review, see below]**
 - **Stress and heat flux:** McCormack's coefficients differ a little from the above when the rate depends on speed. The difference is added, the same at every s, so that the sum over all groups is what `atoms.Pair` gives now.
 
 **D with D:** other groups: as above with equal masses. Own group: ES-BGK with the viscosity of D, as now. **D2 with D2:** unchanged.
@@ -42,6 +42,30 @@ The first lines are read; the last two I derived from the same transform [own], 
 gas at T crosses a surface), with the same gradual division. Every reflected atom keeps its own speed. This is our choice [own]; whichever way it is divided, the sum over the groups flies the same.
 
 **Solver.** D groups are swept with atomsweep.c in the inner loop of the hot D2 groups; D2 group 0 is solved by dvm.solve as now, with the hits of D and of hot D2 together as "partner".
+
+### Change after the review (2026-12-28, evening): which group a product goes to
+**Was:** by its temperature alone. **Now: by its mean energy, seen from the flow of D2 group 0 at that place.** Expressed as a temperature: T + m |u - u0|^2 / 3k, u0 = flow of D2 group 0. Written down before the new cases were run;
+the fault itself was found by the reviewer on new2 and mine1, so those two are no test of it.
+
+**Why, from what a group is.** A group is one label for a stream of gas between two collisions. Three things have to hold:
+1. **A free flight must not change the label.** Gas that comes through a gate at T has, right behind it, a flow and a lower temperature, because only one half of the directions is there. The mean energy stays that of T, the temperature does not.
+   Inflow and reflected atoms were already labelled by energy for that reason. Products were not, so a stream lost its label at its first gentle collision and went to a colder group without having lost energy.
+2. **Gas in equilibrium with D2 group 0 is in group 0**, however fast the two flow together. Else the fluid limit (one group each, right viscosity, conduction and diffusion) is lost. Energy seen from the walls fails here when the gas moves:
+   the flow energy of a gas at the speed of sound is half its temperature.
+3. **The same answer for every observer.** Collisions do not know the walls. The energy in the room depends on the observer, the energy seen from u0 does not.
+
+Temperature alone meets 2 and 3, energy seen from the walls (the reviewer's version) meets 1, **energy seen from u0 meets 2 and 3 exactly and 1 as well as the limits themselves do**: those are in units of the local temperature of group 0, so
+they already belong to that gas. In a room u0 is a few hundred m/s, next to 5000 m/s and more of the hot D.
+
+**The energy of a product** follows from the equations above. It is a straight line in s:
+E(s) = T_m - 4 a b (1 - s) (T_m - T_M) + (m / 3k) (|alpha w_m + gamma w_M|^2 + beta |D|^2), w = u - u0, from E(0) = T_m - 4ab (T_m - T_M) + (m / 3k) |(b - a) w_m + 2 a w_M|^2 to E(1) = T_m + (m / 3k) |w_m|^2.
+So the rule for the division stays as it is, with E(1) - E(0) for the gap. The reviewer used 4ab times the difference of the two energies: the same for equal masses, for other masses it misses - 4 a (b - a) w_m . w_M.
+
+**Units.** Products: temperature of D2 group 0 in that cell. Inflow and reflected atoms: temperature of the coldest wall, because the local one is not known before the solution, and because no choice of units survives a flight through gas of another
+temperature. It changes which group an atom starts in where the gas at a wall is much warmer than the coldest wall. Nothing is lost by it, but the resolution is less there. To be measured: reflected atoms in local units.
+
+**Unchanged:** number, momentum, energy of every pair of groups (only the place where a product is counted changes); sums over the groups = `atoms.Pair`; everything of D2 with D2 (`groups.exchange` sorts by temperature alone, so model-v3 stays
+as it is). The same two gases of D2 are therefore sorted by two rules, depending on what hit them. That is an inconsistency we know; the same change there would be a separate option.
 
 ## 3. Conserved, by construction
 Nuclei; momentum and energy of every pair of groups (D gives what D2 gets, sums over s are exact for the two Gauss points); nuclei, momentum and energy of the inflow; energy at reflection.
