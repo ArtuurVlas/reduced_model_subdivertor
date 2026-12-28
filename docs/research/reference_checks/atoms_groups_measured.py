@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 HERE = Path(__file__).parent; sys.path[:0] = [".", str(HERE)]
 import atoms_dsmc as A
-from collisions import atoms, dvm, gas
+from collisions import atomgroups, atoms, dvm, gas
 from collisions.atoms import M_D, M_D2, Reflection
 from radiosity.constants import K_B
 from radiosity.gatesource import inflow_per_length
@@ -60,7 +60,7 @@ if __name__ == "__main__":
     kw = dict(arriving=c["D2"], arriving_atoms=c["D"])
     if how == "gas":
         P, nodes, tri, _ = build_mesh(c["geo"], h); mesh = dvm.Mesh(nodes, tri, P, 24); kw = dict(atoms={g: [atoms.as_gas(mesh, g, x, M_D)] for g, x in c["D"].items()}); c["more"] = {**c["more"], **{g: [atoms.as_gas(mesh, g, x, M_D2)] for g, x in c["D2"].items()}}
-    if how != "now": kw["ratio"] = 2. if how == "gas" else float(how)
+    if how != "now": kw["ratio"] = 2. if how == "gas" else float(how.rstrip("t")); atomgroups.AtomGroups.by_energy = not how.endswith("t")
     t = time.time()
     with warnings.catch_warnings(record=True) as said:
         warnings.simplefilter("always"); warnings.simplefilter("ignore", ResourceWarning)

@@ -6,7 +6,9 @@
      temperature  T + 4 a b (1 - s) (T_M - T)
      variance     (alpha^2 - beta / 2) dev + (gamma^2 - beta / 2) dev_M + beta (|D|^2 - D D) / 2, next to k / m times the temperature
      heat         alpha (alpha^2 + beta) heat + gamma (gamma^2 + beta) heat_M + 3 beta (alpha dev - gamma dev_M) D
-   For equal masses these are the equations of groups.exchange, and the division over the groups is the same rule. */
+   For equal masses these are the equations of groups.exchange.
+   Which group: by the mean energy of the product seen from the flow u0 of the coldest gas, as a temperature: T + m |velocity - u0|^2 / 3 k, a straight line in s, also with beta |D|^2 of the variance. A stream keeps
+   its group as long as it keeps its energy; gas that flows along with the coldest gas counts by its temperature (docs/research/2026-12-28-atoms-groups-design.md). Without flow: by temperature alone, the rule of groups.exchange. */
 #include <math.h>
 
 static inline double clip(double x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
@@ -14,9 +16,10 @@ static inline double clip(double x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 /* A groups of the particles that are followed, B groups of the partner, G groups to put the products in; K cells. kbm = k / m of the followed ones, a as above.
    rate (A,B,K): collisions per second and volume. extra (A,B,K,4) or NULL: added at every s to the shares of dev, dev_M, heat, heat_M.
    n not needed: rate has it. u (.,K,2), T (.,K), dev (.,K,3), heat (.,K,2). T0 (K), limits (G-1) in units of T0, widths (G).
+   flow (K,2) or NULL: u0.
    Added to num (G,K), mom (G,K,2), sec (G,K,4), third (G,K,2) as in groups.exchange. */
 void products(long K, long A, long B, long G, double a, double kbm, const double *rate, const double *extra, const double *u, const double *T, const double *dev, const double *heat,
-              const double *U, const double *TM, const double *Dev, const double *Heat, const double *T0, const double *limits, const double *widths, double *num, double *mom, double *sec, double *third)
+              const double *U, const double *TM, const double *Dev, const double *Heat, const double *T0, const double *flow, const double *limits, const double *widths, double *num, double *mom, double *sec, double *third)
 {
     const double b = 1 - a, x = 1 / sqrt(3);
 #pragma omp parallel for schedule(static)
@@ -25,7 +28,12 @@ void products(long K, long A, long B, long G, double a, double kbm, const double
         const double r = rate[IJ]; if (r <= 0) continue;
         const double ux = u[2 * I], uy = u[2 * I + 1], Dx = ux - U[2 * J], Dy = uy - U[2 * J + 1], D2 = Dx * Dx + Dy * Dy, d = T[I] - TM[J];
         const double *e = extra ? extra + 4 * IJ : 0, *v = dev + 3 * I, *V = Dev + 3 * J, *h = heat + 2 * I, *H = Heat + 2 * J;
-        const double gap = 4 * a * b * d, middle = T[I] - gap / 2;
+        double gap = 4 * a * b * d, middle = T[I] - gap / 2;
+        if (flow) {
+            const double wx = ux - flow[2 * c], wy = uy - flow[2 * c + 1], ox = wx - 2 * a * Dx, oy = wy - 2 * a * Dy;       /* at s = 1 and at s = 0 */
+            const double most = T[I] + (wx * wx + wy * wy) / (3 * kbm), other = T[I] - gap + (ox * ox + oy * oy) / (3 * kbm);
+            gap = most - other; middle = (most + other) / 2;
+        }
         long g = 0; while (g < G - 1 && limits[g] < middle / T0[c]) g++;
         const double least = (sqrt(widths[g]) - 1 / sqrt(widths[g])) * middle, wide = gap > 0 ? fmax(gap, least) : -fmax(-gap, least);
         for (g = 0; g < G; g++) {

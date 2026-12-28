@@ -1,11 +1,11 @@
 """D and D2 below the gates, with and without temperature groups (atoms.solve, ratio), against the particle simulations of atoms_dsmc.py: all cases of the note 2026-12-26-atoms-results and new ones.
-Run from the root: python3 docs/research/reference_checks/atoms_groups_cases.py <out folder> <now|ratio> <shape:case> ...   (all: every case). One json per case; atoms_groups_table.py makes the table."""
+Run from the root: python3 docs/research/reference_checks/atoms_groups_cases.py <out folder> <now|ratio> <shape:case> ...   (all, new, review: those lists; 2t: ratio 2, products sorted by temperature alone, as before the review). One json per case; atoms_groups_table.py makes the table."""
 import glob, json, pickle, sys, time, warnings
 from pathlib import Path
 import numpy as np
 sys.path[:0] = [".", str(Path(__file__).parent)]
 import atoms_dsmc as A
-from collisions import atoms, dvm, gas
+from collisions import atomgroups, atoms, dvm, gas
 from radiosity.geometry import load_geometry
 from radiosity.mesh import build_mesh
 REF = "/scratch/leuven/380/vsc38070/claude_keep/atoms_groups/ref"          # the same simulations with a time step 4 times shorter, and half of the samples after the collisions (atoms_groups_steps.py)
@@ -42,7 +42,7 @@ if __name__ == "__main__":
     for name in ({'all': ALL, 'new': NEW, 'review': REVIEW}.get(names[0], names)):
         shape, which = name.split(":"); geo, h, mesh, gates, D, wall, pairs, z, sim, N, steps = case(shape, which)
         if sim is None: print(name, "no simulation, make it first (atoms_groups_steps.py)"); continue
-        kw = {} if how == "now" else dict(ratio=float(how))
+        kw = {} if how == "now" else dict(ratio=float(how.rstrip("t"))); atomgroups.AtomGroups.by_energy = not how.endswith("t")
         t = time.time()
         with warnings.catch_warnings(record=True) as said:
             warnings.simplefilter("always"); warnings.simplefilter("ignore", ResourceWarning)

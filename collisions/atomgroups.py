@@ -3,7 +3,8 @@
 Every group of D and every group of D2 is a gas of its own with its density, flow, temperature, stress and heat flux; every pair of groups collides as two gases of a mixture.
   How many collisions: Bobylev et al. 2018, the mean of g Q(g) that gives the exchange of momentum and energy of the Boltzmann equation.
   What comes out: Bobylev & Gamba 2006, the products of a mixture of Maxwell gases for any masses (products.c), plus McCormack's correction of stress and heat flux, as atoms.Pair.
-  Where it goes: every product to the group in whose range its temperature is (groups.py). D and D2 have the same limits, in units of the local temperature of D2 group 0.
+  Where it goes: every product to the group in whose range its mean energy is, seen from the flow of D2 group 0 there and expressed as a temperature. So a stream keeps its group as long as it keeps its
+  energy, as at gates and walls. (groups.exchange, D2 with D2, goes by temperature alone.) D and D2 have the same limits, in units of the local temperature of D2 group 0; at gates and walls of the coldest wall.
   D with D of the same group: ES-BGK with the viscosity of D. What a wall reflects: to the group of the temperature that goes with its mean energy, every atom at its own speed.
 With one group each the exchange is that of atoms.Pair. The parts are published, the combination is ours; nothing is fitted."""
 import ctypes
@@ -62,14 +63,14 @@ def nothing(N, K):
     return np.zeros((N, K)), np.zeros((N, K, 2)), np.zeros((N, K, 4)), np.zeros((N, K, 2))
 
 
-def products(into, m, k, rate, one, two, T0, limits, extra=None):
+def products(into, m, k, rate, one, two, T0, limits, extra=None, flow=None):
     """Adds to into (nothing) what the particles one (mass m) become after meeting two (mass k). one, two: (n, u, T, dev, heat) per group and cell. rate (A, B, K): collisions per second and volume.
-    extra (A, B, K, 4): see products.c. T0 (K) [K], limits as in groups.solve."""
+    extra (A, B, K, 4): see products.c. T0 (K) [K], limits as in groups.solve. flow (K, 2): velocity from which the energy of a product is seen, that decides its group; None: temperature alone."""
     f = lambda x: np.ascontiguousarray(x, float)
     x = [f(y) for y in (rate, *one[1:], *two[1:], T0, limits, width(limits) if len(limits) else np.ones(1))]
-    e = None if extra is None else f(extra)
+    e, v = (None if y is None else f(y) for y in (extra, flow))
     A, B, K = rate.shape
-    _library().products(_L(K), _L(A), _L(B), _L(len(limits) + 1), _D(k / (m + k)), _D(K_B / m), _p(x[0]), None if e is None else _p(e), *(_p(y) for y in x[1:]), *(_p(y) for y in into))
+    _library().products(_L(K), _L(A), _L(B), _L(len(limits) + 1), _D(k / (m + k)), _D(K_B / m), _p(x[0]), None if e is None else _p(e), *(_p(y) for y in x[1:-2]), None if v is None else _p(v), *(_p(y) for y in x[-2:]), *(_p(y) for y in into))
 
 
 class Anderson:
@@ -95,6 +96,7 @@ class Anderson:
 
 class AtomGroups:
     """gates: label -> list of {"n", "T", "V"} of D. rates: atoms.Rates("real"). pairs: as atoms.solve. zeta (B): share of the D caught per panel."""
+    by_energy = True                    # products to a group by their energy; False: by temperature alone, as until 2026-12-28, for comparison
 
     def __init__(self, mesh, gates, *, zeta, reflection, rates, pairs, P=4, arriving=None):
         self.passes = 4                                                          # sweeps of all groups per solution of D2 group 0
@@ -162,7 +164,7 @@ class AtomGroups:
     def collide(self, n, u, T, dev, heat):
         """Collisions of the D groups among each other and with the D2 groups given here: remembered for sweep. Returns what they do to the D2: loss, number, momentum, second and third moments as groups.exchange."""
         N, K = n.shape
-        mine, other = (self.n, self.u, self.T, self.dev, self.heat), (n, u, T, dev, heat)
+        mine, other, flow = (self.n, self.u, self.T, self.dev, self.heat), (n, u, T, dev, heat), u[0] if self.by_energy else None
         self.loss, self.made = np.zeros((N, K)), nothing(N, K)
         out = (np.zeros((N, K)), *nothing(N, K))
         if self.meet:
@@ -170,8 +172,8 @@ class AtomGroups:
             self.loss += np.einsum("ijc,jc->ic", x, n)
             out[0][:] += np.einsum("ijc,ic->jc", x, self.n)
             both = x * self.n[:, None] * n[None]
-            products(self.made, M_D, M_D2, both, mine, other, T[0], self.limits, correction(M_D, M_D2, r6, r8))
-            products(out[1:], M_D2, M_D, both.transpose(1, 0, 2), other, mine, T[0], self.limits, correction(M_D2, M_D, r6, r8).transpose(1, 0, 2, 3))
+            products(self.made, M_D, M_D2, both, mine, other, T[0], self.limits, correction(M_D, M_D2, r6, r8), flow)
+            products(out[1:], M_D2, M_D, both.transpose(1, 0, 2), other, mine, T[0], self.limits, correction(M_D2, M_D, r6, r8).transpose(1, 0, 2, 3), flow)
         if self.own:
             r = self.rates.prandtl * self.rates.own(self.T) * self.n            # ES-BGK: fewer collisions, that keep half of the stress with the opposite sign
             self.loss += r
@@ -186,7 +188,7 @@ class AtomGroups:
                 x, r6, r8 = meeting(_between(), (self.u, self.T), (self.u, self.T))
                 x[np.arange(N), np.arange(N)] = 0
                 self.loss += np.einsum("ijc,jc->ic", x, self.n)
-                products(self.made, M_D, M_D, x * self.n[:, None] * self.n[None], mine, mine, T[0], self.limits, correction(M_D, M_D, r6, r8))
+                products(self.made, M_D, M_D, x * self.n[:, None] * self.n[None], mine, mine, T[0], self.limits, correction(M_D, M_D, r6, r8), flow)
         return out
 
     def filled(self, k, share=1e-7):
