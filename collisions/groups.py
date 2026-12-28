@@ -318,7 +318,11 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
     def collide():
         """What all collisions take out and make, as exchange"""
         made = exchange(n, u, T, limits, dev, flux) if guest is None or guest.molecules else tuple(np.zeros((N, C, *x)) for x in ((), (), (2,), (4,), (2,)))
-        return made if guest is None else tuple(a + b for a, b in zip(made, guest.collide(n, u, T, dev, flux)))
+        if guest is None:
+            return made
+        loss, num, *more = (a + b for a, b in zip(made, guest.collide(n, u, T, dev, flux)))
+        loss = np.maximum(loss, 1e-6)               # [1/s]: without D2-D2 collisions, and no D yet, sweep would divide by nothing
+        return loss, np.maximum(num, 1e-14 * n0 * loss), *more
 
     hits, heat = np.zeros((N, mesh.B)), np.zeros((N, mesh.B))
     s, old, partner, size, passes = start and start["cold"], None, [{}], warmest if arriving else 0.0, 0

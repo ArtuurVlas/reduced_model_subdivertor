@@ -102,6 +102,12 @@ def test_thin_gas_as_without_collisions(mesh):
     assert a["atoms"]["n"] @ w == pytest.approx(b["atoms"]["n"] @ w, rel=3e-3) and a["n"] @ w == pytest.approx(b["n"] @ w, rel=1e-3)
 
 
+@pytest.mark.parametrize("pairs", [("D-D2",), ("D-D2", "D-D"), ("D2-D2", "D-D2")])
+def test_some_of_the_collisions_with_a_gate_that_brings_only_hot_molecules(mesh, pairs):
+    s = atoms.solve(GEO, 0.06, D2_IN, atoms=D_IN, reflection=Reflection(fixed=(0.5, 0.6)), mesh=mesh, ratio=2.0, tol=1e-4, pairs=pairs)
+    assert s["balance"] == pytest.approx(1, abs=2e-3) and np.isfinite(s["T"]).all() and np.isfinite(s["atoms"]["T"]).all()
+
+
 def test_a_trace_of_atoms_changes_nothing(mesh):
     """The D2 then is what the standard model without D gives, with the same groups."""
     trace = {g: [{**x, "n": 1e-6 * x["n"]} for x in v] for g, v in D_IN.items()}
