@@ -95,7 +95,7 @@ CASES.update(new1=(*uneven([(1, 5e18, 300.), (2, 1.5e19, 1500.)], [(1, 1e19, 232
              new3=(*uneven([(1, 2e19, 300.), (1, 2e18, 20000.)], [(2, 1e19, 3000.)]), W, atoms.PAIRS, .3))
 # chosen on 2026-12-28 after the review, before the sorting of products was changed in the code and before any of them was run (design note, "Change after the review"):
 # rev1: a slanted beam of D, 15 000 m/s and 2000 K, and D2 with a drift, for the JT-60SA shape. rev2: two D gases far apart in temperature, weak reflection, weak pump, for the step. rev3: more D than D2, no reflection, half
-# transparent plates (box_mixed). rev4: D2 that streams in faster than sound, with D of 1 eV (box). rev5: near a fluid, Knudsen number between 0.01 and 0.02 (box)
+# transparent plates (box_mixed). rev4: D2 that streams in faster than sound, with D of 1 eV (box). rev5: near a fluid, meant to have a Knudsen number between 0.01 and 0.02 (box); found afterwards: 0.03 for D2, 0.06 for D
 def stream(speed, angle, normal):
     """velocity [m/s] at an angle [degrees] from the direction normal into the room"""
     c, s = np.cos(np.radians(angle)), np.sin(np.radians(angle)); return speed * np.array([c * normal[0] - s * normal[1], c * normal[1] + s * normal[0], 0.])

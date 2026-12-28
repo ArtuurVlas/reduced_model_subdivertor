@@ -20,7 +20,7 @@ def case(shape, which):
     h, N, steps = SIZE[shape]
     N, steps = (120000, 8000) if which.startswith("mine") else (N, steps)
     if which == "new2": h, N, steps = .00625, 400000, 48000                      # finer than needed: taken for a free path of 5 mm, which is wrong (44 mm for D2, 118 mm for D: the review). 25 mm gives the same within 0.2 %
-    if which == "rev5": h, N, steps = .00625, 400000, 35000                      # free path of D2 7 to 9 mm; with a time step factor of 1
+    if which == "rev5": h, N, steps = .00625, 400000, 35000                      # meant: free path of D2 7 to 9 mm (at the gates). Found: 17 mm for D2, 32 mm for D (medians, atoms_groups_path.py), Knudsen number 0.03 and 0.06
     geo = A.with_plate(shape) if shape.startswith("box") else load_geometry(f"geometries/{shape}.toml")
     P, nodes, tri, _ = build_mesh(geo, h); mesh = dvm.Mesh(nodes, tri, P, 24)
     gates, D, wall, pairs, *z = A.CASES[which]

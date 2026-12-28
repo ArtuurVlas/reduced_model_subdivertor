@@ -7,8 +7,9 @@ sys.path[:0] = [".", str(Path(__file__).parent)]
 import atoms_dsmc as A, atoms_groups_cases as C
 name, f, seed, out, *more = sys.argv[1:]; f, seed = float(f), int(seed); fn, ft = (float(more[0]) if more else 1.), (float(more[1]) if len(more) > 1 else 1.); shape, which = name.split(":")
 geo, h, mesh, gates, D, wall, pairs, z, sim, N, steps = C.case(shape, which); w = mesh.area
-if sim is None:             # a new case: the densities from the model
-    m = A.atoms.solve(geo, h, gates, atoms=D, reflection=wall, mesh=mesh, pairs=pairs, zeta_pump=z); n1, n2 = (np.average(y, weights=w) for y in (m["atoms"]["n"], m["n"]))
+if sim is None:             # a new case: the densities from the model; they set the weight of a particle and, in dense gas, the time step. A coarse mesh is enough for that
+    P, nodes, tri, _ = C.build_mesh(geo, max(h, .05)); rough = C.dvm.Mesh(nodes, tri, P, 24)
+    m = A.atoms.solve(geo, h, gates, atoms=D, reflection=wall, mesh=rough, pairs=pairs, zeta_pump=z, rate=C.gas.self_rate, ratio=2.); n1, n2 = (np.average(y, weights=rough.area) for y in (m["atoms"]["n"], m["n"]))
 else: n1, n2 = (np.average(y, weights=w) for y in sim["n"])
 n, path, t = n1 + n2, 1 / (n2 * 25e-20), time.time()
 s = A.simulate(mesh, gates, D, n_mean=n, particles=N * fn, steps=int(steps / f * ft), dt=f * 0.3 * min(h, path) / 1100., reflection=wall, pairs=pairs, seed=seed, zeta_pump=z)
