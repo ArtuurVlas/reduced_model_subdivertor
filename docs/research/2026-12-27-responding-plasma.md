@@ -133,3 +133,27 @@ The production runs use a constant fast reflection of 0.1 (`RINTEG`, `EINTEG`, `
 - **TRIM from the dense end of `run`:** strike point 0.8 -> 1.7 eV, highest Te at the outer target 11.5 -> 31 eV.
 - **TRIM from the old attached plasma empties it:** 500 to 600 A of atoms vanish at the core boundary, more than the 429 A fed in. With `eirene_ionizing_core` -1 they come back as ions and the plasma fills again.
 - **TRIM and -1, after 0.3 s, from the attached / dense start:** midplane density 0.73 / 3.2e19, highest target Te 87 / 28 eV, pumped about 300 A in both, gap about 20 / 25 A. Not steady; not clear that both go to the same plasma. Continued for 1.4 s.
+
+## 9. TRIM and the core boundary: `run` done, run10 settles (29 December, 03:30)
+**`run`** (puff 8e20, TRIM, `eirene_ionizing_core` -1, minimum Te and Ti 0.1 eV, 2e-4 s, 5 passes, rxf 0.5, sources averaged over 10 steps). Section 8 left open whether two plasmas exist: they do not. The attached and the dense start go to the same one (after 1.5 s 3.2e19 and rising, against 3.4e19 and steady).
+Job 63407555, 1000 steps from the steady state: in 487, out 467, stored 19, gap 2 A (in and out contain about 60 A of atoms that enter the core and come back as ions). Midplane 3.44e19 and 100 eV, outer strike point about 0.9 eV, highest target Te 24 eV.
+
+**run10** (puff 1.6e22), scratch copies with the same settings. What decides is the moving average of EIRENE's sources (`eirene_underrelax`):
+
+| steps averaged | result |
+|---|---|
+| 10 | swings with a period of 45 to 50 steps that grow; particles of keV near the outer target from step 667, stuck at step 669 |
+| 0 | runs away: 6200 A out against 2874 A in at steps 599 to 669 |
+| 3 | settles after about 700 steps; the pumped flux still swings by about 270 A (rms), not growing |
+
+The period is the same number of steps with 1e-4 s (section 4: 47), so it belongs to the delay of the average and not to a time in the plasma.
+From the settled state, all with 3 steps averaged:
+
+| variant | steps | gap (A) | midplane density (1e19) |
+|---|---|---|---|
+| 2e-4 s, 5 passes | 350 | -93 | 4.8 |
+| 4 times the particles | 350 | -60 | 4.7 |
+| 1e-4 s | 500 | -45 | 4.7 |
+| 10 passes | 400 | -59 | 4.8 |
+
+Uncertainty about 25 A each (estimate). So 2 to 3 % more leaves than enters in all of them (2890 A in); before it was 10 to 16 %. The cause of the rest is not known; the plasma hardly depends on it. Not tested: 3 steps in `run`, puffs in between, a long run.
