@@ -262,6 +262,31 @@ def test_other_errors_do_not_start_the_second_way(mesh, monkeypatch):
     assert ways == [4]
 
 
+def test_rounds_that_wander_until_the_cold_gas_has_no_solution_did_not_settle(mesh, monkeypatch):
+    """So it goes in rev5 with triangles of 50 mm. In the first round it is another error: there nothing has wandered yet."""
+    class Dvm:
+        calls, bad = 0, ()
+
+        def __getattr__(self, name):
+            return getattr(dvm, name)
+
+        def solve(self, *a, **kw):
+            self.calls += 1
+            if self.calls in self.bad:
+                raise RuntimeError("Newton step fails")
+            return dvm.solve(*a, **kw)
+    fake = Dvm()
+    monkeypatch.setattr(groups, "dvm", fake)
+    fake.bad = (2, 3, 4)                                            # the three tries of the second round
+    with pytest.warns(UserWarning, match="in round 2 .*Newton step fails"):
+        s = atoms.solve(GEO, 0.06, D2_IN, atoms=D_IN, mesh=mesh, ratio=2.0, tol=1e-3)
+    assert not s["mixing"]
+    fake.calls, fake.bad = 0, range(1, 9)
+    with pytest.raises(RuntimeError, match="^Newton step fails"):
+        atoms.solve(GEO, 0.06, D2_IN, atoms=D_IN, mesh=mesh, ratio=2.0, tol=1e-3)
+    assert fake.calls <= 3
+
+
 def test_dense_gas_gives_a_warning_and_the_same_numbers(mesh, monkeypatch):
     """Knudsen number of D2 below 0.05. Here the limit is moved, because gas that dense takes minutes."""
     def run():

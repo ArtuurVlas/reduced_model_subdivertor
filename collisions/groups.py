@@ -426,7 +426,9 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
                 s = dvm.solve(geometry, mesh_size, part[0], released=at_walls, start=begin,
                               tol=min(1e-3, max(0.1 * tol, 0.03 * (history[-1] if history else 1.0))) if guest is None else min(1e-3, max(0.03 * tol, 0.003 * (history[-1] if history else 1.0))), S=S, T_max=size or None, arriving=first, **form, **kw, **({} if imposed is None else dict(imposed=imposed(0))))
                 break
-            except RuntimeError:                    # far from the answer (first rounds, dense gas) the first form can be too hard; the second has the same end result
+            except RuntimeError as e:               # far from the answer (first rounds, dense gas) the first form can be too hard; the second has the same end result
+                if begin is None and guest and guest.mixing_on and rounds > 1:       # the rounds have wandered to where the cold gas has no solution
+                    raise NotSettled(f"hot groups and cold gas do not settle: in round {rounds} the cold gas could not be solved ({e})") from e
                 if begin is None:
                     raise
                 easy = rounds + 3                   # and not again in the next two rounds: a step that just succeeds can end far off
