@@ -21,7 +21,8 @@ from scipy.sparse.linalg import LinearOperator, gmres
 from scipy.special import ive
 
 from collisions import dvm, model
-from collisions.groups import energies, hottest
+from collisions.gas import pair_rate as mean_pair
+from collisions.groups import NotSettled, energies, hottest
 from radiosity.constants import K_B, M_D2
 from radiosity.gatesource import complete_absorbance, gate_temperatures
 from radiosity.mesh import build_mesh
@@ -137,6 +138,43 @@ def angles_needed(gates, goal=1e-3):
             warnings.warn(f"a beam of D, {U:.0f} times as fast as its atoms move at random: too narrow for {P} angles out of the plane")
         most = max(most, P)
     return most
+
+
+def angles_for_single(arriving, goal=3e-3):
+    """The same for atoms that come in one by one, gate -> {"velocity", "strength"}. measured puts each on two angles, which keeps flux, momentum and energy, but not the density (it goes with 1 / speed
+    in the plane): 3 to 4 % too much with 4 angles. As many as bring the density of the stream through each gate within goal; the averages in the room then move by about a tenth of that share."""
+    most = 4
+    for g, y in arriving.items():
+        v, w = np.asarray(y["velocity"], float), np.asarray(y["strength"], float)
+        S = np.sqrt((v**2).sum(1))
+        X = np.hypot(v[:, 0], v[:, 1]) / S
+        for P in (4, 6, 8, 12, 16, 24, 32):
+            x = angles_to_plane(P)[0]
+            p = np.clip(np.searchsorted(x, X) - 1, 0, len(x) - 2)
+            f = (X - x[p]) / (x[p + 1] - x[p])
+            if abs((w / S) @ ((1 - f) / x[p] + f / x[p + 1]) / ((w / S) @ (1 / X)) - 1) < goal:
+                break
+        else:
+            warnings.warn(f"atoms one by one through {g}: {P} angles out of the plane give their density not within {goal:.1%}")
+        most = max(most, P)
+    return most
+
+
+KN_TESTED = 0.05        # Knudsen number of D2 below which temperature groups with D were tested in one case only (rev5, docs/research/2026-12-28-atoms-groups-results.md)
+
+
+def knudsen(area, a, s, rates, pairs):
+    """Knudsen number of the D2: free path / length. Free path: mean speed over collisions per second, with the rates that exchange momentum (D2 with D2, D2 with D), at the density and temperature in each
+    triangle; of these the median by area, so half of the room is denser. Length: square root of the area of the gas in the plane; the side of a square room. A long narrow room is smaller
+    across, so there the number is too low and the warning comes early. inf without collisions of D2."""
+    rate = np.zeros(len(area))
+    if "D2-D2" in pairs:
+        rate += s["n"] * mean_pair(2 * s["T"], 0.0)
+    if "D-D2" in pairs:
+        rate += a["n"] * rates.meet.momentum(K_B * (a["T"] / M_D + s["T"] / M_D2), np.zeros(len(area)))
+    path = np.sqrt(8 * K_B * s["T"] / (np.pi * M_D2)) / np.maximum(rate, 1e-300)
+    k = np.argsort(path)
+    return float(path[k][np.searchsorted(np.cumsum(area[k]), 0.5 * area.sum())] / np.sqrt(area.sum())) if rate.any() else np.inf
 
 
 def speeds(low, top, beams=(), goal=3e-5, widest=0.36):
@@ -551,7 +589,7 @@ def solve(geometry, mesh_size, gates, *, atoms=None, collisions="real", reflecti
     collisions: "eirene" (its rates with the default reaction cards; symmetric=x: isotope factor x both ways, True: 1, which keeps momentum and energy; 0.5: cards with swapped masses), "real" or "none", as in model.py. D and D2 are one gas each, without
     temperature groups; ratio (2.0 advised) or limits, as in groups.solve, only with "real": groups for both (atomgroups.py; not the default, docs/research/2026-12-28-atoms-groups-results.md); tol is then at least 1e-4, outer at least 100, no start. rate: T -> another BGK rate for D2 with D2. pairs: which collisions take place. zeta_pump_atoms: chance that the pump catches a D (default: as D2). tol: change of what leaves, of densities and of temperatures.
     Result: "fractions" of the D nuclei that come in, by exit; "D", "D2": the same as D and as D2; "atoms": fields of D and what it does at every panel; "molecules": dvm.solve;
-    P: angles out of the plane for D (None: as many as beams of D at the gates need, at least 4).
+    P: angles out of the plane for D (None: as many as beams of D at the gates need, at least 4; with groups also as many as arriving_atoms need).
     arriving, arriving_atoms: gate -> D2 and D that come in one by one, with place, velocity and strength (dvm.measured, measured), instead of the gas of that gate in gates and atoms.
     "exchange": momentum [N/m, two directions] and energy [W/m] that the D lose to the D2 and that the D2 receive; "balance": nuclei out / nuclei in."""
     kw = dict(zeta_pump=zeta_pump, absorbance=absorbance, T_wall=T_wall, T_reflect=T_reflect, released=released, D=D)
@@ -576,6 +614,7 @@ def solve(geometry, mesh_size, gates, *, atoms=None, collisions="real", reflecti
     gates = {**{g: [] for g in exits}, **gates}
     for g, x in (arriving or {}).items():
         gates[g] = gates[g] or [as_gas(mesh, g, x, M_D2)]
+    few = P                                                                 # as asked for; else, with groups, also enough for atoms one by one (without groups still 4 for those)
     P = P or angles_needed({g: v for g, v in atoms.items() if g not in (arriving_atoms or {})})
     for g, x in (arriving_atoms or {}).items():
         atoms[g] = [as_gas(mesh, g, x, M_D)]
@@ -605,7 +644,7 @@ def solve(geometry, mesh_size, gates, *, atoms=None, collisions="real", reflecti
     if (ratio or limits is not None) and collisions != "none":
         if start is not None:
             raise ValueError("temperature groups with D: start is not possible yet")
-        found = _with_groups(geometry, mesh_size, gates, atoms, mesh, reflection, zeta_a, rates, pairs, P, exits, dict(kw, ratio=ratio or 2.0, limits=limits, tol=max(tol, 1e-4), outer=max(outer, 100), **({} if rate is None else {"rate": rate})), collisions, arriving_atoms)
+        found = _with_groups(geometry, mesh_size, gates, atoms, mesh, reflection, zeta_a, rates, pairs, max(P, few or angles_for_single(arriving_atoms or {})), exits, dict(kw, ratio=ratio or 2.0, limits=limits, tol=max(tol, 1e-4), outer=max(outer, 100), **({} if rate is None else {"rate": rate})), collisions, arriving_atoms)
         if found is not None:
             return {**found, "time_solve": time.perf_counter() - t0}
     total = None
@@ -668,16 +707,17 @@ def _with_groups(geometry, mesh_size, gates, atoms, mesh, reflection, zeta_a, ra
     if "D2-D2" not in pairs:
         kw.update(rate=1e-40, prandtl=1.0, es=False)
     label, w = mesh.panels["label"], mesh.area
-    # Two ways to the same solution. First few sweeps per round with Anderson mixing: quick, but near a fluid (free path 1 to 2 % of the size) it wanders
+    # Two ways to the same solution. First few sweeps per round with Anderson mixing: quick, but near a fluid (free path 3 % of the size) it wanders
     # and never settles. Then many sweeps per round without mixing, which goes down steadily there.
     for mixing in (True, False):
         guest = atomgroups.AtomGroups(mesh, atoms, zeta=zeta_a, reflection=reflection, rates=rates, pairs=pairs, P=P, arriving=arriving_atoms, mixing=mixing)
         try:
             s = groups.solve(geometry, mesh_size, gates, mesh=mesh, guest=guest, **kw)
             break
-        except RuntimeError:
+        except NotSettled as e:
             if not mixing:
                 raise
+            warnings.warn(f"temperature groups with D: the quick way did not settle ({e}); now the slower one, {guest.SWEEPS[False]} sweeps per round without mixing. Same equations, 2 to 14 times the time")
     if s is None:
         return None
     a = guest.result()
@@ -687,6 +727,10 @@ def _with_groups(geometry, mesh_size, gates, atoms, mesh, reflection, zeta_a, ra
     result = {"fractions": {g: (out_a[g] + out_m[g]) / enter for g in out_a}, "D": {g: v / enter for g, v in out_a.items()}, "D2": {g: v / enter for g, v in out_m.items()}, "inflow": enter,
               "balance": (sum(out_a.values()) + sum(out_m.values())) / enter, "atoms": a, "molecules": s, "n": s["n"], "u": s["u"], "T": s["T"], "mesh": mesh, "rounds": s["rounds"], "passes": s["passes"],
               "history": s["history"], "collisions": collisions, "gas": guest, "ratio": s["ratio"], "limits": s["limits"], "mixing": mixing}
+    result["knudsen"] = knudsen(w, a, s, rates, pairs)
+    if result["knudsen"] < KN_TESTED:
+        warnings.warn(f"temperature groups with D in dense gas: Knudsen number of D2 {result['knudsen']:.3f}, below {KN_TESTED}. This range is not tested, but for one case at 0.034: there the pumped share "
+                      "was right within 0.5 %, the density of D 7 to 9 % too low and its temperature 5 % too high; at twice that density the solver found no solution")
     if "D-D2" in pairs:
         given = guest.exchanged()
         loss, _, mom, sec, _ = guest.collide(*s["state"])

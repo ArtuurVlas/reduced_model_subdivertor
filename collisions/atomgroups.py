@@ -96,11 +96,12 @@ class Anderson:
 
 class AtomGroups:
     """gates: label -> list of {"n", "T", "V"} of D. rates: atoms.Rates("real"). pairs: as atoms.solve. zeta (B): share of the D caught per panel."""
+    SWEEPS = {True: 4, False: 30}       # per round, with and without mixing
     by_energy = True                    # products to a group by their energy; False: by temperature alone, as until 2026-12-28, for comparison
 
     def __init__(self, mesh, gates, *, zeta, reflection, rates, pairs, P=4, arriving=None, mixing=True):
         self.mixing_on = mixing
-        self.passes = 4 if mixing else 30                                        # sweeps of all groups per solution of D2 group 0
+        self.passes = self.SWEEPS[mixing]                                        # sweeps of all groups per solution of D2 group 0
         self.arriving, self.molecules = arriving or {}, "D2-D2" in pairs
         self.mesh, self.gates, self.zeta, self.reflection, self.rates, self.P = mesh, gates, zeta, reflection, rates, P
         self.meet, self.own = "D-D2" in pairs, "D-D" in pairs

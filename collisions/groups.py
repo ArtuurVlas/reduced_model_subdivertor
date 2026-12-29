@@ -28,6 +28,10 @@ from radiosity.walls import panel_temperatures
 HEAT = M_D2 / (3 * K_B)         # K per (m/s)^2
 # Largest gap in the balance of a group, and largest part of its collisions that may be cut to zero. Measured: right results up to 5e-4 and 5e-4 (tol 1e-3: 1e-3), wrong ones from 4e-2
 # and 0.8 (docs/research/2026-12-26-constructed-solutions.md).
+class NotSettled(RuntimeError):
+    """The rounds between hot groups and cold gas go on changing."""
+
+
 GAP, CUT = 1e-2, 2e-2
 
 
@@ -450,17 +454,17 @@ def solve(geometry, mesh_size, gates, *, ratio=2.0, limits=None, rate=rate_d2, p
             if false == 5:
                 raise RuntimeError(f"hot groups: steady, but not a solution ({wrong()})")
         if guest and guest.mixing_on and rounds > 24 and min(history[-10:]) > 0.05:
-            raise RuntimeError(f"hot groups and cold gas do not settle: still {min(history[-10:]):.0e} per round with mixing")
+            raise NotSettled(f"hot groups and cold gas do not settle: still {min(history[-10:]):.0e} per round with mixing")
         late = 11 if guest is None else 41          # Anderson mixing does not go down steadily
         if rounds > late + 9 and min(history[-late:]) >= min(history[:-late]) and min(history) < 100 * tol:
             if max(history[-11:]) > 10 * tol:
-                raise RuntimeError(f"hot groups and cold gas do not settle: still {max(history[-11:]):.0e} per round; wider groups (ratio) may")
+                raise NotSettled(f"hot groups and cold gas do not settle: still {max(history[-11:]):.0e} per round; wider groups (ratio) may")
             warnings.warn(f"hot groups: the fractions still change by {max(history[-11:]):.0e} per round")
             break
         old = new
         hot_groups()
     else:
-        raise RuntimeError(f"hot groups and cold gas do not settle in {outer} rounds")
+        raise NotSettled(f"hot groups and cold gas do not settle in {outer} rounds")
     if imposed is None and abs(sum(frac.values()) - 1) > max(3e-3, 10 * tol):
         raise RuntimeError(f"hot groups: the fractions add up to {sum(frac.values()):.4f}")
     gap, through = balance()

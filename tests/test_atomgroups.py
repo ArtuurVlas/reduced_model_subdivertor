@@ -1,5 +1,6 @@
 """D atoms in temperature groups next to D2 in temperature groups (collisions/atomgroups.py, atoms.solve(ratio=...))."""
 import shutil
+import warnings
 
 import numpy as np
 import pytest
@@ -238,11 +239,67 @@ def test_the_second_way_to_the_solution_gives_the_same(mesh, monkeypatch):
     def solve(*a, guest, **kw):
         ways.append(guest.passes)
         if guest.mixing_on:
-            raise RuntimeError("hot groups and cold gas do not settle: for this test")
+            raise groups.NotSettled("hot groups and cold gas do not settle: for this test")
         return usual(*a, guest=guest, **kw)
     monkeypatch.setattr(groups, "solve", solve)
-    second = atoms.solve(GEO, 0.06, D2_IN, atoms=D_IN, mesh=mesh, ratio=2.0)
+    with pytest.warns(UserWarning, match="did not settle .*for this test.*30 sweeps"):
+        second = atoms.solve(GEO, 0.06, D2_IN, atoms=D_IN, mesh=mesh, ratio=2.0)
     assert ways == [4, 30] and first["mixing"] and not second["mixing"]
     for g, f in first["fractions"].items():
         assert second["fractions"][g] == pytest.approx(f, abs=2e-4)
     assert mesh.area @ second["atoms"]["n"] == pytest.approx(mesh.area @ first["atoms"]["n"], rel=1e-3)
+
+
+def test_other_errors_do_not_start_the_second_way(mesh, monkeypatch):
+    ways = []
+
+    def solve(*a, guest, **kw):
+        ways.append(guest.passes)
+        raise RuntimeError("something else")
+    monkeypatch.setattr(groups, "solve", solve)
+    with pytest.raises(RuntimeError, match="something else"):
+        atoms.solve(GEO, 0.06, D2_IN, atoms=D_IN, mesh=mesh, ratio=2.0)
+    assert ways == [4]
+
+
+def test_dense_gas_gives_a_warning_and_the_same_numbers(mesh, monkeypatch):
+    """Knudsen number of D2 below 0.05. Here the limit is moved, because gas that dense takes minutes."""
+    def run():
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter("always")
+            s = atoms.solve(GEO, 0.06, D2_IN, atoms=D_IN, mesh=mesh, ratio=2.0)
+        return s, [str(x.message) for x in said if "Knudsen" in str(x.message)]
+    thin, nothing = run()
+    assert atoms.KN_TESTED == 0.05 < thin["knudsen"] < 1 and not nothing
+    monkeypatch.setattr(atoms, "KN_TESTED", 1.01 * thin["knudsen"])
+    dense, said = run()
+    assert len(said) == 1 and "not tested" in said[0]
+    np.testing.assert_array_equal(dense["n"], thin["n"])
+    np.testing.assert_array_equal(dense["atoms"]["n"], thin["atoms"]["n"])
+
+
+def test_knudsen_number():
+    """Free path of D2 alone at rest, worked out by hand; the room is a square of side 0.5 m, and the denser half counts."""
+    area, T = np.full(4, 0.0625), np.full(4, 300.0)
+    s, a = {"n": np.array([1e20, 1e20, 1e20, 1e18]), "T": T}, {"n": np.full(4, 1e10), "T": T}
+    path = np.sqrt(8 * K_B * 300 / np.pi / M_D2) / (1e20 * pair_rate(600.0, 0.0))
+    rates = atoms.Rates("real")
+    assert atoms.knudsen(area, a, s, rates, atoms.PAIRS) == pytest.approx(path / 0.5, rel=1e-6)
+    assert atoms.knudsen(area, {"n": np.full(4, 1e20), "T": T}, s, rates, atoms.PAIRS) < 0.9 * path / 0.5
+    assert atoms.knudsen(area, a, s, rates, ("D-D",)) == np.inf
+
+
+def test_angles_for_atoms_that_come_in_one_by_one(mesh, monkeypatch):
+    """Two angles per atom make the stream 3 to 4 % too dense if there are only 4. With groups more are taken, without groups still 4."""
+    came = {"gate1": drawn(mesh, "gate1", M_D, 20000.0, 2e18, 5000, 3)}
+    assert atoms.angles_for_single(came) > 4
+    used, usual = [], atomgroups.AtomGroups.__init__
+
+    def init(self, *a, P=4, **kw):
+        used.append(P)
+        usual(self, *a, P=P, **kw)
+    monkeypatch.setattr(atomgroups.AtomGroups, "__init__", init)
+    atoms.solve(GEO, 0.06, D2_IN, arriving_atoms=came, mesh=mesh, ratio=2.0, tol=1e-3)
+    atoms.solve(GEO, 0.06, D2_IN, arriving_atoms=came, mesh=mesh, ratio=2.0, tol=1e-3, P=6)
+    assert used == [atoms.angles_for_single(came), 6]
+    assert atoms.solve(GEO, 0.06, D2_IN, arriving_atoms=came, mesh=mesh, tol=1e-3)["gas"].P == 4
