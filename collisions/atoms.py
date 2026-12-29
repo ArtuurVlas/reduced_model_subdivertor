@@ -675,8 +675,8 @@ def _with_groups(geometry, mesh_size, gates, atoms, mesh, reflection, zeta_a, ra
         try:
             s = groups.solve(geometry, mesh_size, gates, mesh=mesh, guest=guest, **kw)
             break
-        except RuntimeError as e:
-            if not mixing or not any(x in str(e) for x in ("settle", "Newton")):
+        except RuntimeError:
+            if not mixing:
                 raise
     if s is None:
         return None

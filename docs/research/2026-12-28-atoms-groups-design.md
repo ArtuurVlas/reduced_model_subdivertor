@@ -64,6 +64,8 @@ So the rule for the division stays as it is, with E(1) - E(0) for the gap. The r
 **Units.** Products: temperature of D2 group 0 in that cell. Inflow and reflected atoms: temperature of the coldest wall, because the local one is not known before the solution, and because no choice of units survives a flight through gas of another
 temperature. It changes which group an atom starts in where the gas at a wall is much warmer than the coldest wall. Nothing is lost by it, but the resolution is less there. To be measured: reflected atoms in local units.
 
+**Rounds (added 2026-12-29, numerical only):** near a fluid the rounds with mixing wander and do not settle. `atoms.solve` then starts again with 30 sweeps of all groups per round and no mixing. Same equations, same solution.
+
 **Unchanged:** number, momentum, energy of every pair of groups (only the place where a product is counted changes); sums over the groups = `atoms.Pair`; everything of D2 with D2 (`groups.exchange` sorts by temperature alone, so model-v3 stays
 as it is). The same two gases of D2 are therefore sorted by two rules, depending on what hit them. That is an inconsistency we know; the same change there would be a separate option.
 

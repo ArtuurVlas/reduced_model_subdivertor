@@ -14,4 +14,4 @@ for name in ALL + NEW + REVIEW:
 for what, names in (("before the review", ALL + NEW), ("new after the review", REVIEW), ("all", ALL + NEW + REVIEW)):
     x = np.abs([seen[n] for n in names if n in seen])
     if len(x):
-        for word, y in (("mean size", x.mean(0)), ("largest", x.max(0))): print(f"{what}, {len(x)} cases, {word}:", ", ".join(f"{c} " + " / ".join(f"{v:.2f}" for v in z) for c, z in zip(cols + ["time"], y.T)))
+        for word, y in (("mean size", np.nanmean(x, 0)), ("largest", np.nanmax(x, 0))): print(f"{what}, {len(x)} cases, {word}:", ", ".join(f"{c} " + " / ".join(f"{v:.2f}" for v in z) for c, z in zip(cols + ["time"], y.T)))
